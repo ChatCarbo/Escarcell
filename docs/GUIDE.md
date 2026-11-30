@@ -98,11 +98,11 @@ Dans **Livrets**, trois cartes s'affichent : LEP, Livret A, LDDS. Pour chaque li
 
 Sur la page **Livrets**, **Importer un relevé…** lit l'export de votre livret fait depuis le site de votre banque (CSV ou Excel). Le même fichier choisi depuis **Importer…** sur la page PEA est aussi reconnu.
 
-1. **Livret** : le relevé ne dit pas de quel livret il s'agit ; choisissez Livret A, LDDS ou LEP.
-2. **Solde de départ** (facultatif) : l'argent présent avant la première opération du relevé. S'il est vide et que le relevé a une colonne de solde, €scarcell le déduit (solde après la première opération − son montant). Sans solde de départ, un retrait peut être refusé faute de solde.
+1. **Livret** : reconnu au nom du compte quand le relevé le donne (BoursoBank : « LIVRET DEVELOPPEMENT DURABLE SOLIDAIRE » → LDDS) ; sinon, choisissez Livret A, LDDS ou LEP.
+2. **Solde de départ** (facultatif) : l'argent présent avant la première opération du relevé. S'il est vide et que le relevé a une colonne de solde, €scarcell le déduit (solde le plus récent − somme des opérations du relevé). Sans solde de départ, un retrait peut être refusé faute de solde.
 3. **Aperçu** puis **Importer** : chaque ligne est contrôlée comme un historique d'opérations (plafond, solde, doublons), avec une copie de sécurité avant l'enregistrement.
 
-Lecture du relevé : un crédit est un versement, un débit un retrait. La **date de valeur** est retenue quand le relevé la donne, sinon la date d'opération. Les lignes sans date ou sans montant (titres, soldes, totaux) sont ignorées. Les **intérêts** (libellé contenant « intérêts », « rémunération » ou « capitalisation ») ne sont pas importés : €scarcell les calcule et les compare.
+Lecture du relevé : un crédit est un versement, un débit un retrait. La **date de valeur** est retenue quand le relevé la donne, sinon la date d'opération. Les lignes sans date ou sans montant (titres, soldes, totaux) sont ignorées. Les **intérêts** (libellé contenant « intérêts », « inter. bruts », « rémunération » ou « capitalisation », ou catégorie « revenus d'épargne ») ne sont pas importés : €scarcell les calcule et les compare. L'export Excel de BoursoBank, sans ligne d'en-tête, est reconnu.
 
 ### Ce que vous voyez
 
@@ -289,7 +289,7 @@ En bas de la page **PEA**, le bloc **Répartition et rééquilibrage** montre vo
 
 En bas de la page **PEA**, **Simuler…** estime ce que coûte un retrait. Rien n'est enregistré.
 
-- **À saisir** : le montant (ou **Tout retirer**), la date du retrait, la date d'ouverture du plan. La **valeur du plan** est préremplie avec la valeur des titres : ajoutez vos liquidités. Les **versements nets** sont repris des réglages de « Mon épargne » ou de vos opérations : total versé, moins le capital des retraits passés.
+- **À saisir** : le montant (ou **Tout retirer**), la date du retrait, la date d'ouverture du plan. La **valeur du plan** est préremplie avec la valeur des titres : ajoutez vos liquidités. Les **versements nets** sont repris des réglages de « Mon épargne » ou de vos opérations : total versé, moins le capital des retraits passés. À défaut, ils sont estimés avec le montant investi (quantité × PRU), signalé en orange : ce n'est qu'une approximation, car les gains des ventes passées et les dividendes réinvestis augmentent l'investi sans être des versements ; or ce sont des gains, imposés au retrait. Le total des versements figure sur les relevés de votre courtier.
 - **Part de gain** : seule la part de gain contenue dans le retrait est taxée. Part de gain = retrait × (valeur − versements) / valeur. Plan de 20 000 € dont 12 000 € versés, retrait de 5 000 € : 2 000 € de gain.
 - **Plan de 5 ans et plus** : pas d'impôt sur le revenu, prélèvements sociaux de 18,6 % (17,2 % pour un retrait avant 2026). Dans l'exemple : 372 €, net perçu 4 628 €. Le plan reste ouvert.
 - **Plan de moins de 5 ans** : le retrait **clôture le plan**, sauf création ou reprise d'entreprise, licenciement, invalidité ou mise à la retraite anticipée. Prélèvement forfaitaire unique : 12,8 % d'impôt sur le revenu + 18,6 % de prélèvements sociaux, soit 31,4 %. Dans l'exemple : 628 €. L'option pour le barème progressif est signalée, pas calculée.

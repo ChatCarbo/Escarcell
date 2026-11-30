@@ -309,3 +309,5 @@ table.decomposition tr.total td { font-weight: 600; border-top: 2px solid var(--
 .repartition .boutons { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .table-ordres { margin-top: 12px; }
 @media (max-width: 800px) { .repartition .repartition-vue { grid-template-columns: 1fr; } }
+
+.attention-texte { color: #b45309; }

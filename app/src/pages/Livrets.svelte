@@ -158,7 +158,6 @@
     <ImportOperations
       chemin={releve.chemin}
       releve={true}
-      livret={detenus[0]?.type ?? 'LIVRET_A'}
       fermer={() => (releve = null)}
       fini={async (r) => { messageImport = `Relevé importé. Copie de sécurité faite avant l'import : ${r.sauvegarde}`; await charger(); }}
     />

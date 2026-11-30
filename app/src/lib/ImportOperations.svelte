@@ -7,8 +7,8 @@
   import { euros, microVersTexte, versCents } from './format.js';
   import { exporterCsv, eurosCsv, microCsv } from './export.js';
 
-  // livret : livret proposé pour un relevé (LIVRET_A, LDDS ou LEP).
-  let { chemin, fini, fermer, releve = false, livret = 'LIVRET_A' } = $props();
+  // livret : livret proposé pour un relevé (LIVRET_A, LDDS ou LEP) ; null : reconnu au nom du compte du relevé.
+  let { chemin, fini, fermer, releve = false, livret = null } = $props();
 
   const LIVRETS = [['LIVRET_A', 'Livret A'], ['LDDS', 'LDDS'], ['LEP', 'LEP']];
   let livretChoisi = $state(livret);
@@ -70,6 +70,7 @@
       const a = await api.analyserImport(chemin, releve ? null : correspondance, inclureDoublons, optionsReleve());
       if (n !== demande) return;
       analyse = a;
+      if (a.livret) livretChoisi = a.livret;
       correspondance = [...a.correspondance];
       confirmerImport = false;
     } catch (e) {
@@ -186,7 +187,8 @@
     </p>
     <div class="ligne-formulaire">
       <label>Livret du relevé
-        <select value={livretChoisi} onchange={(e) => { livretChoisi = e.currentTarget.value; analyser(); }} disabled={enCours || !!rapport}>
+        <select value={livretChoisi ?? ''} onchange={(e) => { livretChoisi = e.currentTarget.value || null; analyser(); }} disabled={enCours || !!rapport}>
+          {#if !livretChoisi}<option value="">Choisir…</option>{/if}
           {#each LIVRETS as [code, nom] (code)}<option value={code}>{nom}</option>{/each}
         </select>
       </label>

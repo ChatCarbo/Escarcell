@@ -75,7 +75,10 @@
       <label>Versements nets (€)
         <input bind:value={versements} inputmode="decimal" />
         <span class="petit discret">
-          {source === 'saisie' ? 'Repris des réglages de « Mon épargne ».' : source === 'operations' ? "D'après vos opérations enregistrées." : 'Total versé, moins le capital des retraits passés.'}
+          {#if source === 'saisie'}Repris des réglages de « Mon épargne ».
+          {:else if source === 'operations'}D'après vos opérations enregistrées.
+          {:else if source === 'investi'}<span class="attention-texte">Estimé avec le montant investi (quantité × PRU) : remplacez-le par le total réellement versé, indiqué par votre courtier.</span>
+          {:else}Total versé, moins le capital des retraits passés.{/if}
         </span>
       </label>
       <label>Ouverture du plan <input type="date" bind:value={ouverture} /></label>

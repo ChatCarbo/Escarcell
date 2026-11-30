@@ -14,7 +14,8 @@ type Resultat<T> = Result<T, String>;
 pub struct DonneesPeaDto {
     pub valeur_cents: i64,
     pub versements_cents: Option<i64>,
-    /// "saisie" (réglages de la synthèse) ou "operations" (journal des versements).
+    /// "saisie" (réglages de la synthèse), "operations" (journal des versements) ou "investi" (quantité × PRU,
+    /// approximation à corriger).
     pub versements_source: Option<String>,
     pub ouverture: Option<String>,
 }
@@ -76,6 +77,8 @@ pub fn donnees_retrait_pea(etat: State<'_, Etat>) -> Resultat<DonneesPeaDto> {
     let (versements_cents, versements_source) = match (r.pea_versements_cents, journal) {
         (Some(v), _) => (Some(v), Some("saisie".to_string())),
         (None, j) if j > 0 => (Some(j), Some("operations".to_string())),
+        // Faute de mieux : le montant investi (quantité × PRU des lignes), à corriger par l'utilisateur.
+        _ if pf.investi_cents > 0 => (Some(pf.investi_cents), Some("investi".to_string())),
         _ => (None, None),
     };
     Ok(DonneesPeaDto { valeur_cents: pf.valeur_cents, versements_cents, versements_source, ouverture: r.pea_ouverture })

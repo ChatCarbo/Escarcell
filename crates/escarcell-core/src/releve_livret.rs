@@ -6,13 +6,20 @@
 //! - date : la **date de valeur** si le relevé la donne (c'est celle que suit €scarcell), sinon la date
 //!   d'opération ;
 //! - un crédit est un versement, un débit un retrait ;
-//! - les intérêts (libellé contenant « intérêt », « rémunération » ou « capitalisation ») sont reconnus : ils ne
-//!   sont pas importés, €scarcell les calcule et les compare ;
+//! - les intérêts (libellé contenant « intérêt », « inter. bruts », « rémunération » ou « capitalisation », ou
+//!   catégorie « revenus d'épargne ») sont reconnus : ils ne sont pas importés, €scarcell les calcule et les
+//!   compare ;
 //! - les lignes sans date ou sans montant (titres, soldes, totaux) sont ignorées ;
-//! - solde de départ : saisi par l'utilisateur, sinon déduit de la colonne de solde du relevé (solde après la
-//!   première opération − son montant).
+//! - solde de départ : saisi par l'utilisateur, sinon déduit de la colonne de solde du relevé (solde le plus
+//!   récent − somme de toutes les opérations du relevé, intérêts compris) ;
+//! - le livret est reconnu au nom du compte quand le relevé le donne (« LIVRET DEVELOPPEMENT DURABLE
+//!   SOLIDAIRE » → LDDS) ;
+//! - export BoursoBank en classeur, sans ligne d'en-tête : colonnes reconnues à leur position (date
+//!   d'opération, date de valeur, libellé, …, catégorie parente, montant, …, nom du compte, solde).
 
-use crate::import_csv::{detecter_decimale, lire_date, lire_nombre, normaliser, CompteImport, Enregistrement};
+use crate::import_csv::{
+    detecter_decimale, lire_date, lire_nombre, normaliser, CompteImport, Decimale, Enregistrement,
+};
 use crate::{Date, Money};
 
 /// Colonnes reconnues d'un relevé.
@@ -25,6 +32,9 @@ pub struct Colonnes {
     pub debit: Option<usize>,
     pub credit: Option<usize>,
     pub solde: Option<usize>,
+    pub categorie: Option<usize>,
+    /// Nom du compte (BoursoBank : « accountLabel »).
+    pub compte: Option<usize>,
 }
 
 impl Colonnes {
@@ -39,6 +49,7 @@ impl Colonnes {
 
 fn colonnes(entetes: &[String]) -> Colonnes {
     let mut c = Colonnes::default();
+    let mut soldes = Vec::new();
     for (i, e) in entetes.iter().enumerate() {
         let n = normaliser(e);
         let compact: String = n.chars().filter(|c| *c != '_').collect();
@@ -58,7 +69,17 @@ fn colonnes(entetes: &[String]) -> Colonnes {
         } else if compact.contains("credit") {
             place(&mut c.credit);
         } else if compact.starts_with("solde") || compact.contains("balance") {
-            place(&mut c.solde);
+            soldes.push(i);
+        } else if compact == "accountlabel"
+            || compact == "libellecompte"
+            || compact == "compte"
+            || compact.starts_with("libelleducompte")
+            || compact.starts_with("intituleducompte")
+            || compact.starts_with("nomducompte")
+        {
+            place(&mut c.compte);
+        } else if compact.starts_with("categor") {
+            place(&mut c.categorie);
         } else if compact.starts_with("montant") || compact == "amount" || compact == "somme" {
             place(&mut c.montant);
         } else if compact.starts_with("libelle")
@@ -72,22 +93,72 @@ fn colonnes(entetes: &[String]) -> Colonnes {
             place(&mut c.libelle);
         }
     }
+    // Colonnes « solde » : la dernière est le solde du compte. Sans colonne de montant, deux colonnes « Solde »
+    // (export Excel de BoursoBank, dont la colonne du montant s'intitule aussi « Solde ») : la première est le
+    // montant de l'opération.
+    match (c.montant, soldes.as_slice()) {
+        (None, [m, .., s]) => {
+            c.montant = Some(*m);
+            c.solde = Some(*s);
+        }
+        (_, [.., s]) => c.solde = Some(*s),
+        _ => {}
+    }
     c
 }
 
-/// Cherche l'en-tête d'un relevé dans les 30 premières lignes.
-pub fn reconnaitre(lignes: &[Enregistrement]) -> Option<(usize, Colonnes)> {
-    lignes.iter().take(30).enumerate().find_map(|(i, l)| {
-        let entetes: Vec<String> = l.champs.iter().map(|c| c.trim().to_string()).collect();
-        let c = colonnes(&entetes);
-        c.complet().then_some((i, c))
-    })
+/// Export BoursoBank en classeur, sans en-tête : 12 colonnes (dateOp, dateVal, label, labelClean, category,
+/// categoryParent, amount, comment, accountNum, accountLabel, accountBalance, pointé).
+fn boursobank_sans_entete(l: &Enregistrement) -> Option<Colonnes> {
+    let f = |i: usize| l.champs.get(i).map(|s| s.trim()).unwrap_or("");
+    let nombre = |s: &str| !s.is_empty() && lire_nombre(s, Decimale::Virgule, 2).is_ok_and(|n| n.is_some());
+    (l.champs.len() >= 11 && lire_date(f(0)).is_some() && lire_date(f(1)).is_some() && nombre(f(6)) && nombre(f(10)))
+        .then_some(Colonnes {
+            date_operation: Some(0),
+            date_valeur: Some(1),
+            libelle: Some(2),
+            categorie: Some(5),
+            montant: Some(6),
+            compte: Some(9),
+            solde: Some(10),
+            ..Colonnes::default()
+        })
 }
 
-/// Intérêts versés par la banque, reconnus au libellé.
-pub fn est_interet(libelle: &str) -> bool {
-    let n = normaliser(libelle);
-    n.contains("interet") || n.contains("remuneration") || n.contains("capitalisation")
+/// Cherche l'en-tête d'un relevé dans les 30 premières lignes. Rend l'indice de la première ligne de données
+/// et les colonnes.
+pub fn reconnaitre(lignes: &[Enregistrement]) -> Option<(usize, Colonnes)> {
+    let avec_entete = lignes.iter().take(30).enumerate().find_map(|(i, l)| {
+        let entetes: Vec<String> = l.champs.iter().map(|c| c.trim().to_string()).collect();
+        let c = colonnes(&entetes);
+        c.complet().then_some((i + 1, c))
+    });
+    avec_entete.or_else(|| lignes.first().and_then(boursobank_sans_entete).map(|c| (0, c)))
+}
+
+/// Intérêts versés par la banque, reconnus au libellé ou à la catégorie.
+pub fn est_interet(libelle: &str, categorie: &str) -> bool {
+    let n: String = normaliser(libelle).chars().filter(|c| *c != '_').collect();
+    let c: String = normaliser(categorie).chars().filter(|c| *c != '_').collect();
+    n.contains("interet")
+        || n.contains("interbrut")
+        || n.contains("remuneration")
+        || n.contains("capitalisation")
+        || (c.contains("revenu") && c.contains("epargne"))
+}
+
+/// Livret reconnu au nom du compte.
+pub fn livret_du_nom(nom: &str) -> Option<CompteImport> {
+    let n: String = normaliser(nom).chars().filter(|c| *c != '_').collect();
+    if n.contains("livreta") {
+        Some(CompteImport::LivretA)
+    } else if n.contains("developpementdurable") || n == "ldds" || n == "ldd" {
+        Some(CompteImport::Ldds)
+    } else if n.contains("epargnepopulaire") || n == "lep" {
+        Some(CompteImport::Lep)
+    } else {
+        None
+    }
 }
 
 /// Opération lue dans un relevé.
@@ -97,6 +168,9 @@ pub struct LigneReleve {
     pub numero: usize,
     pub date: Date,
     pub libelle: String,
+    pub categorie: String,
+    /// Nom du compte, si le relevé le donne.
+    pub compte: String,
     /// Positif : crédit ; négatif : débit.
     pub montant: Money,
     pub solde: Option<Money>,
@@ -114,10 +188,14 @@ pub struct Releve {
 
 /// Lit un relevé. `sep` : séparateur de champs du fichier (pour deviner le séparateur décimal).
 pub fn lire(lignes: &[Enregistrement], sep: char) -> Result<Releve, String> {
-    let (debut, c) = reconnaitre(lignes).ok_or(
-        "Relevé non reconnu : il faut au moins une colonne de date et une colonne de montant (ou débit et crédit).",
-    )?;
-    let corps = &lignes[debut + 1..];
+    let (debut, c) = reconnaitre(lignes).ok_or_else(|| {
+        let premiere = lignes.first().map(|l| l.champs.join(" | ")).unwrap_or_default();
+        format!(
+            "Relevé non reconnu : il faut au moins une colonne de date et une colonne de montant (ou débit et crédit). Première ligne lue : « {} ».",
+            premiere.chars().take(200).collect::<String>()
+        )
+    })?;
+    let corps = &lignes[debut.min(lignes.len())..];
     let get = |l: &Enregistrement, i: Option<usize>| -> String {
         i.and_then(|i| l.champs.get(i)).map(|s| s.trim().to_string()).unwrap_or_default()
     };
@@ -147,6 +225,8 @@ pub fn lire(lignes: &[Enregistrement], sep: char) -> Result<Releve, String> {
                 numero: l.ligne,
                 date,
                 libelle: get(l, c.libelle),
+                categorie: get(l, c.categorie),
+                compte: get(l, c.compte),
                 montant: Money::from_cents(m),
                 solde: nombre(c.solde).ok().flatten().map(Money::from_cents),
             }),
@@ -155,21 +235,31 @@ pub fn lire(lignes: &[Enregistrement], sep: char) -> Result<Releve, String> {
     Ok(res)
 }
 
-/// Solde avant la première opération, déduit de la colonne de solde : solde après la première opération (dans
-/// l'ordre chronologique) − son montant. Un relevé peut être trié du plus récent au plus ancien : à date égale,
-/// on suit l'ordre du fichier, retourné s'il est décroissant.
+/// Solde avant la première opération, déduit de la colonne de solde : solde le plus récent − somme de toutes
+/// les opérations du relevé (intérêts compris). Le solde le plus récent est celui de la ligne la plus récente
+/// (à date égale : la première du fichier s'il est trié du plus récent au plus ancien, la dernière sinon).
+/// Rend la date de la première opération et le solde.
 pub fn solde_de_depart(r: &Releve) -> Option<(Date, Money)> {
     let premiere = r.lignes.first()?;
     let derniere = r.lignes.last()?;
     let decroissant = premiere.date > derniere.date;
-    let plus_ancienne = if decroissant {
-        r.lignes.iter().rev().min_by_key(|l| l.date)?
+    let recente = if decroissant {
+        r.lignes.iter().rev().max_by_key(|l| l.date)?
     } else {
-        r.lignes.iter().min_by_key(|l| l.date)?
+        r.lignes.iter().max_by_key(|l| l.date)?
     };
-    let solde = plus_ancienne.solde?;
-    let avant = solde - plus_ancienne.montant;
-    (avant.cents() >= 0).then_some((plus_ancienne.date, avant))
+    let total: i64 = r.lignes.iter().map(|l| l.montant.cents()).sum();
+    let avant = Money::from_cents(recente.solde?.cents() - total);
+    let date = r.lignes.iter().map(|l| l.date).min()?;
+    (avant.cents() >= 0).then_some((date, avant))
+}
+
+/// Livret reconnu au nom du compte des lignes du relevé (le même pour toutes).
+pub fn livret_detecte(r: &Releve) -> Option<CompteImport> {
+    let mut noms = r.lignes.iter().map(|l| l.compte.as_str()).filter(|n| !n.is_empty());
+    let premier = noms.next()?;
+    let livret = livret_du_nom(premier)?;
+    noms.all(|n| livret_du_nom(n) == Some(livret)).then_some(livret)
 }
 
 fn montant_fr(m: Money) -> String {
@@ -203,7 +293,7 @@ pub fn convertir(r: &Releve, compte: CompteImport, solde_depart: Option<Money>) 
         });
     }
     for l in &r.lignes {
-        let type_ = if est_interet(&l.libelle) {
+        let type_ = if est_interet(&l.libelle, &l.categorie) {
             "interets"
         } else if l.montant.cents() > 0 {
             "versement"
@@ -293,6 +383,111 @@ mod tests {
         let r = lire(&t, sep).unwrap();
         assert_eq!(r.erreurs.len(), 1);
         assert_eq!(r.lignes.len(), 1);
-        assert!(est_interet("Intérêts créditeurs 2025") && est_interet("REMUNERATION") && !est_interet("VIR SEPA"));
+        assert!(
+            est_interet("Intérêts créditeurs 2025", "")
+                && est_interet("REMUNERATION", "")
+                && !est_interet("VIR SEPA", "")
+        );
+        assert!(est_interet("*INTER.BRUTS 31/12/25", "") && est_interet("Divers", "Revenus d'épargne"));
+        assert_eq!(livret_du_nom("LIVRET DEVELOPPEMENT DURABLE SOLIDAIRE"), Some(CompteImport::Ldds));
+        assert_eq!(livret_du_nom("Livret A"), Some(CompteImport::LivretA));
+        assert_eq!(livret_du_nom("Compte courant"), None);
+    }
+
+    /// Export BoursoBank en classeur (cellules converties en texte), sans en-tête : soldes de fin de journée,
+    /// deux opérations le premier jour, intérêts au 31/12, plus récent d'abord.
+    #[test]
+    fn boursobank_classeur_sans_entete() {
+        let l = |n: usize, op: &str, val: &str, lib: &str, parent: &str, m: &str, solde: &str| Enregistrement {
+            ligne: n,
+            champs: [
+                op,
+                val,
+                lib,
+                lib,
+                "cat",
+                parent,
+                m,
+                "",
+                "00020680814",
+                "LIVRET DEVELOPPEMENT DURABLE SOLIDAIRE",
+                solde,
+                "Non",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+        };
+        let t = vec![
+            l(
+                1,
+                "2026-10-28",
+                "2026-10-28",
+                "VIR Virement depuis Compte Courant",
+                "Mouvements internes créditeurs",
+                "1400",
+                "11000",
+            ),
+            l(2, "2026-01-02", "2025-12-31", "*INTER.BRUTS 31/12/25", "Revenus d'épargne", "248,06", "9600"),
+            l(
+                3,
+                "2025-03-10",
+                "2025-03-10",
+                "VIR Virement depuis LIVRET DEVELOPPEMEN",
+                "Mouvements internes débiteurs",
+                "-2648,06",
+                "9351,94",
+            ),
+            l(
+                4,
+                "2022-03-01",
+                "2022-03-01",
+                "VIR Versement initial LDD",
+                "Mouvements internes créditeurs",
+                "10",
+                "12000",
+            ),
+            l(
+                5,
+                "2022-03-01",
+                "2022-03-01",
+                "VIR Virement de Jerome CUVILLIER",
+                "Mouvements internes créditeurs",
+                "11990",
+                "12000",
+            ),
+        ];
+        let (debut, c) = reconnaitre(&t).unwrap();
+        assert_eq!((debut, c.montant, c.solde, c.compte), (0, Some(6), Some(10), Some(9)));
+        let r = lire(&t, ';').unwrap();
+        assert_eq!(r.lignes.len(), 5);
+        assert_eq!(r.lignes[1].date, d("2025-12-31"), "intérêts à la date de valeur");
+        assert_eq!(livret_detecte(&r), Some(CompteImport::Ldds));
+        // 11 000 − (1 400 + 248,06 − 2 648,06 + 10 + 11 990) = 0 : livret ouvert par ce relevé.
+        assert_eq!(solde_de_depart(&r), Some((d("2022-03-01"), Money::ZERO)));
+        let conv = convertir(&r, CompteImport::Ldds, None);
+        let types: Vec<&str> = conv.iter().skip(1).map(|e| e.champs[2].as_str()).collect();
+        assert_eq!(types, vec!["versement", "interets", "retrait", "versement", "versement"]);
+    }
+
+    /// En-tête réel de l'export Excel BoursoBank : deux colonnes « Solde », la première étant le montant.
+    #[test]
+    fn boursobank_deux_colonnes_solde() {
+        let entete = "Date Opération;Date Valeur;Libellé;Libellé Suggéré;Catégorie;Catégorie Parente;Solde;Commentaire;Numéro Compte;Libellé Compte;Solde;Pointage";
+        let (t, sep) = tableau(&format!(
+            "{entete}\n\
+             2026-10-28;2026-10-28;VIR Virement depuis Compte Courant;Vir;Mouvements internes créditeurs;Mouvements internes créditeurs;1400;;00020680814;LIVRET DEVELOPPEMENT DURABLE SOLIDAIRE;11000;Non\n\
+             2026-01-02;2025-12-31;*INTER.BRUTS 31/12/25;Intérêts Bruts;Revenus épargne bancaire (Livret A, PEL…);Revenus d'épargne;248,06;;00020680814;LIVRET DEVELOPPEMENT DURABLE SOLIDAIRE;9600;Non\n"
+        ));
+        let (debut, c) = reconnaitre(&t).unwrap();
+        assert_eq!(debut, 1);
+        assert_eq!(
+            (c.montant, c.solde, c.compte, c.libelle, c.categorie),
+            (Some(6), Some(10), Some(9), Some(2), Some(4))
+        );
+        let r = lire(&t, sep).unwrap();
+        assert_eq!(r.lignes[0].montant, Money::from_euros(1_400));
+        assert_eq!(livret_detecte(&r), Some(CompteImport::Ldds));
+        assert!(est_interet(&r.lignes[1].libelle, &r.lignes[1].categorie));
     }
 }

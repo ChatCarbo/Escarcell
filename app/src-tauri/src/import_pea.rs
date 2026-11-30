@@ -106,9 +106,12 @@ pub struct PlanPositions {
 /// Lignes du fichier : (numéro de ligne, lecture).
 fn lire(tableau: &Tableau) -> Resultat<(String, Vec<(usize, LecturePosition)>)> {
     let Some((i, Genre::Positions(corr))) = reconnaitre(&tableau.lignes) else {
-        return Err("Colonnes non reconnues : il faut au moins la quantité, le prix de revient (PRU) et l'ISIN, \
-                    le symbole ou le nom de chaque titre."
-            .into());
+        let premiere = tableau.lignes.first().map(|l| l.champs.join(" | ")).unwrap_or_default();
+        return Err(format!(
+            "Fichier non reconnu : ni photo de portefeuille (quantité, PRU et ISIN, symbole ou nom), ni historique \
+             d'opérations, ni relevé de livret (date et montant). Première ligne lue : « {} ».",
+            premiere.chars().take(200).collect::<String>()
+        ));
     };
     if export_pea_pme(&tableau.lignes, i) {
         return Err("Ce fichier est l'export d'un PEA-PME : €scarcell ne suit que le PEA.".into());

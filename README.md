@@ -93,7 +93,7 @@ docs/                     Documentation
 
 ```sh
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo test                       # cœur de calcul : 154 tests, sans réseau
+cargo test                       # cœur de calcul : 156 tests, sans réseau
 cd app/src-tauri && cargo test   # application : 51 tests (relevé de livret, répartition, retrait du PEA, synthèse, calendrier des dividendes, import, sauvegarde chiffrée, livrets, base, migration, cours, versions)
 cd .. && npm install && npm run tauri dev
 ```
