@@ -1,7 +1,7 @@
 <script>
   // Import détaillé d'un historique d'opérations (PEA et livrets), ouvert depuis la page PEA, ou d'un relevé de
   // livret exporté par une banque (releve : true), ouvert depuis la page Livrets ou PEA.
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { save } from '@tauri-apps/plugin-dialog';
   import { api } from './api.js';
   import { euros, microVersTexte, versCents } from './format.js';
@@ -11,7 +11,8 @@
   let { chemin, fini, fermer, releve = false, livret = null } = $props();
 
   const LIVRETS = [['LIVRET_A', 'Livret A'], ['LDDS', 'LDDS'], ['LEP', 'LEP']];
-  let livretChoisi = $state(livret);
+  // Valeur de départ seulement : le choix de l'utilisateur prend ensuite le relais.
+  let livretChoisi = $state(untrack(() => livret));
   let soldeDepart = $state('');
 
   let message = $state(null); // { classe, texte }
