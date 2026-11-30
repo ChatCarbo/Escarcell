@@ -22,6 +22,8 @@
   const STATUTS = { annonce: { texte: 'Annoncé', classe: 'positif' }, estime: { texte: 'Estimé', classe: '' } };
   const jour = (iso) => iso.split('-').reverse().join('/');
   const cle = (a) => `${a.symbole}|${a.date}`;
+  // Dividende par action : 2 à 4 décimales (un montant ajusté d'une attribution gratuite peut en avoir davantage).
+  const parAction = (m) => (m / 1e6).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
   async function charger() {
     const n = ++demande;
@@ -101,7 +103,7 @@
             {#each cal.a_rapprocher as a (cle(a))}
               <tr>
                 <td>{jour(a.date)}</td>
-                <td class="titre-import">{a.nom}<div class="discret petit">{microVersTexte(a.quantite_micro)} × {microVersTexte(a.par_action_micro)} €{a.retenue_cents ? `, retenue ${euros(a.retenue_cents)}` : ''}</div></td>
+                <td class="titre-import">{a.nom}<div class="discret petit">{microVersTexte(a.quantite_micro)} × {parAction(a.par_action_micro)} €{a.retenue_cents ? `, retenue ${euros(a.retenue_cents)}` : ''}</div></td>
                 <td class="nombre">
                   <input class="court" inputmode="decimal" aria-label="Montant net reçu"
                     value={saisies[cle(a)] ?? (a.net_cents / 100).toFixed(2).replace('.', ',')}
@@ -144,7 +146,7 @@
                   <td>{jour(a.date)}</td>
                   <td class="titre-import">{a.nom}</td>
                   <td><span class="badge {STATUTS[a.statut].classe}">{STATUTS[a.statut].texte}</span></td>
-                  <td class="nombre">{microVersTexte(a.par_action_micro)} €</td>
+                  <td class="nombre">{parAction(a.par_action_micro)} €</td>
                   <td class="nombre" title={`Brut ${euros(a.brut_cents)}${a.retenue_cents ? `, retenue ${euros(a.retenue_cents)}` : ''}`}>{euros(a.net_cents)}</td>
                 </tr>
               {/each}

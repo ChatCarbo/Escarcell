@@ -6,45 +6,59 @@
 
 <p align="center">
   <strong>Logiciel libre, gratuit et local pour suivre ses livrets réglementés et son PEA.</strong><br>
-  Vos données restent sur votre ordinateur : pas de compte, pas de serveur €scarcell, pas de connexion à votre banque.
+  Vos données restent sur votre ordinateur : pas de compte, pas de serveur, pas de connexion à votre banque.
 </p>
 
 <p align="center">
-  <a href="https://github.com/ChatCarbo/escarcell/actions/workflows/ci.yml"><img src="https://github.com/ChatCarbo/escarcell/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/ChatCarbo/escarcell/actions/workflows/ci.yml"><img src="https://github.com/ChatCarbo/escarcell/actions/workflows/ci.yml/badge.svg" alt="Intégration continue"></a>
+  <a href="https://github.com/ChatCarbo/escarcell/releases/latest"><img src="https://img.shields.io/github/v/release/ChatCarbo/escarcell?label=version" alt="Dernière version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-blue" alt="Licence GPL-3.0"></a>
 </p>
 
-> **€scarcell**, anciennement *Escarcelle* (nom changé pour ne pas être confondu avec un logiciel homonyme). Version 0.4 en cours : sauvegarde chiffrée, import des exports de portefeuille et d'opérations, calendrier des dividendes, répartition et rééquilibrage, simulation d'un retrait du PEA. €scarcell suit les livrets réglementés et le PEA.
+<p align="center">
+  <a href="https://github.com/ChatCarbo/escarcell/releases/latest"><strong>Télécharger pour Windows</strong></a> ·
+  <a href="docs/GUIDE.md">Guide d'utilisation</a> ·
+  <a href="CHANGELOG.md">Nouveautés</a>
+</p>
 
-## Ce que fait €scarcell
+---
 
-- **Livrets réglementés** (Livret A, LDDS, LEP) : virements, soldes, plafonds, intérêts calculés par quinzaines, et conseils pour verser et retirer au bon moment, avec une frise colorée.
-- **PEA** : recherche d'actions et d'ETF européens, saisie des lignes (quantité, PRU), cours automatiques, plus ou moins-values.
-- **Dividendes** : dividende annuel, rendement, croissance, prochain détachement estimé, et dividende net après retenue à la source du pays.
-- **Courbes et analyse technique** : ligne, chandeliers japonais, barres, Heikin Ashi, en journalier ou hebdomadaire ; volumes, moyennes mobiles, Bollinger, RSI, MACD, supports et résistances ; signaux expliqués en clair (cassures, figures, motifs de chandeliers, structure de tendance, confirmation hebdomadaire).
-- **Alertes** : détachements de dividendes et assemblées générales des 45 prochains jours.
-- **Tableau de bord** avec répartition de l'épargne et dividendes nets annuels.
-- **Import** (0.4) depuis la page PEA : exports Moning, BoursoBank, Fortuneo, classeurs Excel ou historique d'opérations, reconnus automatiquement ; relevés de livret exportés par la banque, depuis la page Livrets ; aperçu et import en un clic, après une copie de sécurité.
-- **Mon épargne** (0.4) : synthèse factuelle sur le tableau de bord (épargne de précaution, plafond du PEA, répartition des livrets, diversification), et masquage des montants pour les captures d'écran.
-- **Répartition et rééquilibrage** (0.4) : PEA par classe d'actifs, secteur, pays et ligne (ETF ventilables), allocation cible avec tolérance, et répartition d'un prochain versement en nombre entier de titres, frais estimés inclus (ventes en option). Aide à la décision : aucun ordre n'est transmis.
-- **Simulation d'un retrait du PEA** (0.4) : part de gain, impôt sur le revenu, prélèvements sociaux et net perçu, avec les conséquences (clôture avant 5 ans). Rien n'est enregistré.
-- **Calendrier des dividendes** (0.4) : détachements des 12 prochains mois (annoncés ou estimés), dividendes perçus, rapprochement, histogramme par mois.
+€scarcell répond à des questions simples, avec des calculs exacts et expliqués :
+
+- *Combien m'ont rapporté mes livrets, et quel jour verser ou retirer pour ne rien perdre ?*
+- *Que vaut mon PEA, que me rapportent mes dividendes, et quand vais-je les toucher ?*
+- *Mon épargne est-elle bien répartie, et où placer mon prochain versement ?*
+- *Combien d'impôt paierais-je si je retirais de l'argent de mon PEA ?*
+
+> **Nouveau nom.** €scarcell s'appelait *Escarcelle* avant la 0.4. Vos données sont reprises automatiquement (voir [Ancien nom](#ancien-nom--escarcelle)).
+
+## Fonctionnalités
+
+### Tableau de bord
+- **Mon épargne** : épargne de précaution par rapport à votre objectif, versements du PEA par rapport au plafond de 150 000 €, livrets bien ou mal répartis selon leur taux, composition et diversification du PEA. Des faits vérifiables, chacun avec sa règle, pas de conseil.
+- Patrimoine suivi, intérêts estimés de l'année, plus-value latente, dividendes nets des 12 derniers mois, répartition par enveloppe.
+- **À venir** : détachements de dividendes et assemblées générales des 45 prochains jours.
+- **Masquer les montants** en un clic, pour partager une capture d'écran.
+
+### Livrets réglementés (Livret A, LDDS, LEP)
+- Soldes, plafonds et intérêts calculés par quinzaines, avec l'historique officiel des taux depuis 2020.
+- Intérêts cumulés, maximum possible de l'année, détail année par année.
+- **Le bon jour pour verser ou retirer**, avec une frise des quinzaines et le gain en euros d'une meilleure date.
+- Répartition conseillée d'un versement ou d'un retrait entre vos livrets.
+- **Import du relevé de votre banque** (CSV ou Excel, export BoursoBank reconnu tel quel) : le livret est reconnu, les intérêts crédités par la banque sont retenus, et le solde final est celui de la banque.
+
+### PEA
+- Lignes, cours automatiques, plus ou moins-values, dividende net après retenue à la source du pays.
+- **Import en un clic** des exports Moning, BoursoBank et Fortuneo (CSV ou Excel), ou d'un historique d'opérations : les PRU sont recalculés, frais compris.
+- **Calendrier des dividendes** : détachements des 12 prochains mois (annoncés ou estimés), dividendes perçus, histogramme par mois.
+- **Répartition et rééquilibrage** par classe d'actifs, secteur, pays ou ligne ; allocation cible avec tolérance ; répartition de votre prochain versement en nombre entier de titres, frais compris (ventes en option).
+- **Simulation d'un retrait** : part de gain, impôt sur le revenu, prélèvements sociaux, net perçu, et conséquences (clôture avant 5 ans).
+- **Courbes et analyse technique** : ligne, chandeliers, barres, Heikin Ashi ; moyennes mobiles, Bollinger, RSI, MACD, volumes, supports et résistances ; signaux expliqués en clair.
+
+### Vos données
+- **Sauvegarde chiffrée** par mot de passe (Argon2id et XChaCha20-Poly1305), restauration, effacement.
+- **Copie de sécurité automatique** avant chaque import, restauration et mise à jour de la base.
 - **Exports** en CSV (Excel) et en image PNG.
-- **Sauvegarde chiffrée** par mot de passe, restauration, effacement des données, et avis de nouvelle version (désactivé par défaut).
-
-## Vos données sont protégées
-
-- **Copie de sécurité automatique** dans le dossier de données (`escarcell-avant-…db`, les 5 dernières de chaque sorte), juste avant chaque opération qui modifie beaucoup de données : un **import**, une **restauration**, et chaque **mise à jour de la structure de la base** (migration) lors d'une nouvelle version. Sans copie réussie, la migration n'est pas faite.
-- **Restauration** de n'importe laquelle de ces copies, ou d'une sauvegarde chiffrée, depuis **Paramètres**.
-- La base reste lisible par toutes les versions suivantes : chaque nouvelle version ajoute ses changements sans effacer les données.
-
-## Ancien nom : Escarcelle
-
-Le logiciel s'appelait **Escarcelle** jusqu'à la 0.4 ; il a été renommé **€scarcell** pour ne pas être confondu avec un logiciel homonyme.
-
-- Le dépôt GitHub a été renommé : l'ancienne adresse `github.com/ChatCarbo/escarcelle` redirige vers `github.com/ChatCarbo/escarcell`. Mettez quand même à jour vos favoris et votre `git remote` :
-  `git remote set-url origin https://github.com/ChatCarbo/escarcell.git`
-- **Vos données sont reprises** : au premier lancement, la base d'Escarcelle est copiée automatiquement dans le dossier d'€scarcell (l'originale n'est pas modifiée).
-- Les sauvegardes chiffrées `.escarcelle` faites avant le changement de nom se restaurent normalement ; les nouvelles portent l'extension `.escarcell`.
 
 ## Captures d'écran
 
@@ -60,53 +74,102 @@ Le logiciel s'appelait **Escarcelle** jusqu'à la 0.4 ; il a été renommé **�
 ### Analyse technique
 ![Courbe sur 5 ans avec moyennes mobiles, résistances, ligne du PRU, détachements de dividendes, volumes, RSI et MACD](docs/images/analyse-technique.png)
 
+## Installation
+
+### Windows 10 et 11
+
+1. Téléchargez l'installateur `Escarcell_x.y.z_x64-setup.exe` sur la page [Versions](https://github.com/ChatCarbo/escarcell/releases/latest).
+2. Lancez-le. L'installateur n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur », cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
+3. Ouvrez €scarcell depuis le menu Démarrer.
+
+Un installateur `.msi` est aussi proposé, pour un déploiement géré.
+
+### Depuis le code source
+
+Voir [Compiler et lancer](docs/COMPILER.md) : Rust 1.77 ou plus, Node.js 20 ou plus, puis `npm run tauri build`.
+
+## Premiers pas
+
+1. **Livrets** : cliquez sur « J'ai un Livret A » (ou LDDS, LEP), puis saisissez vos virements, ou **Importer un relevé…** avec l'export de votre banque.
+2. **PEA** : **Importer…** avec l'export de votre courtier (Moning, BoursoBank, Fortuneo), ou ajoutez vos lignes une à une, puis **Actualiser les cours**.
+3. **Tableau de bord** : dans « Mon épargne », renseignez votre objectif d'épargne de précaution et le total de vos versements sur le PEA.
+4. **Paramètres** : faites une première **sauvegarde chiffrée**.
+
+Le [guide d'utilisation](docs/GUIDE.md) détaille chaque écran.
+
+## Vos données sont protégées
+
+- Tout est enregistré dans un seul fichier sur votre ordinateur (sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db`).
+- **Copie de sécurité automatique** dans le même dossier (`escarcell-avant-…db`, les 5 dernières de chaque sorte), juste avant un **import**, une **restauration** et chaque **mise à jour de la structure de la base** lors d'une nouvelle version. Sans copie réussie, la mise à jour n'est pas faite.
+- **Restauration** de n'importe laquelle de ces copies, ou d'une sauvegarde chiffrée, depuis **Paramètres**.
+- Une base reste lisible par toutes les versions suivantes : chaque version ajoute ses changements sans effacer les données.
+
 ## Confidentialité et connexions réseau
 
-Vos livrets, vos lignes, vos montants et vos réglages sont enregistrés dans un seul fichier sur votre ordinateur. Ils ne sont envoyés nulle part.
-
-€scarcell communique avec l'extérieur pour **lire** des données publiques (cours, dividendes), mais **ne transmet aucune de vos données**. Il se connecte seulement aux services suivants :
+€scarcell lit des données publiques (cours, dividendes), mais **ne transmet aucune de vos données**. Il se connecte seulement aux services suivants :
 
 | Service | Quand | Ce qui est envoyé |
 | :--- | :--- | :--- |
-| Yahoo Finance | Sur la page PEA : recherche d'un titre, cours, dividendes, courbes | Le nom, l'ISIN ou le symbole du titre recherché ou affiché (par exemple `MC.PA`). Jamais vos quantités, PRU ni montants. |
-| GitHub | Seulement si vous activez « Vérifier les nouvelles versions » dans Paramètres (**désactivé par défaut**), ou si vous cliquez sur « Vérifier maintenant » | Une demande de la liste des versions publiées. Aucune donnée d'€scarcell. |
+| Yahoo Finance | Page PEA : recherche d'un titre, cours, dividendes, courbes | Le nom, l'ISIN ou le symbole du titre (par exemple `MC.PA`). Jamais vos quantités, PRU ni montants. |
+| GitHub | Seulement si vous activez « Vérifier les nouvelles versions » (**désactivé par défaut**), ou si vous cliquez sur « Vérifier maintenant » | Une demande de la liste des versions publiées. |
 
-Comme pour toute connexion à Internet, ces services voient votre adresse IP. Les pages Livrets et Tableau de bord fonctionnent entièrement hors ligne.
+Comme pour toute connexion à Internet, ces services voient votre adresse IP. Les pages Livrets et Tableau de bord fonctionnent hors ligne. Les imports se font à partir de fichiers que vous choisissez : €scarcell ne se connecte jamais à votre banque.
+
+## Ancien nom : Escarcelle
+
+Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€scarcell** en 0.4 pour ne pas être confondu avec un logiciel homonyme.
+
+- **Vos données sont reprises** : au premier lancement, la base d'Escarcelle est copiée dans le dossier d'€scarcell. L'originale n'est pas modifiée. Une fois vos données vérifiées, vous pouvez désinstaller Escarcelle.
+- Les sauvegardes chiffrées `.escarcelle` se restaurent normalement ; les nouvelles portent l'extension `.escarcell`.
+- L'ancienne adresse `github.com/ChatCarbo/escarcelle` redirige vers ce dépôt. Pour mettre à jour un clone : `git remote set-url origin https://github.com/ChatCarbo/escarcell.git`
 
 ## Documentation
 
 - [Guide d'utilisation](docs/GUIDE.md)
+- [Nouveautés de chaque version](CHANGELOG.md)
 - [Spécification](docs/SPEC.md)
 - [Compiler et lancer](docs/COMPILER.md)
+- [Publier une version](docs/PUBLIER.md)
 - [Campagne de vérification de la 0.3](docs/VERIFICATION.md)
 
-## Structure
+## Feuille de route
 
-```
-crates/escarcell-core    Calculs (livrets, analyse technique, dividendes du PEA…), sans dépendance
-app/                      Application de bureau : Tauri v2 (Rust) + Svelte, stockage SQLite
-docs/                     Documentation
-.github/                  Intégration continue (format, lint, tests) et modèle d'issue
-```
+| Version | Contenu |
+| :--- | :--- |
+| **0.4** (publiée) | Imports, relevés de livret, synthèse « Mon épargne », calendrier des dividendes, répartition et rééquilibrage, simulation d'un retrait, sauvegarde chiffrée, nouveau nom |
+| 0.5 | PEA-PME (plafond partagé de 225 000 €), import des relevés PDF, évolution du patrimoine |
+| 0.6 | Recherche d'actions, outils de tracé sur les graphiques |
+| 0.7 à 0.9 | Tests renforcés, PER (intérêt de défiscaliser selon la tranche d'imposition) |
+| 1.0 | Version Android et tutoriel |
+
+Le détail est dans la [spécification](docs/SPEC.md#9-feuille-de-route).
 
 ## Développement
+
+```
+crates/escarcell-core   Calculs (livrets, imports, dividendes, répartition, retrait du PEA…), sans dépendance ni réseau
+app/src-tauri           Application de bureau Tauri v2 (Rust) : base SQLite, cours, commandes
+app/src                 Interface Svelte 5
+docs/                   Documentation
+.github/                Intégration continue (format, lint, tests) et modèle d'issue
+```
 
 ```sh
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
 cargo test                       # cœur de calcul : 158 tests, sans réseau
-cd app/src-tauri && cargo test   # application : 51 tests (relevé de livret, répartition, retrait du PEA, synthèse, calendrier des dividendes, import, sauvegarde chiffrée, livrets, base, migration, cours, versions)
+cd app/src-tauri && cargo test   # application : 51 tests
 cd .. && npm install && npm run tauri dev
 ```
 
-Ces vérifications tournent automatiquement sur GitHub à chaque envoi (intégration continue).
+Ces vérifications tournent sur GitHub à chaque envoi.
 
-Principes : montants en centimes, aucun flottant pour l'argent, chaque règle couverte par un test, aucun code mort. Les règles sont testées contre les textes officiels (BOFiP, service-public.fr) cités dans `tests/fiscalite.rs` et `tests/reference.rs`, et `tests/robustesse.rs` vérifie qu'aucun calcul ne plante sur des données vides ou mal formées.
+Principes : montants en centimes, aucun flottant pour l'argent, chaque règle couverte par un test, aucun code mort. Les règles sont testées contre les textes officiels (BOFiP, service-public.fr) cités dans `tests/fiscalite.rs` et `tests/reference.rs` ; `tests/proprietes.rs` compare le moteur des livrets à un oracle indépendant sur 600 scénarios générés ; `tests/robustesse.rs` vérifie qu'aucun calcul ne plante sur des données vides ou mal formées.
 
 Un problème ? Ouvrez une [issue](https://github.com/ChatCarbo/escarcell/issues/new?template=probleme.md), avec si possible la source du bon résultat (relevé, service-public.fr, BOFiP).
 
 ## Avertissement
 
-€scarcell fournit des simulations à titre informatif. Il ne remplace ni un conseiller en investissements financiers (CIF) ni l'administration fiscale. L'analyse technique décrit le passé et ne constitue pas un conseil d'achat ou de vente.
+€scarcell fournit des calculs et des simulations à titre informatif. Il ne remplace ni un conseiller en investissements financiers (CIF) ni l'administration fiscale. La répartition proposée est une aide à la décision, pas un conseil : aucun ordre n'est transmis. L'analyse technique décrit le passé et ne constitue pas un conseil d'achat ou de vente.
 
 ## Licence
 

@@ -1,8 +1,8 @@
 # €scarcell — Spécification
 
-> Version du document : 15 — 26/11/2026 — version 0.4 en cours (lot 1 : sauvegarde chiffrée ; lot 2 : import CSV ; livrets : intérêts cumulés et maximaux)
+> Version du document : 16 — 30/11/2026 — **version 0.4.0**
 > Auteur : ChatCarbo — Licence GPL-3.0-or-later
-> Ce document décrit la **V1** telle qu'elle est développée, puis ce qui est prévu ensuite.
+> Ce document décrit €scarcell tel qu'il est publié (0.4.0), puis ce qui est prévu ensuite (§9).
 
 ---
 
@@ -22,20 +22,20 @@ Mention affichée en permanence : *« Simulations à titre informatif. Ne rempla
 
 ---
 
-## 2. Périmètre de la V1
+## 2. Périmètre (0.4.0)
 
 | Écran | Contenu |
 | :--- | :--- |
-| **Tableau de bord** | Patrimoine suivi, total des livrets, intérêts estimés de l'année, plus-value latente du PEA, camembert par enveloppe, liste des comptes, alertes |
-| **Livrets** | Livret A, LDDS, LEP : virements, solde, plafond, intérêts, conseils de dates, répartition entre livrets |
-| **PEA** | Lignes (titre, quantité, PRU), recherche de titres, cours automatiques, plus ou moins-values, dividendes nets, assemblées générales, courbe et analyse technique |
-| **Paramètres** (bouton en haut à droite de la fenêtre) | Sauvegarder, restaurer, tout effacer, retenues à la source par pays, vérification des nouvelles versions |
+| **Tableau de bord** | Synthèse « Mon épargne » (§3.1), patrimoine suivi, total des livrets, intérêts estimés de l'année, plus-value latente du PEA, dividendes nets des 12 derniers mois, camembert par enveloppe, alertes, masquage des montants |
+| **Livrets** | Livret A, LDDS, LEP : virements, solde, plafond, intérêts (cumulés, maximum de l'année, détail par année), conseils de dates, répartition entre livrets, import des relevés de la banque (§7.3) |
+| **PEA** | Lignes (titre, quantité, PRU), import des exports de courtier et des historiques d'opérations (§7.3), recherche de titres, cours automatiques, plus ou moins-values, dividendes nets, calendrier des dividendes (§5.8), répartition et rééquilibrage (§5.9), simulation d'un retrait (§5.10), assemblées générales, courbe et analyse technique |
+| **Paramètres** (bouton en haut à droite de la fenêtre) | Sauvegarde chiffrée, restauration (sauvegardes et copies de sécurité), tout effacer, seuils de diversification, retenues à la source par pays, vérification des nouvelles versions |
 
 **Compte-titres et PEA-PME** : retirés en 0.3 pour stabiliser l'application. Leur code (titres en devises, flat tax, crédit d'impôt conventionnel, liste Euronext du PEA-PME) a été supprimé et reste consultable dans l'historique git (étiquette `v0.2.0`). À l'ouverture d'une base de la 0.2, les lignes de ces enveloppes sont supprimées (§8.3).
 
 **Exports** : chaque écran de chiffres s'exporte en **CSV** (tableau de bord, historique des livrets, lignes du PEA) ; les graphiques s'exportent en **image PNG** (courbe d'un titre avec ses indicateurs, répartition du tableau de bord). Le numéro de version est affiché sous le menu.
 
-**Hors V1** (voir §9) : impôt et dons, PER, assurance-vie, import de relevés, comptes courants, livrets non réglementés. Aucun code n'est conservé pour ces fonctions : le code écrit pour l'impôt, les dons et le PER a été retiré en préparant la 0.3 et reste consultable dans l'historique git (étiquette `v0.2.0`).
+**Hors périmètre actuel** (voir §9) : PEA-PME (prévu en 0.5), import des relevés PDF, impôt et dons, PER, assurance-vie, comptes courants, livrets non réglementés. Aucun code n'est conservé pour ces fonctions : le code écrit pour l'impôt, les dons et le PER a été retiré en préparant la 0.3 et reste consultable dans l'historique git (étiquette `v0.2.0`).
 
 ---
 
@@ -50,6 +50,11 @@ Mention affichée en permanence : *« Simulations à titre informatif. Ne rempla
 | Dividendes nets par an | Somme des dividendes annuels nets du PEA (§5.6) |
 
 Camembert par enveloppe (Livret A, LDDS, LEP, PEA), couleurs fixes. Bloc **« À venir (45 jours) »** : détachements de dividendes estimés et assemblées générales (§6).
+
+
+### 3.1 Synthèse « Mon épargne » (0.4)
+
+Bloc en haut du tableau de bord, en faits vérifiables, sans note ni conseil : épargne de précaution (objectif : montant fixe ou revenu / dépenses mensuels × 1 à 12 mois), versements du PEA / plafond de 150 000 € (total saisi, sinon versements des opérations), répartition des livrets par taux (déplacements possibles, du moins rémunéré et, à taux égaux, du plus petit plafond), composition ETF / actions, diversification (Diversifié si ≥ 50 % en ETF larges, ou ≥ 10 actions sur ≥ 5 secteurs sans ligne > 20 % ; seuils modifiables ; ETF large d'après le nom, secteur d'après Yahoo, corrections manuelles jamais écrasées), masquage des montants mémorisé.. Versements du PEA : total saisi dans les réglages, sinon versements des opérations importées ; à défaut, la jauge indique que le total est inconnu (les exports de portefeuille ne le donnent pas).
 
 ---
 
@@ -106,6 +111,13 @@ Rappel affiché : les dates sont des **dates de valeur** ; un virement fait un v
 
 - **Versement** : remplir d'abord le livret le mieux rémunéré (LEP), puis les autres, dans la limite des plafonds ; à taux égal, le livret au plus grand plafond d'abord (Livret A avant LDDS) ; le montant qui dépasse tous les plafonds est signalé.
 - **Retrait** : puiser d'abord dans le livret le moins rémunéré ; à taux égal, le livret au plus petit plafond d'abord (LDDS avant Livret A), pour garder plein celui qui peut contenir le plus.
+
+
+### 4.5 Intérêts cumulés, maximum de l'année et intérêts relevés (0.4)
+
+- **intérêt maximal de l'année en cours** sur chaque carte = maximum théorique d'un livret resté au plafond du 1er janvier au 31 décembre, soit la somme, sur les 24 quinzaines, de plafond × taux de la quinzaine / 24, arrondie au centime une fois. En 2026 : Livret A 367,20 € (22 950 € à 1,60 % en moyenne), LDDS 192,00 €, LEP 251,67 €.
+- **Intérêts cumulés** depuis la première opération et **détail par année** (taux moyen, intérêts, solde au 31/12).
+- **Intérêts relevés** : pour une année terminée, le montant crédité par la banque, lu sur un relevé importé (§7.3), remplace le calcul pour cette année (solde, années suivantes, contrôles de plafond et de solde). Le calcul reste affiché pour comparaison ; « calcul » y revient, sauf si une opération enregistrée devient impossible. Raison : les intérêts calculés selon les règles des quinzaines peuvent différer de quelques centimes à un ou deux euros de ceux réellement crédités ; l'argent réellement versé fait foi.
 
 ---
 
@@ -249,6 +261,19 @@ Ne sont pas détectés, car trop sujets aux fausses détections : tête-épaules
 
 **Avertissement affiché sous chaque analyse** : l'analyse technique décrit le comportement passé du cours, ne prédit pas l'avenir de façon fiable, beaucoup de signaux se révèlent faux ; ce n'est pas un conseil d'achat ou de vente.
 
+
+### 5.8 Calendrier des dividendes (0.4)
+
+En bas de la page PEA : détachements des 12 prochains mois annoncés ou estimés (même date que l'an dernier ; montant du même coupon, ajusté du changement du dernier dividende par rapport à son équivalent un an plus tôt, sauf au-delà de ±50 %), dividendes détachés à enregistrer (de 15 à 90 jours après le détachement, sans opération de dividende de la ligne datée de 7 jours avant à 60 jours après ; montant net prérempli, modifiable ; « Ignorer » mémorisé), dividendes perçus (opérations, montant net crédité), histogramme mensuel perçu / annoncé / estimé, synthèse (12 derniers et 12 prochains mois, rendement sur valeur et sur PRU, 5 premières lignes). Les dividendes détachés ces 12 derniers mois et pas encore enregistrés comptent comme perçus dans l'histogramme (quantité détenue aujourd'hui), affichés en vert avec les perçus.
+
+### 5.9 Répartition et rééquilibrage (0.4)
+
+Module `escarcell-core::repartition`. axes enveloppe, classe (Actions / ETF), secteur (profil Yahoo, correction manuelle), pays (ISIN ou place, sinon saisie de la ligne), ligne ; ETF ventilés à la main sur le secteur et le pays (reste « Non ventilé ») ; part « Inconnu » toujours montrée ; valeurs par catégorie au centime, plus fort reste par titre. Cible sur un axe du PEA (total 100 %, catégories modifiables et supprimables sur les axes secteur et pays ; « Inconnu » et « Non ventilé » exclus de la cible et neutres : parts et écarts calculés sur la partie classée, part non classée d'un titre hors objectif, valeur finale = partie classée + versement ; masquables à l'affichage par axe), tolérance de 5 points par défaut, catégories hors tolérance signalées. Proposition pas à pas, en entiers exacts : achat d'un titre de la ligne qui réduit le plus la somme des carrés des écarts sur la valeur finale (valeur + versement), tant que le versement couvre le titre et le supplément de frais (frais d'un ordre = max(minimum, % du montant)) ; option « avec ventes » : ventes d'abord, des seules lignes des catégories en excès au-delà de la tolérance, jusqu'à les y ramener, jamais au-delà de la quantité détenue. Signalés : catégories visées sans ligne, dépassement du plafond de versements. Aucun ordre transmis. Hors 0.4 : composition automatique des ETF, cibles sur plusieurs axes à la fois, liquidités du PEA.
+
+### 5.10 Simulation d'un retrait (0.4)
+
+Module `escarcell-core::retrait_pea`. valeur (titres, liquidités à ajouter), versements nets (réglages de « Mon épargne », sinon opérations, sinon montant investi = quantité × PRU, signalé comme approximation : les plus-values réalisées et les dividendes réinvestis ne sont pas des versements) et date d'ouverture préremplis et modifiables. Part de gain = retrait × (valeur − versements) / valeur, arrondie au centime, nulle si le plan est en perte ; impôt et prélèvements arrondis chacun au centime. Moins de 5 ans (date ≥ ouverture + 5 ans) : clôture (exceptions signalées : création/reprise d'entreprise, licenciement, invalidité, retraite anticipée), 12,8 % d'impôt sur le revenu + prélèvements sociaux, option pour le barème signalée ; 5 ans et plus : prélèvements sociaux seuls, plan ouvert sauf retrait de toute la valeur. Prélèvements sociaux 17,2 % jusqu'au 31/12/2025, 18,6 % depuis le 01/01/2026 (LFSS 2026). Ouverture avant 2018 : taux historiques non gérés, calcul marqué approximatif. Sources : impots.gouv.fr, service-public.gouv.fr F2385, BOFiP BOI-RPPM-RCM-40-50. Rien n'est enregistré.
+
 ---
 
 ## 6. Alertes et nouvelles versions
@@ -306,9 +331,9 @@ Aucune autre connexion. €scarcell communique donc avec l'extérieur pour lire 
 - Le format est vérifié par un **vecteur de référence produit par une implémentation indépendante** (Python, bibliothèque `cryptography`), en plus des tests d'aller-retour.
 - Écart à la spécification 0.4 : les données ne sont pas compressées (une base €scarcell pèse quelques centaines de Kio) ; la sauvegarde automatique n'est pas encore faite (question ouverte : mémoriser le mot de passe dans le coffre Windows).
 
-### 7.3 Import (0.4, lot 2)
+### 7.3 Import
 
-Un seul bouton **Importer…** sur la page PEA, à côté d'« Exporter en CSV ». Le fichier est lu sans réglage : classeur (.xlsx, .xls, .ods, reconnu à son contenu, bibliothèque `calamine`), tableau HTML (exports « Excel » de certaines banques) ou texte CSV. La ligne d'en-tête est cherchée dans les 30 premières lignes. Le fichier est classé :
+Bouton **Importer…** sur la page PEA, à côté d'« Exporter en CSV », et **Importer un relevé…** sur la page Livrets. Le fichier est lu sans réglage : classeur (.xlsx, .xls, .ods, reconnu à son contenu, bibliothèque `calamine`), tableau HTML (exports « Excel » de certaines banques) ou texte CSV. La ligne d'en-tête est cherchée dans les 30 premières lignes. Le fichier est classé :
 
 - **photo du portefeuille** si l'en-tête contient une quantité, un prix de revient et un ISIN, un symbole ou un nom (intitulés français et anglais : Moning `Total Shares`/`Price average`, BoursoBank `quantity`/`buyingPrice`, `Quantité`, `PRU`, `Prix de revient`…) ;
 - **historique d'opérations** s'il contient date, compte et type (tableau ci-dessous).
@@ -339,7 +364,7 @@ Un seul bouton **Importer…** sur la page PEA, à côté d'« Exporter en CSV �
 | Correspondances | Associations colonne → champ enregistrées sous un nom, appliquées par intitulé de colonne |
 | Rapport | Export CSV de toutes les lignes avec statut, « importée » et messages |
 
-### 7.1 Exports
+### 7.4 Exports
 
 | Export | Contenu |
 | :--- | :--- |
@@ -381,44 +406,53 @@ Les conversions depuis la saisie (« 1 234,56 ») se font une seule fois, à l'e
 
 ### 8.3 Stockage
 
-Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
+Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). Migrations de la 0.4 : 8 (imports, journal des lignes), 9 (genre d'import), 10 (fin de l'annulation des imports), 11 (dividendes ignorés, symbole des opérations), 12 (profils des titres), 13 (intérêts relevés). Chaque migration d'une base existante est précédée d'une copie complète (§7.4). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
 
 | Table | Contenu |
 | :--- | :--- |
 | `comptes` | Livrets détenus (type, date d'ouverture) |
-| `operations` | Virements des livrets (date, sens, montant en centimes) |
-| `positions` | Lignes du PEA (ISIN, symbole de cotation, nom, quantité, PRU, pays) ; les colonnes `enveloppe` (« PEA ») et `devise` (« EUR ») restent pour la compatibilité des sauvegardes |
+| `operations` | Virements des livrets et opérations du PEA (date, type, montant en centimes, ISIN, quantité, cours, frais, symbole, import d'origine) |
+| `positions` | Lignes du PEA (ISIN, symbole de cotation, nom, quantité, PRU, pays, `journal` : ligne calculée à partir des opérations importées) ; les colonnes `enveloppe` (« PEA ») et `devise` (« EUR ») restent pour la compatibilité des sauvegardes |
 | `cours` | Dernier cours par titre et par jour (cours, heure, source) |
 | `dividendes` | Détachements par titre (date, montant par action) |
 | `infos_titres` | Cours d'il y a un an et date de la dernière récupération des dividendes |
 | `evenements` | Assemblées générales et autres événements saisis (titre, date, note) |
-| `parametres` | Réglages : retenues par pays (`retenue.XX`), vérification des versions (`maj.auto`) |
+| `parametres` | Réglages : retenues par pays (`retenue.XX`), vérification des versions (`maj.auto`), synthèse (`precaution.*`, `pea.*`, `diversification.*`), masquage des montants, répartition (`repartition.*`), ventilation des ETF (`ventilation.<axe>.<symbole>`), correspondances d'import |
+| `imports` | Imports d'opérations (fichier, date, nombre de lignes, genre) ; `operations.import_id` y renvoie |
+| `dividendes_ignores` | Détachements que l'utilisateur ne veut pas enregistrer (symbole, date) |
+| `profils_titres` | Type (ETF ou Action) et secteur d'après la source de cours ; corrections de l'utilisateur, jamais écrasées |
+| `interets_releves` | Intérêts d'un livret crédités par la banque, par année (§4.5) |
 
 ### 8.4 Organisation du code
 
 ```
-crates/escarcell-core     Calculs, sans dépendance ni accès réseau :
-                        date, money, price, rate, params, livret, conseil_livret,
-                        analyse, chandeliers, dividendes, identifiants
-app/src-tauri           Application Tauri v2 : stockage SQLite, cours et dividendes Yahoo,
-                        PEA, alertes, vérification des versions
-app/src                 Interface Svelte 5
-docs/                   Spécification, guide d'utilisation, compilation
+crates/escarcell-core   Calculs, sans dépendance ni accès réseau :
+                        date, money, price, rate, params, livret, conseil_livret, analyse, chandeliers,
+                        dividendes, identifiants, import_csv, import_positions, releve_livret, journal,
+                        calendrier, synthese, repartition, retrait_pea
+app/src-tauri           Application Tauri v2 : stockage SQLite (store), cours et dividendes Yahoo (cours),
+                        PEA (portefeuille), livrets, imports (import, import_pea), calendrier, synthese,
+                        repartition, retrait_pea, alertes et versions, réglages et sauvegardes (reglages,
+                        chiffrement)
+app/src                 Interface Svelte 5 : pages Tableau, Livrets, Portefeuille (PEA), Parametres ;
+                        composants MonEpargne, ImportPortefeuille, ImportOperations, CalendrierDividendes,
+                        Repartition, RetraitPea, Graphique, Donut, QuinzaineSchema
+docs/                   Spécification, guide d'utilisation, compilation, vérification, notes de version
 .github/                Intégration continue, modèle d'issue
 ```
 
-Commandes de l'interface V1 : `tableau_de_bord`, `livrets`, `ouvrir_livret`, `conseil_livret`, `repartir_livrets`, `ajouter_operation`, `supprimer_operation`, `positions`, `chercher_titres`, `ajouter_position`, `modifier_position`, `supprimer_position`, `actualiser_cours`, `saisir_cours`, `analyse_titre`, `retenues`, `definir_retenue`, `evenements`, `ajouter_evenement`, `supprimer_evenement`, `verifier_mise_a_jour`, `verification_auto`, `emplacement_donnees`, `sauvegarder`, `restaurer`, `tout_effacer`, `enregistrer_export`.
+Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`, `supprimer_interets_releve`, `conseil_livret`, `repartir_livrets`, `ajouter_operation`, `supprimer_operation`, `positions`, `chercher_titres`, `ajouter_position`, `modifier_position`, `supprimer_position`, `actualiser_cours`, `saisir_cours`, `analyse_titre`, `retenues`, `definir_retenue`, `evenements`, `ajouter_evenement`, `supprimer_evenement`, `verifier_mise_a_jour`, `verification_auto`, `emplacement_donnees`, `sauvegarder`, `sauvegarder_chiffre`, `lire_sauvegarde`, `restaurer`, `tout_effacer`, `enregistrer_export`, `analyser_fichier`, `importer_positions`, `champs_import`, `analyser_import`, `importer`, `correspondances`, `enregistrer_correspondance`, `supprimer_correspondance`, `enregistrer_modele`, `calendrier_dividendes`, `enregistrer_dividende`, `ignorer_dividende`, `supprimer_dividende`, `synthese_epargne`, `reglages_synthese`, `definir_reglages_synthese`, `masquer_montants`, `definir_masquage`, `corriger_titre`, `repartition_pea`, `definir_reglages_repartition`, `definir_ventilation`, `proposer_reequilibrage`, `donnees_retrait_pea`, `simuler_retrait_pea`.
 
 ### 8.5 Qualité et stabilité
 
-- `cargo test` à la racine : 91 tests du cœur de calcul, sans réseau (livrets, quinzaines, conseils, analyse technique, chandeliers et figures, dividendes, ISIN). Deux fichiers reprennent des sources officielles citées en tête : `tests/reference.rs` (fiche F2365 de service-public.fr) et `tests/fiscalite.rs` (BOFiP sur le PEA).
+- `cargo test` à la racine : **158 tests** du cœur de calcul, sans réseau (livrets, quinzaines, intérêts relevés, conseils, analyse technique, chandeliers et figures, dividendes, ISIN, lecture des imports et des relevés de livret, journal des PRU, calendrier, synthèse, répartition, retrait du PEA). `tests/import.rs` : aller-retour sur 500 fichiers générés et oracle du journal en fractions exactes. Deux fichiers reprennent des sources officielles citées en tête : `tests/reference.rs` (fiche F2365 de service-public.fr) et `tests/fiscalite.rs` (BOFiP sur le PEA).
 - `tests/proprietes.rs` : **600 scénarios de livret générés automatiquement** (graine fixe, donc reproductibles : dates sur les jours charnières 1, 2, 14, 15, 16, 17, fin de mois, 31 décembre ; montants de 1 centime à 30 000 € ; versements, retraits, soldes de départ multiples ; taux officiels ou inventés, changeant même en milieu de quinzaine). Pour chacun :
   - le moteur doit donner exactement le même résultat qu'un **oracle indépendant** (soldes recalculés de zéro à chaque quinzaine au lieu d'être cumulés) ;
   - propriétés : ordre de saisie sans effet, déplacement dans la même quinzaine sans effet, découpage d'un versement sans effet, intérêts jamais négatifs, verser plus ou à un meilleur taux ne rapporte jamais moins, passage d'année (solde au 31/12 = solde précédent + intérêts + mouvements de l'année), contrôle du plafond stable ;
   - chaque **changement officiel de taux** depuis 2020 (Livret A, LDDS, LEP) : la quinzaine qui commence le jour du changement est payée au nouveau taux, la précédente à l'ancien ; capitalisation sur trois ans.
   - La suite a été vérifiée par **mutation** : six erreurs volontaires dans le moteur (versement compté dès sa quinzaine, taux pris en fin de quinzaine, solde de départ décalé, mauvais solde de départ retenu, arrondi par troncature, solde négatif rémunéré) sont toutes détectées.
 - `tests/robustesse.rs` : entrées vides, courtes, constantes ou mal formées (analyse technique, chandeliers, dividendes, ISIN, dates) et simulation des livrets pour toute date depuis le début de l'historique des taux ; aucune fonction ne doit planter, et les indicateurs gardent la longueur de l'historique.
-- `cargo test` dans `app/src-tauri` : 23 tests — historique normalisé des livrets, sauvegarde chiffrée (aller-retour, altération d'un octet, mauvais mot de passe, en-tête démesuré, vecteur de référence indépendant), intérêts année par année, solde de départ, contrôle du plafond et du solde à la date de valeur, base SQLite (lignes, dividendes, événements), migration d'une base 0.2 avec CTO et PEA-PME, sauvegarde et restauration, ISIN, symboles, places et pays, dates, numéros de version.
+- `cargo test` dans `app/src-tauri` : **51 tests** — import (complet, doublons, relevé de livret, modèle identique à la saisie manuelle, performance), répartition et rééquilibrage, retrait du PEA, synthèse, calendrier des dividendes, reprise de l'ancienne base, historique normalisé des livrets, sauvegarde chiffrée (aller-retour, altération d'un octet, mauvais mot de passe, en-tête démesuré, vecteur de référence indépendant), intérêts année par année, solde de départ, contrôle du plafond et du solde à la date de valeur, base SQLite (lignes, dividendes, événements), migration d'une base 0.2 avec CTO et PEA-PME, sauvegarde et restauration, ISIN, symboles, places et pays, dates, numéros de version.
 - Intégration continue (GitHub Actions) à chaque envoi : `cargo fmt --check`, `cargo clippy -D warnings`, tests du cœur sous Linux et avec Rust 1.75 (version minimale), build de l'interface et tests de l'application sous Windows.
 - Règles de robustesse de l'application :
   - aucune commande ne garde le verrou de la base pendant une requête réseau (vérifié par le compilateur : les commandes asynchrones doivent être `Send`) ;
@@ -438,20 +472,15 @@ Commandes de l'interface V1 : `tableau_de_bord`, `livrets`, `ouvrir_livret`, `co
 | Version | Contenu | État du code |
 | :--- | :--- | :--- |
 | **V1** (0.2.0) | Tableau de bord, Livrets, PEA et CTO (lignes, cours y compris en devises, dividendes, AG, analyse technique), exports CSV et PNG, Paramètres | Publiée |
-| **0.3 — stabilisation** | CTO et PEA-PME supprimés ; historique des taux des livrets depuis 2020 ; contrôles de saisie côté Rust ; **aucune nouvelle fonction** : code mort supprimé ; vérification des versions désactivée par défaut ; intégration continue ; fiscalité (flat tax, crédit d'impôt, retenues) testée contre des sources officielles (BOFiP, impots.gouv.fr, conventions fiscales) ; intérêts des livrets comparés à de vrais relevés ; deux à trois semaines d'utilisation réelle, une issue GitHub par problème, chaque issue corrigée avec un test | En cours |
-| 0.4 | **Import CSV des opérations** du PEA et des livrets (§7.3) : aperçu ligne par ligne, import tout ou rien après copie de sécurité, PRU recalculés par le journal ; import en un clic des exports de portefeuille (Moning, BoursoBank, Fortuneo) | Fait (lot 2) |
-| 0.4 | Livrets : **intérêt maximal de l'année en cours** sur chaque carte = maximum théorique d'un livret resté au plafond du 1er janvier au 31 décembre, soit la somme, sur les 24 quinzaines, de plafond × taux de la quinzaine / 24, arrondie au centime une fois. En 2026 : Livret A 367,20 € (22 950 € à 1,60 % en moyenne), LDDS 192,00 €, LEP 251,67 € | Demandé, reporté après la stabilisation |
-| 0.4 | PEA : **simulation d'un retrait et de son impôt** (`retrait_pea`) : valeur (titres, liquidités à ajouter), versements nets (réglages de « Mon épargne », sinon opérations) et date d'ouverture préremplis et modifiables. Part de gain = retrait × (valeur − versements) / valeur, arrondie au centime, nulle si le plan est en perte ; impôt et prélèvements arrondis chacun au centime. Moins de 5 ans (date ≥ ouverture + 5 ans) : clôture (exceptions signalées : création/reprise d'entreprise, licenciement, invalidité, retraite anticipée), 12,8 % d'impôt sur le revenu + prélèvements sociaux, option pour le barème signalée ; 5 ans et plus : prélèvements sociaux seuls, plan ouvert sauf retrait de toute la valeur. Prélèvements sociaux 17,2 % jusqu'au 31/12/2025, 18,6 % depuis le 01/01/2026 (LFSS 2026). Ouverture avant 2018 : taux historiques non gérés, calcul marqué approximatif. Sources : impots.gouv.fr, service-public.gouv.fr F2385, BOFiP BOI-RPPM-RCM-40-50. Rien n'est enregistré | Fait |
-| 0.4 | **Synthèse « Mon épargne »** (lot 6) en haut du tableau de bord : épargne de précaution (objectif : montant fixe ou revenu / dépenses mensuels × 1 à 12 mois), versements du PEA / plafond de 150 000 € (total saisi, sinon versements des opérations), répartition des livrets par taux (déplacements possibles, du moins rémunéré et, à taux égaux, du plus petit plafond), composition ETF / actions, diversification (Diversifié si ≥ 50 % en ETF larges, ou ≥ 10 actions sur ≥ 5 secteurs sans ligne > 20 % ; seuils modifiables ; ETF large d'après le nom, secteur d'après Yahoo, corrections manuelles jamais écrasées), masquage des montants mémorisé. Ligne « frais » reportée avec le lot 3 bis | Fait (lot 6) |
-| 0.4 | **Calendrier des dividendes** (lot 4) : détachements des 12 prochains mois annoncés ou estimés (même date que l'an dernier ; montant du même coupon, ajusté du changement du dernier dividende par rapport à son équivalent un an plus tôt, sauf au-delà de ±50 %), dividendes détachés à enregistrer (de 15 à 90 jours après le détachement, sans opération de dividende de la ligne datée de 7 jours avant à 60 jours après ; montant net prérempli, modifiable ; « Ignorer » mémorisé), dividendes perçus (opérations, montant net crédité), histogramme mensuel perçu / annoncé / estimé, synthèse (12 derniers et 12 prochains mois, rendement sur valeur et sur PRU, 5 premières lignes) | Fait (lot 4) |
-| 0.4 | **Répartition et rééquilibrage** (lot 5, `repartition`) : axes enveloppe, classe (Actions / ETF), secteur (profil Yahoo, correction manuelle), pays (ISIN ou place, sinon saisie de la ligne), ligne ; ETF ventilés à la main sur le secteur et le pays (reste « Non ventilé ») ; part « Inconnu » toujours montrée ; valeurs par catégorie au centime, plus fort reste par titre. Cible sur un axe du PEA (total 100 %, catégories modifiables et supprimables sur les axes secteur et pays ; « Inconnu » et « Non ventilé » exclus de la cible et neutres : parts et écarts calculés sur la partie classée, part non classée d'un titre hors objectif, valeur finale = partie classée + versement ; masquables à l'affichage par axe), tolérance de 5 points par défaut, catégories hors tolérance signalées. Proposition pas à pas, en entiers exacts : achat d'un titre de la ligne qui réduit le plus la somme des carrés des écarts sur la valeur finale (valeur + versement), tant que le versement couvre le titre et le supplément de frais (frais d'un ordre = max(minimum, % du montant)) ; option « avec ventes » : ventes d'abord, des seules lignes des catégories en excès au-delà de la tolérance, jusqu'à les y ramener, jamais au-delà de la quantité détenue. Signalés : catégories visées sans ligne, dépassement du plafond de versements. Aucun ordre transmis. Hors 0.4 : composition automatique des ETF, cibles sur plusieurs axes à la fois, liquidités du PEA | Fait (lot 5) |
-| 0.4 | ~~Calcul de performance (TRI, TWR)~~ : **supprimé** (26/11/2026). Il demande l'historique daté des versements et des achats, que les exports de portefeuille ne donnent pas. À reprendre avec l'import d'historique des courtiers | Supprimé |
-| 0.4 | ~~Évolution du patrimoine et frais~~ : **supprimé** (27/11/2026). Sans historique d'achats (les exports de portefeuille sont des photos du jour), seule la courbe des livrets aurait été possible. À reprendre avec l'import des relevés PDF. **Analyse technique gelée** : aucun nouvel indicateur | Supprimé |
-| 0.4 | **Synthèse « Mon épargne » du tableau de bord** : épargne de précaution (objectif modifiable : montant fixe, mois de revenu ou mois de dépenses × N), jauge du PEA (versements / plafond légal de 150 000 €), répartition des livrets par taux, composition ETF/actions, diversification (statut « Diversifié » ou « Concentré » selon une règle affichée et des faits, sans jugement de valeur), masquage des montants. Détail dans la spécification 0.4 (§6) | Ajouté à la spec 0.4 |
-| V1.1 | Dates d'AG récupérées depuis les données ouvertes du BALO ; mise à jour des taux par fichier signé ; écran Aide intégré | — |
-| V1.2 | Alertes de cours (seuils) ; notifications système ; éventuellement PEA-PME et compte-titres, réécrits (ancien code dans l'historique, étiquette `v0.2.0`) | — |
-| V2 | **Impôt et dons** : TMI, décote, plafonnement, réduction pour dons ; **PER** : intérêt d'un versement selon la TMI | À réécrire (ancien code dans l'historique, étiquette `v0.2.0`) |
-| V3 | Assurance-vie ; imports propres à chaque courtier, import PDF | — |
+| **0.3 — stabilisation** | CTO et PEA-PME supprimés ; historique des taux des livrets depuis 2020 ; contrôles de saisie côté Rust ; code mort supprimé ; vérification des versions désactivée par défaut ; intégration continue ; fiscalité testée contre des sources officielles | Terminée |
+| **0.4.0** | Nouveau nom **€scarcell** (anciennement Escarcelle) et nouvelle icône ; sauvegarde chiffrée (§7.2) ; copie de sécurité avant chaque import, restauration et migration ; import des exports de portefeuille (Moning, BoursoBank, Fortuneo), des historiques d'opérations et des relevés de livret (§7.3) ; intérêts des livrets cumulés, maximum de l'année et intérêts relevés (§4.5) ; synthèse « Mon épargne » (§3.1) ; calendrier des dividendes (§5.8) ; répartition et rééquilibrage (§5.9) ; simulation d'un retrait du PEA (§5.10) | Publiée |
+| ~~0.4 : calcul de performance (TRI, TWR)~~ | **Supprimé** (26/11/2026) : il demande l'historique daté des versements et des achats, que les exports de portefeuille ne donnent pas. À reprendre avec l'import d'historique des courtiers | Supprimé |
+| ~~0.4 : évolution du patrimoine et frais~~ | **Supprimé** (27/11/2026) : sans historique d'achats, seule la courbe des livrets aurait été possible. Prévu en 0.5 avec l'import des relevés PDF. **Analyse technique gelée** : aucun nouvel indicateur | Reporté |
+| 0.5 | PEA-PME (migration, plafond partagé de 225 000 €, jauge, choix de l'enveloppe à l'import), import PDF des relevés, évolution du patrimoine | Spécifié |
+| 0.6 | Recherche d'actions ; graphiques en version légère (ligne horizontale, droite, Fibonacci, rectangle, aimantation OHLC, tracés enregistrés) | Spécifié |
+| 0.7 à 0.9 | Batteries de tests ; PER (TMI, intérêt de défiscaliser, montant à verser) en 0.8 | — |
+| **1.0** | Version Android et tutoriel | — |
+| V2 | Fichier JSON signé des paramètres réglementaires, assurance-vie, graphiques complets | — |
 
 ---
 
@@ -466,3 +495,5 @@ Commandes de l'interface V1 : `tableau_de_bord`, `livrets`, `ouvrir_livret`, `co
 - Historique des taux du LEP : Banque de France, rapports annuels sur l'épargne réglementée (https://www.banque-france.fr) ; vie-publique.fr, rapport 2022 sur l'épargne réglementée
 - Retenue à la source en Grèce (5 % depuis le 01/01/2020) : Clearstream, fiche marché Grèce
 - Avis de réunion des assemblées générales (BALO) : https://www.journal-officiel.gouv.fr
+- Fiscalité des retraits du PEA : https://www.impots.gouv.fr (« J'ai un PEA, les retraits sont-ils imposables ? ») ; https://www.service-public.gouv.fr/particuliers/vosdroits/F2385 ; BOFiP BOI-RPPM-RCM-40-50
+- Prélèvements sociaux à 18,6 % sur les revenus du capital depuis le 01/01/2026 : loi de financement de la sécurité sociale pour 2026

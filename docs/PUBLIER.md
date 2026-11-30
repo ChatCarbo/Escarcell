@@ -1,0 +1,110 @@
+# Publier une version
+
+Procédure pour Windows (PowerShell), à partir d'un dépôt à jour sur `main`. Exemple : version 0.4.0.
+
+## 0. Une seule fois : l'outil `gh`
+
+```powershell
+winget install --id GitHub.cli
+gh auth login        # GitHub.com, HTTPS, connexion par le navigateur
+```
+
+## 1. Vérifier le numéro de version
+
+Il doit être identique à quatre endroits : `Cargo.toml` (racine), `app/src-tauri/Cargo.toml`, `app/src-tauri/tauri.conf.json` et `app/package.json`.
+
+```powershell
+Select-String -Path Cargo.toml, app\src-tauri\Cargo.toml -Pattern '^version = '
+Select-String -Path app\src-tauri\tauri.conf.json, app\package.json -Pattern '"version"'
+```
+
+## 2. Tout vérifier
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cd app
+npm install
+npm run build
+cd src-tauri
+cargo fmt --check
+cargo clippy --all-targets
+cargo test
+cd ..\..
+```
+
+## 3. Envoyer sur GitHub et attendre l'intégration continue
+
+```powershell
+git status
+git add -A
+git commit -m "Version 0.4.0"
+git push
+gh run watch          # attend la fin de la CI ; tout doit être vert
+```
+
+## 4. Construire l'installateur
+
+```powershell
+cd app
+npm run tauri build
+cd ..
+Get-ChildItem app\src-tauri\target\release\bundle -Recurse -Include *.exe, *.msi
+```
+
+Fichiers produits :
+- `app\src-tauri\target\release\bundle\nsis\Escarcell_0.4.0_x64-setup.exe` (installateur conseillé) ;
+- `app\src-tauri\target\release\bundle\msi\Escarcell_0.4.0_x64_en-US.msi`.
+
+**Tester l'installateur avant de publier** : l'installer, lancer €scarcell, vérifier que les données sont là (reprise d'Escarcelle au premier lancement), faire une sauvegarde chiffrée et la relire.
+
+## 5. Empreintes SHA-256
+
+Elles permettent de vérifier qu'un fichier téléchargé n'a pas été modifié.
+
+```powershell
+$bundle = "app\src-tauri\target\release\bundle"
+$fichiers = @("$bundle\nsis\Escarcell_0.4.0_x64-setup.exe", "$bundle\msi\Escarcell_0.4.0_x64_en-US.msi")
+$fichiers | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), (Split-Path $_ -Leaf) } |
+  Set-Content -Encoding ascii SHA256SUMS.txt
+Get-Content SHA256SUMS.txt
+```
+
+## 6. Étiquette et version GitHub (en brouillon)
+
+```powershell
+git tag -a v0.4.0 -m "€scarcell 0.4.0"
+git push origin v0.4.0
+gh release create v0.4.0 $fichiers SHA256SUMS.txt `
+  --title "€scarcell 0.4.0" `
+  --notes-file docs\notes-de-version\0.4.0.md `
+  --draft
+```
+
+Relisez le brouillon sur GitHub (onglet *Releases*), puis publiez-le :
+
+```powershell
+gh release edit v0.4.0 --draft=false --latest
+Remove-Item SHA256SUMS.txt
+```
+
+## 7. Après la publication
+
+- Dans €scarcell, **Paramètres → Vérifier maintenant** : la version publiée doit être reconnue.
+- Description et sujets du dépôt :
+  ```powershell
+  gh repo edit --description "€scarcell : logiciel libre et local pour suivre ses livrets réglementés et son PEA" `
+    --add-topic epargne --add-topic pea --add-topic livret-a --add-topic tauri --add-topic rust
+  ```
+
+## En cas d'erreur
+
+- **Étiquette posée sur le mauvais commit** (avant la publication) :
+  ```powershell
+  gh release delete v0.4.0 --yes
+  git tag -d v0.4.0
+  git push origin :refs/tags/v0.4.0
+  ```
+  puis reprendre à l'étape 6.
+- **Une version publiée a un défaut** : ne pas la remplacer ; corriger et publier 0.4.1.

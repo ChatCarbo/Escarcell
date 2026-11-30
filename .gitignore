@@ -14,3 +14,9 @@ app/dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Sauvegardes d'€scarcell (données personnelles)
+*.escarcell
+*.escarcelle
+*.db-wal
+*.db-shm

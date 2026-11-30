@@ -1,0 +1,25 @@
+# Nouveautés
+
+Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaque fonction est dans la [spécification](docs/SPEC.md).
+
+## 0.4.0 — 30/11/2026
+
+Notes complètes : [docs/notes-de-version/0.4.0.md](docs/notes-de-version/0.4.0.md).
+
+- **Nouveau nom : €scarcell** (anciennement Escarcelle) et nouvelle icône ; données d'Escarcelle reprises au premier lancement, sauvegardes `.escarcelle` toujours restaurables.
+- **Imports** : exports Moning, BoursoBank et Fortuneo (CSV ou Excel), historiques d'opérations, relevés de livret de la banque (export BoursoBank reconnu, intérêts crédités par la banque retenus).
+- **Tableau de bord** : synthèse « Mon épargne » (épargne de précaution, plafond du PEA, répartition des livrets, diversification), masquage des montants.
+- **PEA** : calendrier des dividendes, répartition et rééquilibrage, simulation d'un retrait et de son impôt.
+- **Livrets** : intérêts cumulés, maximum de l'année, détail par année.
+- **Sécurité** : sauvegarde chiffrée par mot de passe ; copie de sécurité automatique avant chaque import, restauration et mise à jour de la base.
+- Base de données : schéma version 13 (migrations 8 à 13).
+
+## 0.3 — stabilisation
+
+- Compte-titres et PEA-PME retirés (code consultable sous l'étiquette `v0.2.0`).
+- Historique des taux des livrets depuis 2020, contrôles de saisie côté Rust, code mort supprimé.
+- Vérification des nouvelles versions désactivée par défaut ; intégration continue ; fiscalité testée contre des sources officielles.
+
+## 0.2.0
+
+- Première version publique : tableau de bord, livrets, PEA et compte-titres, dividendes, assemblées générales, analyse technique, exports CSV et PNG.
