@@ -341,7 +341,7 @@ Bouton **Importer…** sur la page PEA, à côté d'« Exporter en CSV », et **
 | Photo du portefeuille | Fonctionnement |
 | :--- | :--- |
 | Correspondance | Titre retrouvé par ISIN, puis par symbole : celui du fichier (Moning), celui trouvé sur Yahoo Finance d'après l'ISIN, le mnémonique du libellé (Fortuneo « (TTE) » → TTE.PA, s'il est coté), ou en dernier recours d'après le nom nettoyé (« PF28 » retiré ; signalé « à vérifier »). Export dont le titre mentionne un PEA-PME refusé |
-| Statuts | Nouvelle, mise à jour (avant → après), inchangée, ignorée (total, liquidités, quantité nulle, doublon regroupé), erreur (ISIN invalide, quantité ou PRU illisible, titre coté hors euro, ligne calculée par le journal) |
+| Statuts | Nouvelle, mise à jour (avant → après), inchangée, ignorée (total, liquidités, quantité nulle, doublon regroupé, ligne « Solde position … » de l'export détaillé Fortuneo, qui répète la ligne du titre), erreur (ISIN invalide, quantité ou PRU illisible, titre coté hors euro, ligne calculée par le journal) |
 | Écriture | Une transaction après copie de sécurité ; le pays d'une ligne mise à jour est gardé ; plusieurs lignes saisies pour un même titre sont remplacées par une seule ; lignes absentes du fichier supprimées seulement sur demande |
 
 #### Historique d'opérations
@@ -445,7 +445,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 
 ### 8.5 Qualité et stabilité
 
-- `cargo test` à la racine : **158 tests** du cœur de calcul, sans réseau (livrets, quinzaines, intérêts relevés, conseils, analyse technique, chandeliers et figures, dividendes, ISIN, lecture des imports et des relevés de livret, journal des PRU, calendrier, synthèse, répartition, retrait du PEA). `tests/import.rs` : aller-retour sur 500 fichiers générés et oracle du journal en fractions exactes. Deux fichiers reprennent des sources officielles citées en tête : `tests/reference.rs` (fiche F2365 de service-public.fr) et `tests/fiscalite.rs` (BOFiP sur le PEA).
+- `cargo test` à la racine : **159 tests** du cœur de calcul, sans réseau (livrets, quinzaines, intérêts relevés, conseils, analyse technique, chandeliers et figures, dividendes, ISIN, lecture des imports et des relevés de livret, journal des PRU, calendrier, synthèse, répartition, retrait du PEA). `tests/import.rs` : aller-retour sur 500 fichiers générés et oracle du journal en fractions exactes. Deux fichiers reprennent des sources officielles citées en tête : `tests/reference.rs` (fiche F2365 de service-public.fr) et `tests/fiscalite.rs` (BOFiP sur le PEA).
 - `tests/proprietes.rs` : **600 scénarios de livret générés automatiquement** (graine fixe, donc reproductibles : dates sur les jours charnières 1, 2, 14, 15, 16, 17, fin de mois, 31 décembre ; montants de 1 centime à 30 000 € ; versements, retraits, soldes de départ multiples ; taux officiels ou inventés, changeant même en milieu de quinzaine). Pour chacun :
   - le moteur doit donner exactement le même résultat qu'un **oracle indépendant** (soldes recalculés de zéro à chaque quinzaine au lieu d'être cumulés) ;
   - propriétés : ordre de saisie sans effet, déplacement dans la même quinzaine sans effet, découpage d'un versement sans effet, intérêts jamais négatifs, verser plus ou à un meilleur taux ne rapporte jamais moins, passage d'année (solde au 31/12 = solde précédent + intérêts + mouvements de l'année), contrôle du plafond stable ;

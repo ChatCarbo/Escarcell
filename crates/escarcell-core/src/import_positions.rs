@@ -349,6 +349,11 @@ pub fn lire_position(champs: &[String], corr: &[Option<ChampPosition>], dec: Dec
     let isin = Some(val(ChampPosition::Isin).replace(' ', "").to_ascii_uppercase()).filter(|s| !s.is_empty());
     let symbole = Some(val(ChampPosition::Symbole).trim().to_ascii_uppercase()).filter(|s| !s.is_empty());
     let (q, p) = (val(ChampPosition::Quantite), val(ChampPosition::Pru));
+    // Export « détaillé » de Fortuneo : sous chaque titre, une ligne « Solde position CPT » répète la même
+    // quantité. C'est un détail de la ligne précédente, pas un second titre : la compter doublerait la ligne.
+    if normaliser(val(ChampPosition::Nom)).starts_with("solde_position") {
+        return LecturePosition::Ignoree("détail de la ligne précédente (export détaillé), non compté".into());
+    }
     // Total, sous-total, liquidités : ni quantité, ni (quantité et ISIN). Ignorés sans erreur.
     if (q.is_empty() && p.is_empty()) || (q.is_empty() && isin.is_none()) {
         let quoi = nom.clone().or(isin.clone()).unwrap_or_else(|| "ligne".into());
@@ -517,6 +522,20 @@ TTE.PA,50.00,35.07,true,TotalEnergies SE,78.36,,4.62,3918.0,3918.0,1753.35,123.4
         assert_eq!(l[0], pos("AIR LIQUIDE", "FR0000120073", None, 11_000_000, 140_990_000));
         assert!(matches!(l[1], LecturePosition::Ignoree(_)));
         assert!(matches!(l[2], LecturePosition::Ignoree(_)), "{:?}", l[2]);
+    }
+
+    /// Export « détaillé » de Fortuneo : chaque titre est suivi d'une ligne « Solde position CPT » (même ISIN, même
+    /// quantité) qui ne doit pas être comptée une seconde fois.
+    #[test]
+    fn export_fortuneo_detaille() {
+        let f = "Portefeuille 013432024616;;;;;;;;;;;\n(PEA M X);;;;;;;;;;;\n30/11/2026;;;;;;;;;;;\n;;;;;;;;;;;\n\
+                 Libellé;Cours;;Dev;Var/Veille;Qté;PRU;Valorisation;+/- values;+/- values (%);Poids;ISIN\n\
+                 TOTALENERGIES (TTE);79,14;;EUR;0,74%;50;35,0666;3957;2203,67;125,68%;20,5849%;FR0000120271\n\
+                 Solde position CPT;-;-;;;50;35,0666;3957;2203,67;125,6848%;20,5849%;FR0000120271\n";
+        let (_, l) = positions(f.as_bytes());
+        assert!(matches!(l[0], LecturePosition::Position(_)), "{:?}", l[0]);
+        assert!(matches!(&l[1], LecturePosition::Ignoree(m) if m.contains("détail")), "{:?}", l[1]);
+        assert_eq!(l.iter().filter(|x| matches!(x, LecturePosition::Position(_))).count(), 1);
     }
 
     /// Export réel de Fortuneo (classeur .xls, première feuille) : quatre lignes de titre avant l'en-tête,
