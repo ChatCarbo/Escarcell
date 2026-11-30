@@ -60,6 +60,20 @@
 - **Copie de sécurité automatique** avant chaque import, restauration et mise à jour de la base.
 - **Exports** en CSV (Excel) et en image PNG.
 
+## Captures d'écran
+
+### Tableau de bord et synthèse « Mon épargne »
+![Tableau de bord : synthèse Mon épargne (épargne de précaution, PEA, livrets, composition et diversification), patrimoine, intérêts, plus-value, dividendes, alertes et répartition par enveloppe](docs/images/tableau-de-bord.png)
+
+### Répartition du PEA
+![Répartition et rééquilibrage : anneau et tableau des lignes du PEA, allocation cible](docs/images/repartition.png)
+
+### Simulation d'un retrait du PEA
+![Simulation d'un retrait : part de gain, impôt sur le revenu, prélèvements sociaux et net perçu](docs/images/retrait-pea.png)
+
+### Analyse technique
+![Courbe sur un an avec moyennes mobiles, supports, ligne du PRU, détachement de dividende, volumes, RSI, MACD et signaux expliqués](docs/images/analyse-technique.png)
+
 ## Installation
 
 ### Windows 10 et 11
