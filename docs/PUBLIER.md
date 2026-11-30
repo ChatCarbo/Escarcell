@@ -50,12 +50,17 @@ gh run watch          # attend la fin de la CI ; tout doit être vert
 cd app
 npm run tauri build
 cd ..
-Get-ChildItem app\src-tauri\target\release\bundle -Recurse -Include *.exe, *.msi
 ```
 
-Fichiers produits :
-- `app\src-tauri\target\release\bundle\nsis\Escarcell_0.4.0_x64-setup.exe` (installateur conseillé) ;
-- `app\src-tauri\target\release\bundle\msi\Escarcell_0.4.0_x64_en-US.msi`.
+La construction prend plusieurs minutes et se termine par « Finished … bundles at: » suivi des chemins des installateurs. Ils sont retrouvés automatiquement, quel que soit leur dossier :
+
+```powershell
+$fichiers = Get-ChildItem -Path . -Recurse -Include "*0.4.0*setup.exe", "*0.4.0*.msi" -ErrorAction SilentlyContinue |
+  Where-Object { $_.FullName -match '\\bundle\\' } | Select-Object -ExpandProperty FullName
+$fichiers
+```
+
+Si la liste est vide, l'installateur n'a pas été construit : relisez la fin de `npm run tauri build`.
 
 **Tester l'installateur avant de publier** : l'installer, lancer €scarcell, vérifier que les données sont là (reprise d'Escarcelle au premier lancement), faire une sauvegarde chiffrée et la relire.
 
@@ -64,8 +69,6 @@ Fichiers produits :
 Elles permettent de vérifier qu'un fichier téléchargé n'a pas été modifié.
 
 ```powershell
-$bundle = "app\src-tauri\target\release\bundle"
-$fichiers = @("$bundle\nsis\Escarcell_0.4.0_x64-setup.exe", "$bundle\msi\Escarcell_0.4.0_x64_en-US.msi")
 $fichiers | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), (Split-Path $_ -Leaf) } |
   Set-Content -Encoding ascii SHA256SUMS.txt
 Get-Content SHA256SUMS.txt

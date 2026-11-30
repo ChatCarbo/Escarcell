@@ -60,20 +60,6 @@
 - **Copie de sécurité automatique** avant chaque import, restauration et mise à jour de la base.
 - **Exports** en CSV (Excel) et en image PNG.
 
-## Captures d'écran
-
-### Tableau de bord
-![Tableau de bord : patrimoine suivi, livrets, intérêts estimés, plus-value du PEA et répartition par enveloppe](docs/images/tableau-de-bord.png)
-
-### Livrets réglementés
-![Livrets : soldes, plafonds, nouveau virement et frise des quinzaines indiquant quand verser](docs/images/livrets.png)
-
-### PEA
-![PEA : lignes, plus-values, dividendes bruts et nets, rendement, croissance et fiche du titre](docs/images/pea.png)
-
-### Analyse technique
-![Courbe sur 5 ans avec moyennes mobiles, résistances, ligne du PRU, détachements de dividendes, volumes, RSI et MACD](docs/images/analyse-technique.png)
-
 ## Installation
 
 ### Windows 10 et 11
