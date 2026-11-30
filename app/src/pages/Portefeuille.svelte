@@ -3,15 +3,14 @@
   import { api, PAYS } from '../lib/api.js';
   import { exporterCsv, eurosCsv, microCsv } from '../lib/export.js';
   import { euros, pct, microVersTexte, versMicro, aujourdHui } from '../lib/format.js';
-  import Donut from '../lib/Donut.svelte';
   import Graphique from '../lib/Graphique.svelte';
   import { open } from '@tauri-apps/plugin-dialog';
   import ImportPortefeuille from '../lib/ImportPortefeuille.svelte';
   import ImportOperations from '../lib/ImportOperations.svelte';
   import CalendrierDividendes from '../lib/CalendrierDividendes.svelte';
   import RetraitPea from '../lib/RetraitPea.svelte';
+  import Repartition from '../lib/Repartition.svelte';
 
-  const PALETTE = ['#10B981', '#38BDF8', '#FBBF24', '#0284C7', '#34D399', '#F97316', '#8B5CF6'];
 
   let pf = $state(null);
   let erreurs = $state([]);
@@ -38,9 +37,6 @@
 
   const ligneDetail = $derived(pf?.lignes.find((l) => l.symbole === detail) ?? null);
   const evtsLigne = $derived(evenements.filter((e) => e.symbole === detail && e.date >= aujourdHui()));
-  const parts = $derived(
-    (pf?.lignes ?? []).map((l, i) => ({ cle: String(l.id), libelle: l.nom, montant_cents: l.valeur_cents, couleur: PALETTE[i % PALETTE.length] })),
-  );
 
   const fmt = (micro, max = 4) => ((micro ?? null) === null ? '—' : (micro / 1e6).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: max }));
   const heure = (s) => (s ? new Date(s * 1000).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '');
@@ -142,7 +138,8 @@
     clearTimeout(delai);
   });
 
-  // Import : le fichier est reconnu tout seul (export Moning, BoursoBank, classeur Excel, historique d'opérations).
+  // Import : le fichier est reconnu tout seul (export Moning, BoursoBank, classeur Excel, historique d'opérations,
+  // relevé de livret).
   async function choisirImport() {
     const chemin = await open({
       multiple: false,
@@ -278,9 +275,10 @@
     fermer={() => (importEnCours = null)}
     fini={(r) => importTermine(`Import terminé : ${r.positions.compteurs.nouvelles} ligne(s) ajoutée(s), ${r.positions.compteurs.mises_a_jour} mise(s) à jour${r.supprimees ? `, ${r.supprimees} supprimée(s)` : ''}. Copie de sécurité : ${r.sauvegarde}`)}
   />
-{:else if importEnCours?.genre === 'operations'}
+{:else if importEnCours?.genre === 'operations' || importEnCours?.genre === 'releve'}
   <ImportOperations
     chemin={importEnCours.chemin}
+    releve={importEnCours.genre === 'releve'}
     fermer={() => importTermine('')}
     fini={async () => { pf = await api.positions(); actualiser(); }}
   />
@@ -479,8 +477,8 @@
     {#key apercu.symbole}<Graphique symbole={apercu.symbole} nom={apercu.nom} />{/key}
   {/if}
 
-  {#if parts.length > 1}
-    <Donut titre="Répartition des lignes" {parts} />
+  {#if pf.lignes.length}
+    <Repartition {pf} />
   {/if}
 
   {#if pf.lignes.length}

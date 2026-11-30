@@ -11,6 +11,7 @@ mod livrets;
 mod portefeuille;
 mod reglages;
 mod store;
+mod repartition;
 mod retrait_pea;
 mod synthese;
 
@@ -92,6 +93,10 @@ fn main() {
             import_pea::analyser_fichier,
             calendrier::calendrier_dividendes,
             synthese::synthese_epargne,
+            repartition::repartition_pea,
+            repartition::definir_reglages_repartition,
+            repartition::definir_ventilation,
+            repartition::proposer_reequilibrage,
             retrait_pea::donnees_retrait_pea,
             retrait_pea::simuler_retrait_pea,
             synthese::reglages_synthese,

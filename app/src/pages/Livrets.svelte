@@ -4,6 +4,8 @@
   import { api } from '../lib/api.js';
   import { aujourdHui, euros, pct, versCents } from '../lib/format.js';
   import QuinzaineSchema from '../lib/QuinzaineSchema.svelte';
+  import ImportOperations from '../lib/ImportOperations.svelte';
+  import { open } from '@tauri-apps/plugin-dialog';
 
   let livrets = $state([]);
   let erreur = $state('');
@@ -30,6 +32,22 @@
     }
   }
   onMount(charger);
+
+  // Import d'un relevé exporté par la banque : le livret est choisi dans l'aperçu.
+  let releve = $state(null); // { chemin }
+  let messageImport = $state('');
+  async function choisirReleve() {
+    const chemin = await open({
+      multiple: false,
+      filters: [
+        { name: 'Relevé de livret', extensions: ['csv', 'xlsx', 'xls', 'ods', 'txt', 'tsv'] },
+        { name: 'Tous les fichiers', extensions: ['*'] },
+      ],
+    });
+    if (!chemin) return;
+    messageImport = '';
+    releve = { chemin };
+  }
 
   // Conseil recalculé à chaque changement de livret, de sens, de date ou de montant ;
   // seule la réponse à la dernière demande est affichée.
@@ -128,9 +146,24 @@
 
 <header class="entete">
   <h1>Livrets réglementés</h1>
-  <button onclick={exporter} disabled={!detenus.some((l) => l.operations.length)}>Exporter l'historique en CSV</button>
+  <div class="boutons">
+    <button onclick={choisirReleve}>Importer un relevé…</button>
+    <button onclick={exporter} disabled={!detenus.some((l) => l.operations.length)}>Exporter l'historique en CSV</button>
+  </div>
 </header>
 {#if messageExport}<p class="discret petit">{messageExport}</p>{/if}
+{#if messageImport}<p class="discret petit">{messageImport}</p>{/if}
+{#if releve}
+  {#key releve.chemin}
+    <ImportOperations
+      chemin={releve.chemin}
+      releve={true}
+      livret={detenus[0]?.type ?? 'LIVRET_A'}
+      fermer={() => (releve = null)}
+      fini={async (r) => { messageImport = `Relevé importé. Copie de sécurité faite avant l'import : ${r.sauvegarde}`; await charger(); }}
+    />
+  {/key}
+{/if}
 {#if erreur}<p class="erreur">{erreur}</p>{/if}
 
 <div class="kpis">

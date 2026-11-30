@@ -38,10 +38,11 @@ export const api = {
   toutEffacer: (confirmation) => invoke('tout_effacer', { confirmation }),
   // Import CSV
   champsImport: () => invoke('champs_import'),
-  analyserImport: (chemin, correspondance, inclureDoublons) =>
-    invoke('analyser_import', { chemin, correspondance: correspondance ?? null, inclureDoublons: !!inclureDoublons }),
-  importer: (chemin, correspondance, inclureDoublons) =>
-    invoke('importer', { chemin, correspondance: correspondance ?? null, inclureDoublons: !!inclureDoublons }),
+  // releve : { livret, solde_depart_cents } pour un relevé de livret exporté par une banque, sinon null.
+  analyserImport: (chemin, correspondance, inclureDoublons, releve = null) =>
+    invoke('analyser_import', { chemin, correspondance: correspondance ?? null, inclureDoublons: !!inclureDoublons, releve }),
+  importer: (chemin, correspondance, inclureDoublons, releve = null) =>
+    invoke('importer', { chemin, correspondance: correspondance ?? null, inclureDoublons: !!inclureDoublons, releve }),
   correspondances: () => invoke('correspondances'),
   enregistrerCorrespondance: (nom, colonnes) => invoke('enregistrer_correspondance', { nom, colonnes }),
   supprimerCorrespondance: (nom) => invoke('supprimer_correspondance', { nom }),
@@ -51,6 +52,10 @@ export const api = {
   ignorerDividende: (symbole, date) => invoke('ignorer_dividende', { symbole, date }),
   supprimerDividende: (id) => invoke('supprimer_dividende', { id }),
   syntheseEpargne: () => invoke('synthese_epargne'),
+  repartitionPea: () => invoke('repartition_pea'),
+  definirReglagesRepartition: (reglages) => invoke('definir_reglages_repartition', { reglages }),
+  definirVentilation: (symbole, axe, parts) => invoke('definir_ventilation', { symbole, axe, parts }),
+  proposerReequilibrage: (montantCents, avecVentes) => invoke('proposer_reequilibrage', { montantCents, avecVentes }),
   donneesRetraitPea: () => invoke('donnees_retrait_pea'),
   simulerRetraitPea: (demande) => invoke('simuler_retrait_pea', { demande }),
   reglagesSynthese: () => invoke('reglages_synthese'),

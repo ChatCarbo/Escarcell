@@ -225,7 +225,7 @@ pub struct SyntheseDto {
 }
 
 /// Type d'un titre sans profil : d'après son nom.
-fn type_d_apres_le_nom(nom: &str) -> &'static str {
+pub(crate) fn type_d_apres_le_nom(nom: &str) -> &'static str {
     let n = nom.to_lowercase();
     if n.contains("etf") || n.contains("ucits") || n.contains("tracker") {
         "ETF"

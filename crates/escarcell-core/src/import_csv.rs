@@ -368,7 +368,7 @@ impl Champ {
 }
 
 /// Minuscules sans accents ; espaces, tirets, points et apostrophes remplacés par `_` (sans doublon).
-fn normaliser(s: &str) -> String {
+pub(crate) fn normaliser(s: &str) -> String {
     let mut res = String::new();
     for c in s.trim().chars().flat_map(char::to_lowercase) {
         let c = match c {

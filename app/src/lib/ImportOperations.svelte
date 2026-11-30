@@ -1,12 +1,18 @@
 <script>
-  // Import détaillé d'un historique d'opérations (PEA et livrets), ouvert depuis la page PEA.
+  // Import détaillé d'un historique d'opérations (PEA et livrets), ouvert depuis la page PEA, ou d'un relevé de
+  // livret exporté par une banque (releve : true), ouvert depuis la page Livrets ou PEA.
   import { onMount } from 'svelte';
   import { save } from '@tauri-apps/plugin-dialog';
   import { api } from './api.js';
-  import { euros, microVersTexte } from './format.js';
+  import { euros, microVersTexte, versCents } from './format.js';
   import { exporterCsv, eurosCsv, microCsv } from './export.js';
 
-  let { chemin, fini, fermer } = $props();
+  // livret : livret proposé pour un relevé (LIVRET_A, LDDS ou LEP).
+  let { chemin, fini, fermer, releve = false, livret = 'LIVRET_A' } = $props();
+
+  const LIVRETS = [['LIVRET_A', 'Livret A'], ['LDDS', 'LDDS'], ['LEP', 'LEP']];
+  let livretChoisi = $state(livret);
+  let soldeDepart = $state('');
 
   let message = $state(null); // { classe, texte }
   let champs = $state([]); // [{ nom, obligatoire }]
@@ -36,10 +42,20 @@
     prix_unitaire: 'Prix unitaire', montant: 'Montant', frais: 'Frais', devise: 'Devise', note: 'Note',
   };
 
+  // Options d'un relevé : livret choisi, solde de départ saisi (vide : déduit du relevé s'il a une colonne de solde).
+  function optionsReleve() {
+    if (!releve) return null;
+    const s = soldeDepart.trim() === '' ? null : versCents(soldeDepart);
+    if (s === null && soldeDepart.trim() !== '') throw new Error('Solde de départ : indiquez un montant en euros.');
+    return { livret: livretChoisi, solde_depart_cents: s };
+  }
+
   onMount(async () => {
     try {
-      champs = await api.champsImport();
-      enregistrees = await api.correspondances();
+      if (!releve) {
+        champs = await api.champsImport();
+        enregistrees = await api.correspondances();
+      }
       await analyser();
     } catch (e) {
       message = { classe: 'alerte', texte: String(e) };
@@ -51,13 +67,16 @@
     const n = ++demande;
     enCours = true;
     try {
-      const a = await api.analyserImport(chemin, correspondance, inclureDoublons);
+      const a = await api.analyserImport(chemin, releve ? null : correspondance, inclureDoublons, optionsReleve());
       if (n !== demande) return;
       analyse = a;
       correspondance = [...a.correspondance];
       confirmerImport = false;
     } catch (e) {
-      if (n === demande) message = { classe: 'alerte', texte: String(e) };
+      if (n === demande) {
+        analyse = null;
+        message = { classe: 'alerte', texte: String(e?.message ?? e) };
+      }
     } finally {
       if (n === demande) enCours = false;
     }
@@ -117,7 +136,7 @@
     enCours = true;
     message = null;
     try {
-      rapport = await api.importer(chemin, correspondance, inclureDoublons);
+      rapport = await api.importer(chemin, releve ? null : correspondance, inclureDoublons, optionsReleve());
       analyse = rapport.analyse;
       fini?.(rapport);
       message = {
@@ -125,7 +144,7 @@
         texte: `${rapport.analyse.compteurs.a_importer} opération(s) importée(s). Copie de sécurité faite avant l'import : ${rapport.sauvegarde}`,
       };
     } catch (e) {
-      message = { classe: 'alerte', texte: String(e) };
+      message = { classe: 'alerte', texte: String(e?.message ?? e) };
     } finally {
       enCours = false;
     }
@@ -155,26 +174,49 @@
 
 <section class="carte">
   <div class="livret-tete">
-    <h3>Importer un historique d'opérations</h3>
+    <h3>{releve ? 'Importer un relevé de livret' : "Importer un historique d'opérations"}</h3>
     <button class="discret" onclick={fermer} aria-label="Fermer">✕</button>
   </div>
-  <p>
-    Ce fichier contient des opérations (achats, ventes, dividendes, versements, retraits) : chaque ligne est contrôlée
-    avant tout enregistrement. Pour un achat ou une vente, le montant est calculé (quantité × prix) et les frais
-    s'ajoutent au PRU ; les intérêts des livrets ne sont pas importés, €scarcell les recalcule.
-  </p>
+  {#if releve}
+    <p>
+      Relevé exporté par votre banque (CSV ou Excel) : date, libellé et montant, ou colonnes débit et crédit. Un crédit
+      est un versement, un débit un retrait ; la date de valeur est retenue quand le relevé la donne. Les intérêts ne
+      sont pas importés : €scarcell les calcule. Chaque ligne est contrôlée (plafond, solde, doublons) avant tout
+      enregistrement.
+    </p>
+    <div class="ligne-formulaire">
+      <label>Livret du relevé
+        <select value={livretChoisi} onchange={(e) => { livretChoisi = e.currentTarget.value; analyser(); }} disabled={enCours || !!rapport}>
+          {#each LIVRETS as [code, nom] (code)}<option value={code}>{nom}</option>{/each}
+        </select>
+      </label>
+      <label>Solde avant la première opération (€, facultatif)
+        <input bind:value={soldeDepart} inputmode="decimal" placeholder="déduit du relevé si possible" onchange={analyser} disabled={enCours || !!rapport} />
+      </label>
+    </div>
+  {:else}
+    <p>
+      Ce fichier contient des opérations (achats, ventes, dividendes, versements, retraits) : chaque ligne est contrôlée
+      avant tout enregistrement. Pour un achat ou une vente, le montant est calculé (quantité × prix) et les frais
+      s'ajoutent au PRU ; les intérêts des livrets ne sont pas importés, €scarcell les recalcule.
+    </p>
+  {/if}
   {#if analyse}
     <p class="discret petit">
-      {analyse.fichier} · {analyse.encodage} · séparateur {analyse.separateur} · décimales : {analyse.decimale} · {analyse.lignes.length} ligne(s)
+      {analyse.fichier} · {analyse.encodage} · séparateur {analyse.separateur} · {releve ? '' : `décimales : ${analyse.decimale} · `}{analyse.lignes.length} ligne(s)
     </p>
+    {#each analyse.notes as n}<p class="petit">{n}</p>{/each}
   {:else if enCours}
     <p class="discret">Lecture du fichier…</p>
   {/if}
   {#if message}<p class="message {message.classe}">{message.texte}</p>{/if}
-  <p class="discret petit"><button class="discret" onclick={telechargerModele}>Télécharger le modèle de fichier…</button></p>
+  {#if !releve}
+    <p class="discret petit"><button class="discret" onclick={telechargerModele}>Télécharger le modèle de fichier…</button></p>
+  {/if}
 </section>
 
 {#if analyse}
+  {#if !releve}
   <section class="carte">
     <h3>Colonnes</h3>
     <p class="discret petit">Associez chaque colonne du fichier à un champ d'€scarcell. Date, compte et type sont obligatoires.</p>
@@ -216,6 +258,7 @@
       </div>
     </div>
   </section>
+  {/if}
 
   {#each analyse.erreurs_globales as e}
     <p class="message alerte">{e}</p>
@@ -257,7 +300,7 @@
             <tbody>
               {#each affichees.slice(0, limite) as l (l.numero)}
                 <tr>
-                  <td class="nombre">{l.numero}</td>
+                  <td class="nombre">{l.numero || '—'}</td>
                   <td><span class="badge {STATUTS[l.statut].classe}">{STATUTS[l.statut].texte}</span></td>
                   <td>{l.date ?? ''}</td>
                   <td>{l.compte ?? ''}</td>

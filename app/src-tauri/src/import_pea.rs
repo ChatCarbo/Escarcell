@@ -87,7 +87,8 @@ pub struct PositionsDto {
 
 #[derive(Serialize)]
 pub struct FichierDto {
-    /// « positions » (photo du portefeuille) ou « operations » (historique, import détaillé).
+    /// « positions » (photo du portefeuille), « operations » (historique, import détaillé) ou « releve »
+    /// (relevé de livret, import détaillé après choix du livret).
     pub genre: &'static str,
     pub positions: Option<PositionsDto>,
 }
@@ -411,10 +412,20 @@ async fn resoudre(
     res
 }
 
-async fn preparer(etat: &Etat, chemin: &str) -> Resultat<Option<(PositionsDto, PlanPositions)>> {
+/// Nature d'un fichier choisi pour l'import.
+enum Prepare {
+    Positions(Box<(PositionsDto, PlanPositions)>),
+    Operations,
+    /// Relevé de livret exporté par une banque.
+    Releve,
+}
+
+async fn preparer(etat: &Etat, chemin: &str) -> Resultat<Prepare> {
     let tableau = lire_tableau(chemin)?;
-    if matches!(reconnaitre(&tableau.lignes), Some((_, Genre::Operations))) {
-        return Ok(None);
+    match reconnaitre(&tableau.lignes) {
+        Some((_, Genre::Operations)) => return Ok(Prepare::Operations),
+        None if escarcell_core::releve_livret::reconnaitre(&tableau.lignes).is_some() => return Ok(Prepare::Releve),
+        _ => {}
     }
     let fichier = crate::import::nom_fichier(chemin);
     let (format, lues) = lire(&tableau)?;
@@ -422,16 +433,18 @@ async fn preparer(etat: &Etat, chemin: &str) -> Resultat<Option<(PositionsDto, P
     let resolutions = resoudre(etat, &lues, &existantes).await;
     // Relu après les recherches : une ligne a pu être ajoutée entre-temps.
     let existantes = etat.db().positions().map_err(err)?;
-    Ok(Some(planifier(&fichier, &format, lues, &existantes, &resolutions)))
+    let (dto, plan) = planifier(&fichier, &format, lues, &existantes, &resolutions);
+    Ok(Prepare::Positions(Box::new((dto, plan))))
 }
 
-/// Analyse un fichier choisi depuis la page PEA : photo du portefeuille (aperçu des lignes) ou historique
-/// d'opérations (l'interface ouvre alors l'import détaillé).
+/// Analyse un fichier choisi depuis la page PEA : photo du portefeuille (aperçu des lignes), historique
+/// d'opérations ou relevé de livret (l'interface ouvre alors l'import détaillé).
 #[tauri::command]
 pub async fn analyser_fichier(etat: State<'_, Etat>, chemin: String) -> Resultat<FichierDto> {
     Ok(match preparer(&etat, &chemin).await? {
-        Some((dto, _)) => FichierDto { genre: "positions", positions: Some(dto) },
-        None => FichierDto { genre: "operations", positions: None },
+        Prepare::Positions(p) => FichierDto { genre: "positions", positions: Some(p.0) },
+        Prepare::Operations => FichierDto { genre: "operations", positions: None },
+        Prepare::Releve => FichierDto { genre: "releve", positions: None },
     })
 }
 
@@ -450,8 +463,10 @@ pub async fn importer_positions(
     chemin: String,
     supprimer_absentes: bool,
 ) -> Resultat<RapportPositionsDto> {
-    let Some((dto, mut plan)) = preparer(&etat, &chemin).await? else {
-        return Err("Ce fichier est un historique d'opérations.".into());
+    let (dto, mut plan) = match preparer(&etat, &chemin).await? {
+        Prepare::Positions(p) => *p,
+        Prepare::Operations => return Err("Ce fichier est un historique d'opérations.".into()),
+        Prepare::Releve => return Err("Ce fichier est un relevé de livret.".into()),
     };
     if !supprimer_absentes {
         plan.absentes.clear();

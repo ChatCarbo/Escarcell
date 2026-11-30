@@ -94,6 +94,16 @@ Dans **Livrets**, trois cartes s'affichent : LEP, Livret A, LDDS. Pour chaque li
 
 > **Pour démarrer : le solde de départ.** Inutile de ressaisir des années de virements. Choisissez **Solde de départ**, puis indiquez le solde de votre dernier relevé annuel, **intérêts compris** (par exemple le solde au 31 décembre 2025), daté du **1er janvier** suivant (daté du 31 décembre, c'est pareil). Ce solde rapporte dès le 1er janvier, et il peut dépasser le plafond si les intérêts l'ont fait grossir. Saisissez ensuite les virements faits depuis. Un seul solde de départ par livret ; pour le changer, supprimez-le dans l'historique.
 
+### Importer un relevé de votre banque
+
+Sur la page **Livrets**, **Importer un relevé…** lit l'export de votre livret fait depuis le site de votre banque (CSV ou Excel). Le même fichier choisi depuis **Importer…** sur la page PEA est aussi reconnu.
+
+1. **Livret** : le relevé ne dit pas de quel livret il s'agit ; choisissez Livret A, LDDS ou LEP.
+2. **Solde de départ** (facultatif) : l'argent présent avant la première opération du relevé. S'il est vide et que le relevé a une colonne de solde, €scarcell le déduit (solde après la première opération − son montant). Sans solde de départ, un retrait peut être refusé faute de solde.
+3. **Aperçu** puis **Importer** : chaque ligne est contrôlée comme un historique d'opérations (plafond, solde, doublons), avec une copie de sécurité avant l'enregistrement.
+
+Lecture du relevé : un crédit est un versement, un débit un retrait. La **date de valeur** est retenue quand le relevé la donne, sinon la date d'opération. Les lignes sans date ou sans montant (titres, soldes, totaux) sont ignorées. Les **intérêts** (libellé contenant « intérêts », « rémunération » ou « capitalisation ») ne sont pas importés : €scarcell les calcule et les compare.
+
 ### Ce que vous voyez
 
 Chaque carte affiche le **solde**, une **jauge** de remplissage du plafond, les **intérêts estimés** de l'année et les **intérêts cumulés** depuis votre première opération. **Détail par année** déplie, pour chaque année, le taux moyen appliqué, les intérêts et le solde au 31 décembre. Les intérêts sont ajoutés au solde chaque 31 décembre, comme le fait votre banque.
@@ -261,6 +271,19 @@ En bas de la page **PEA**, le calendrier rassemble ce que vos lignes vous ont ra
 - **Perçus** : les dividendes enregistrés (ou importés avec un historique d'opérations) ; ✕ en supprime un.
 - **Année** : histogramme des dividendes nets par mois. En vert, les **perçus** : dividendes enregistrés, et dividendes détachés ces 12 derniers mois pas encore enregistrés (calculés avec la quantité détenue aujourd'hui) ; en bleu, les annoncés ; en bleu clair, les estimés.
 - **Synthèse** : dividendes nets des 12 derniers mois et des 12 prochains, rendement sur la valeur actuelle et sur le prix de revient (PRU), et les lignes qui rapportent le plus.
+
+### Répartition et rééquilibrage
+
+En bas de la page **PEA**, le bloc **Répartition et rééquilibrage** montre votre épargne selon cinq axes : **Enveloppe** (livrets, PEA), **Classe d'actifs** (actions, ETF), **Secteur**, **Pays** et **Ligne**. La part *Inconnu* est toujours affichée.
+
+- **Secteur** : celui des actions vient de Yahoo Finance ; corrigez-le dans « Mon épargne » (tableau de bord). **Pays** : d'après l'ISIN ou la place de cotation ; corrigez-le en modifiant la ligne.
+- **ETF** : un ETF n'a ni secteur ni pays unique. Sur l'onglet Secteur ou Pays, **Ventiler…** permet de saisir ses parts d'après sa fiche (MSCI World : 70 % États-Unis, 15 % Europe…). Le reste jusqu'à 100 % est compté *Non ventilé*.
+- **Allocation cible** : sur un axe du PEA, indiquez la part visée de chaque catégorie (total = 100 %) et une tolérance (5 points par défaut). €scarcell affiche l'écart de chaque catégorie et signale celles **hors tolérance**. Une catégorie détenue mais absente de la cible est visée à 0 %.
+- **Frais** : par ordre, le plus grand d'un minimum en euros et d'un pourcentage du montant. Reprenez la grille de votre courtier.
+- **Prochain versement** : saisissez le montant à investir, puis **Proposer**. €scarcell achète, titre par titre, celui qui réduit le plus l'écart à la cible, en nombres entiers de titres, au dernier cours connu, tant que le versement couvre le titre et ses frais. Exemple : 7 000 € d'ETF, 3 000 € d'actions, cible 50/50, versement de 2 000 € : 2 000 € d'actions, aucun ETF.
+- **Avec ventes** : €scarcell vend aussi des titres des catégories en excès au-delà de la tolérance, jusqu'à les y ramener, et réinvestit le produit. Une vente dans le PEA, sans retrait, n'est pas imposée.
+- Seules les lignes déjà détenues peuvent être achetées : une catégorie visée sans ligne est signalée. Un versement qui ferait dépasser le plafond de 150 000 € est signalé.
+- C'est un **calcul d'aide à la décision, pas un conseil** : aucun ordre n'est transmis.
 
 ### Simuler un retrait du PEA
 

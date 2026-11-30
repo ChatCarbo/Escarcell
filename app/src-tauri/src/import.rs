@@ -14,9 +14,9 @@ use escarcell_core::import_csv::{
 };
 use escarcell_core::import_positions::{est_html, lire_html, reconnaitre, Genre};
 use escarcell_core::journal::{rejouer, ErreurJournal, MouvementTitre, SensTitre};
-use escarcell_core::livret::{Anomalie, Mouvement};
+use escarcell_core::livret::{Anomalie, Mouvement, MONTANT_MAX};
 use escarcell_core::{Date, Money, Price};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::commands::aujourd_hui;
@@ -93,6 +93,8 @@ pub struct AnalyseDto {
     pub erreurs_globales: Vec<String>,
     pub compteurs: Compteurs,
     pub lignes: Vec<LigneDto>,
+    /// Informations sur la lecture (relevé de livret : colonnes utilisées, lignes ignorées, solde de départ).
+    pub notes: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -194,7 +196,10 @@ fn lire_classeur(chemin: &str) -> Resultat<Tableau> {
     if feuilles.is_empty() {
         return Err("Le classeur ne contient aucune feuille.".into());
     }
-    let i = feuilles.iter().position(|f| reconnaitre(f).is_some()).unwrap_or(0);
+    let i = feuilles
+        .iter()
+        .position(|f| reconnaitre(f).is_some() || escarcell_core::releve_livret::reconnaitre(f).is_some())
+        .unwrap_or(0);
     Ok(Tableau {
         lignes: feuilles.swap_remove(i),
         encodage: "classeur".into(),
@@ -210,6 +215,67 @@ pub fn lire_tableau(chemin: &str) -> Resultat<Tableau> {
         return lire_classeur(chemin);
     }
     Ok(tableau_texte(&octets))
+}
+
+/// Relevé de livret exporté par une banque : livret choisi par l'utilisateur, solde de départ éventuel.
+#[derive(Deserialize, Clone, Debug)]
+pub struct OptionsReleve {
+    /// LIVRET_A, LDDS ou LEP.
+    pub livret: String,
+    pub solde_depart_cents: Option<i64>,
+}
+
+fn compte_livret(code: &str) -> Resultat<CompteImport> {
+    match code {
+        "LIVRET_A" => Ok(CompteImport::LivretA),
+        "LDDS" => Ok(CompteImport::Ldds),
+        "LEP" => Ok(CompteImport::Lep),
+        _ => Err("Choisissez le livret du relevé (Livret A, LDDS ou LEP).".into()),
+    }
+}
+
+/// Fichier à analyser. Pour un relevé de livret, le relevé est converti au format d'import d'€scarcell et les
+/// notes disent comment il a été lu.
+pub fn preparer_tableau(chemin: &str, releve: Option<&OptionsReleve>) -> Resultat<(Tableau, Vec<String>)> {
+    let tableau = lire_tableau(chemin)?;
+    let Some(o) = releve else { return Ok((tableau, Vec::new())) };
+    use escarcell_core::releve_livret as rl;
+    let compte = compte_livret(&o.livret)?;
+    let solde = match o.solde_depart_cents {
+        Some(c) if !(0..=MONTANT_MAX.cents()).contains(&c) => return Err("Solde de départ invalide.".into()),
+        Some(c) => Some(Money::from_cents(c)),
+        None => None,
+    };
+    let r = rl::lire(&tableau.lignes, tableau.sep)?;
+    let mut notes = vec![format!(
+        "Relevé lu pour le {} : {} opération{}, datée{} {}.",
+        compte.libelle(),
+        r.lignes.len(),
+        if r.lignes.len() > 1 { "s" } else { "" },
+        if r.lignes.len() > 1 { "s" } else { "" },
+        if r.colonnes.date_valeur.is_some() { "de la date de valeur" } else { "de la date d'opération" }
+    )];
+    if r.ignorees > 0 {
+        notes.push(format!("{} ligne{} sans date ou sans montant ignorée{} (titres, soldes, totaux).", r.ignorees, if r.ignorees > 1 { "s" } else { "" }, if r.ignorees > 1 { "s" } else { "" }));
+    }
+    for (n, e) in &r.erreurs {
+        notes.push(format!("Ligne {n} ignorée : {e}."));
+    }
+    match (solde, rl::solde_de_depart(&r)) {
+        (Some(s), _) => notes.push(format!("Solde de départ saisi : {s}.")),
+        (None, Some((d, s))) if s.cents() > 0 => notes.push(format!(
+            "Solde de départ déduit de la colonne de solde : {s} avant l'opération du {}.",
+            d.to_string().split('-').rev().collect::<Vec<_>>().join("/")
+        )),
+        _ => notes.push(
+            "Aucun solde de départ : si le livret avait déjà de l'argent avant la première opération du relevé, saisissez ce solde, sinon les retraits peuvent être refusés.".into(),
+        ),
+    }
+    if r.lignes.iter().any(|l| rl::est_interet(&l.libelle)) {
+        notes.push("Les intérêts du relevé ne sont pas importés : €scarcell les calcule et les compare.".into());
+    }
+    let lignes = rl::convertir(&r, compte, solde);
+    Ok((Tableau { lignes, encodage: tableau.encodage, sep: ';', separateur: tableau.separateur }, notes))
 }
 
 /// Ligne analysée, avec son état de travail.
@@ -356,6 +422,7 @@ fn analyser_tableau(
         erreurs_globales: Vec::new(),
         compteurs: Compteurs::default(),
         lignes: Vec::new(),
+        notes: Vec::new(),
     };
     if let Err(e) = verifier_correspondance(&corr) {
         dto.erreurs_globales.push(e);
@@ -693,10 +760,11 @@ pub fn analyser_import(
     chemin: String,
     correspondance: Option<Vec<Option<String>>>,
     inclure_doublons: bool,
+    releve: Option<OptionsReleve>,
 ) -> Resultat<AnalyseDto> {
-    let tableau = lire_tableau(&chemin)?;
+    let (tableau, notes) = preparer_tableau(&chemin, releve.as_ref())?;
     let db = etat.db();
-    Ok(analyser_tableau(
+    let mut dto = analyser_tableau(
         &db,
         &tableau,
         &nom_fichier(&chemin),
@@ -705,7 +773,9 @@ pub fn analyser_import(
         aujourd_hui(),
         &HashMap::new(),
     )?
-    .dto)
+    .dto;
+    dto.notes = notes;
+    Ok(dto)
 }
 
 #[derive(Serialize)]
@@ -724,8 +794,9 @@ pub async fn importer(
     chemin: String,
     correspondance: Option<Vec<Option<String>>>,
     inclure_doublons: bool,
+    releve: Option<OptionsReleve>,
 ) -> Resultat<RapportDto> {
-    let tableau = lire_tableau(&chemin)?;
+    let (tableau, notes) = preparer_tableau(&chemin, releve.as_ref())?;
     let fichier = nom_fichier(&chemin);
     let a_resoudre = {
         let db = etat.db();
@@ -760,7 +831,9 @@ pub async fn importer(
     }
     let copie = crate::reglages::copie_de_securite(&db, &etat.chemin_db, "avant-import")?;
     let import_id = db.importer(&a.plan).map_err(err)?;
-    Ok(RapportDto { import_id, sauvegarde: copie.to_string_lossy().into_owned(), analyse: a.dto })
+    let mut analyse = a.dto;
+    analyse.notes = notes;
+    Ok(RapportDto { import_id, sauvegarde: copie.to_string_lossy().into_owned(), analyse })
 }
 
 // ---------- Correspondances enregistrées et modèle ----------
@@ -900,6 +973,42 @@ mod tests {
         assert_eq!(b.dto.compteurs.doublons, 6);
         assert_eq!(b.dto.compteurs.a_importer, 0);
         assert!(b.dto.lignes[6].messages[0].contains("€scarcell calcule"));
+    }
+
+    /// Relevé de livret de banque (montant signé, solde, plus récent d'abord), converti puis contrôlé.
+    #[test]
+    fn releve_de_livret() {
+        let mut db = Store::en_memoire().unwrap();
+        let dossier = std::env::temp_dir().join(format!("escarcell-releve-{}", std::process::id()));
+        std::fs::create_dir_all(&dossier).unwrap();
+        let chemin = dossier.join("releve.csv");
+        std::fs::write(
+            &chemin,
+            "dateOp;dateVal;label;amount;accountbalance\n\
+             2026-03-02;2026-03-02;VIR SEPA RETRAIT;-500,00;10 700,00\n\
+             2025-12-31;2025-12-31;INTERETS 2025;200,00;11 200,00\n\
+             2025-06-10;2025-06-10;VIR SEPA M DUPONT;1 000,00;11 000,00\n",
+        )
+        .unwrap();
+        let chemin = chemin.to_string_lossy().into_owned();
+        let o = OptionsReleve { livret: "LIVRET_A".into(), solde_depart_cents: None };
+        let (t, notes) = preparer_tableau(&chemin, Some(&o)).unwrap();
+        assert!(notes.iter().any(|n| n.contains("Solde de départ déduit")), "{notes:?}");
+        let a = analyser_tableau(&db, &t, "releve.csv", None, false, jour(), &HashMap::new()).unwrap();
+        assert!(a.dto.erreurs_globales.is_empty(), "{:?}", a.dto.erreurs_globales);
+        // Solde de départ, retrait, intérêts (non importés), versement.
+        assert_eq!(statuts(&a), vec![Statut::Valide, Statut::Valide, Statut::Ignoree, Statut::Valide]);
+        db.importer(&a.plan).unwrap();
+        // Second passage : tout est déjà enregistré.
+        let b = analyser_tableau(&db, &t, "releve.csv", None, false, jour(), &HashMap::new()).unwrap();
+        assert_eq!(b.dto.compteurs.a_importer, 0);
+        // Livret inconnu, fichier qui n'est pas un relevé.
+        let x = OptionsReleve { livret: "PEA".into(), solde_depart_cents: None };
+        assert!(preparer_tableau(&chemin, Some(&x)).is_err());
+        let autre = dossier.join("autre.csv");
+        std::fs::write(&autre, "nom;prenom\na;b\n").unwrap();
+        assert!(preparer_tableau(&autre.to_string_lossy(), Some(&o)).err().unwrap().contains("non reconnu"));
+        let _ = std::fs::remove_dir_all(&dossier);
     }
 
     #[test]

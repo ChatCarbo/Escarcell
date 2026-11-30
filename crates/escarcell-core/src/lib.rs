@@ -9,6 +9,8 @@
 //! - [`conseil_livret`] : meilleures dates de versement et de retrait, répartition entre livrets ;
 //! - [`dividendes`] : dividendes et retenues à la source dans le PEA ;
 //! - [`calendrier`] : calendrier des dividendes (à venir, à rapprocher, par mois) ;
+//! - [`releve_livret`] : relevés de livret exportés par les banques ;
+//! - [`repartition`] : répartition du PEA par axe et rééquilibrage vers une cible ;
 //! - [`retrait_pea`] : simulation de l'impôt d'un retrait du PEA ;
 //! - [`synthese`] : synthèse « Mon épargne » (objectif de précaution, livrets, diversification) ;
 //! - [`import_csv`] : lecture et contrôle des fichiers CSV d'opérations ;
@@ -35,6 +37,8 @@ pub mod money;
 pub mod params;
 pub mod price;
 pub mod rate;
+pub mod releve_livret;
+pub mod repartition;
 pub mod retrait_pea;
 pub mod synthese;
 
