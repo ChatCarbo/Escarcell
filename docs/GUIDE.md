@@ -262,6 +262,17 @@ En bas de la page **PEA**, le calendrier rassemble ce que vos lignes vous ont ra
 - **Année** : histogramme des dividendes nets par mois. En vert, les **perçus** : dividendes enregistrés, et dividendes détachés ces 12 derniers mois pas encore enregistrés (calculés avec la quantité détenue aujourd'hui) ; en bleu, les annoncés ; en bleu clair, les estimés.
 - **Synthèse** : dividendes nets des 12 derniers mois et des 12 prochains, rendement sur la valeur actuelle et sur le prix de revient (PRU), et les lignes qui rapportent le plus.
 
+### Simuler un retrait du PEA
+
+En bas de la page **PEA**, **Simuler…** estime ce que coûte un retrait. Rien n'est enregistré.
+
+- **À saisir** : le montant (ou **Tout retirer**), la date du retrait, la date d'ouverture du plan. La **valeur du plan** est préremplie avec la valeur des titres : ajoutez vos liquidités. Les **versements nets** sont repris des réglages de « Mon épargne » ou de vos opérations : total versé, moins le capital des retraits passés.
+- **Part de gain** : seule la part de gain contenue dans le retrait est taxée. Part de gain = retrait × (valeur − versements) / valeur. Plan de 20 000 € dont 12 000 € versés, retrait de 5 000 € : 2 000 € de gain.
+- **Plan de 5 ans et plus** : pas d'impôt sur le revenu, prélèvements sociaux de 18,6 % (17,2 % pour un retrait avant 2026). Dans l'exemple : 372 €, net perçu 4 628 €. Le plan reste ouvert.
+- **Plan de moins de 5 ans** : le retrait **clôture le plan**, sauf création ou reprise d'entreprise, licenciement, invalidité ou mise à la retraite anticipée. Prélèvement forfaitaire unique : 12,8 % d'impôt sur le revenu + 18,6 % de prélèvements sociaux, soit 31,4 %. Dans l'exemple : 628 €. L'option pour le barème progressif est signalée, pas calculée.
+- **Plan en perte** : aucun prélèvement.
+- **Plan ouvert avant 2018** : une partie des gains relève des taux historiques des prélèvements sociaux ; le calcul au taux actuel est marqué *approximatif*.
+
 ### Les assemblées générales
 
 Sur la fiche d'une ligne, saisissez la **date de l'AG** (et une note si vous voulez : lieu, vote par correspondance…), puis **Ajouter l'AG**. Les sociétés françaises publient cette date au **BALO** (sur journal-officiel.gouv.fr) et dans l'espace « Actionnaires » de leur site, en général au printemps.

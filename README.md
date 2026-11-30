@@ -13,7 +13,7 @@
   <a href="https://github.com/ChatCarbo/escarcell/actions/workflows/ci.yml"><img src="https://github.com/ChatCarbo/escarcell/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
-> **€scarcell**, anciennement *Escarcelle* (nom changé pour ne pas être confondu avec un logiciel homonyme). Version 0.4 en cours : sauvegarde chiffrée, import des exports de portefeuille et d'opérations, calendrier des dividendes. €scarcell suit les livrets réglementés et le PEA.
+> **€scarcell**, anciennement *Escarcelle* (nom changé pour ne pas être confondu avec un logiciel homonyme). Version 0.4 en cours : sauvegarde chiffrée, import des exports de portefeuille et d'opérations, calendrier des dividendes, simulation d'un retrait du PEA. €scarcell suit les livrets réglementés et le PEA.
 
 ## Ce que fait €scarcell
 
@@ -25,6 +25,7 @@
 - **Tableau de bord** avec répartition de l'épargne et dividendes nets annuels.
 - **Import** (0.4) depuis la page PEA : exports Moning, BoursoBank, Fortuneo, classeurs Excel ou historique d'opérations, reconnus automatiquement ; aperçu et import en un clic, après une copie de sécurité.
 - **Mon épargne** (0.4) : synthèse factuelle sur le tableau de bord (épargne de précaution, plafond du PEA, répartition des livrets, diversification), et masquage des montants pour les captures d'écran.
+- **Simulation d'un retrait du PEA** (0.4) : part de gain, impôt sur le revenu, prélèvements sociaux et net perçu, avec les conséquences (clôture avant 5 ans). Rien n'est enregistré.
 - **Calendrier des dividendes** (0.4) : détachements des 12 prochains mois (annoncés ou estimés), dividendes perçus, rapprochement, histogramme par mois.
 - **Exports** en CSV (Excel) et en image PNG.
 - **Sauvegarde chiffrée** par mot de passe, restauration, effacement des données, et avis de nouvelle version (désactivé par défaut).
@@ -91,8 +92,8 @@ docs/                     Documentation
 
 ```sh
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo test                       # cœur de calcul : 136 tests, sans réseau
-cd app/src-tauri && cargo test   # application : 46 tests (synthèse, calendrier des dividendes, import, sauvegarde chiffrée, livrets, base, migration, cours, versions)
+cargo test                       # cœur de calcul : 143 tests, sans réseau
+cd app/src-tauri && cargo test   # application : 47 tests (retrait du PEA, synthèse, calendrier des dividendes, import, sauvegarde chiffrée, livrets, base, migration, cours, versions)
 cd .. && npm install && npm run tauri dev
 ```
 

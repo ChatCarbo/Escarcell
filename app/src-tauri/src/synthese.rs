@@ -54,7 +54,7 @@ pub struct ReglagesSynthese {
     pub seuil_poids_max_micro: i64,
 }
 
-fn lire_reglages(db: &Store) -> Resultat<ReglagesSynthese> {
+pub(crate) fn lire_reglages(db: &Store) -> Resultat<ReglagesSynthese> {
     let d = Seuils::default();
     Ok(ReglagesSynthese {
         methode: db.parametre(METHODE).map_err(err)?.filter(|m| Methode::depuis_code(m).is_some()),

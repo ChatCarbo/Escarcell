@@ -11,6 +11,7 @@ mod livrets;
 mod portefeuille;
 mod reglages;
 mod store;
+mod retrait_pea;
 mod synthese;
 
 use std::sync::{Mutex, MutexGuard};
@@ -91,6 +92,8 @@ fn main() {
             import_pea::analyser_fichier,
             calendrier::calendrier_dividendes,
             synthese::synthese_epargne,
+            retrait_pea::donnees_retrait_pea,
+            retrait_pea::simuler_retrait_pea,
             synthese::reglages_synthese,
             synthese::definir_reglages_synthese,
             synthese::masquer_montants,

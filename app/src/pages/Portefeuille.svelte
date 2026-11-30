@@ -9,6 +9,7 @@
   import ImportPortefeuille from '../lib/ImportPortefeuille.svelte';
   import ImportOperations from '../lib/ImportOperations.svelte';
   import CalendrierDividendes from '../lib/CalendrierDividendes.svelte';
+  import RetraitPea from '../lib/RetraitPea.svelte';
 
   const PALETTE = ['#10B981', '#38BDF8', '#FBBF24', '#0284C7', '#34D399', '#F97316', '#8B5CF6'];
 
@@ -484,5 +485,6 @@
 
   {#if pf.lignes.length}
     <CalendrierDividendes {pf} />
+    <RetraitPea />
   {/if}
 {/if}

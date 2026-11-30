@@ -282,3 +282,16 @@ table.decomposition tr.total td { font-weight: 600; border-top: 2px solid var(--
   .mon-epargne .fait { grid-template-columns: 1fr; }
   .mon-epargne .fait > :not(.etiquette) { grid-column: 1; }
 }
+
+/* Simulation d'un retrait du PEA */
+.retrait-pea .entete-carte { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.grille-retrait { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 16px; margin: 10px 0; }
+.grille-retrait label { display: flex; flex-direction: column; gap: 4px; }
+.grille-retrait label.case { flex-direction: row; align-items: center; align-self: end; }
+.resultat-retrait { margin-top: 12px; min-width: 320px; }
+.resultat-retrait th { text-align: left; font-weight: normal; padding-right: 24px; }
+.resultat-retrait td { text-align: right; font-variant-numeric: tabular-nums; }
+.resultat-retrait tr.total th, .resultat-retrait tr.total td { font-weight: 600; border-top: 1px solid var(--bord); }
+.notes-retrait { margin-top: 10px; padding-left: 18px; }
+.notes-retrait li { margin-bottom: 4px; }
+.notes-retrait li.attention { color: #b45309; }

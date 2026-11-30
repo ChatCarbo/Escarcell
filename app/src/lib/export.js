@@ -1,8 +1,7 @@
 // Exports : CSV (lisible par Excel en français) et images PNG des graphiques.
 import { save } from '@tauri-apps/plugin-dialog';
 import { invoke } from '@tauri-apps/api/core';
-
-const aujourdhui = () => new Date().toISOString().slice(0, 10);
+import { aujourdHui as aujourdhui } from './format.js';
 
 async function enregistrer(nomParDefaut, extension, octets) {
   const chemin = await save({
