@@ -283,9 +283,16 @@ fn parts(db: &Store, l: &Ligne, axe: &str) -> Resultat<Vec<(String, Rate)>> {
         "classe" => seule(if etf { "ETF".into() } else { "Actions".into() }),
         "ligne" => seule(l.symbole.clone()),
         "secteur" | "pays" if etf => {
-            let v = db.parametre(&cle_ventilation(axe, &l.symbole)).map_err(err)?.map(|t| lire_parts(&t)).unwrap_or_default();
-            let mut res: Vec<(String, Rate)> =
-                v.into_iter().filter(|p| p.part_micro > 0).map(|p| (p.categorie, Rate::from_micro(p.part_micro))).collect();
+            let v = db
+                .parametre(&cle_ventilation(axe, &l.symbole))
+                .map_err(err)?
+                .map(|t| lire_parts(&t))
+                .unwrap_or_default();
+            let mut res: Vec<(String, Rate)> = v
+                .into_iter()
+                .filter(|p| p.part_micro > 0)
+                .map(|p| (p.categorie, Rate::from_micro(p.part_micro)))
+                .collect();
             let somme: i64 = res.iter().map(|p| p.1.micro()).sum();
             if somme > 1_000_000 {
                 return Ok(seule(NON_VENTILE.into()));
@@ -416,7 +423,10 @@ pub fn calculer(db: &Store, lignes: &[Ligne], livrets_cents: i64) -> Resultat<Re
     let mut axes = Vec::new();
     for (axe, lib) in AXES {
         let cats = if axe == "enveloppe" {
-            let v = vec![("Livrets".to_string(), Money::from_cents(livrets_cents)), ("PEA".to_string(), Money::from_cents(total_pea))];
+            let v = vec![
+                ("Livrets".to_string(), Money::from_cents(livrets_cents)),
+                ("PEA".to_string(), Money::from_cents(total_pea)),
+            ];
             categories(livrets_cents + total_pea, v, lignes, axe)
         } else {
             let mut v = rep::repartir(&titres(db, lignes, axe)?).map_err(err)?;
@@ -442,9 +452,18 @@ pub fn calculer(db: &Store, lignes: &[Ligne], livrets_cents: i64) -> Resultat<Re
     for l in lignes {
         if est_etf(db, l)? {
             let v = |axe| -> Resultat<Vec<PartDto>> {
-                Ok(db.parametre(&cle_ventilation(axe, &l.symbole)).map_err(err)?.map(|t| lire_parts(&t)).unwrap_or_default())
+                Ok(db
+                    .parametre(&cle_ventilation(axe, &l.symbole))
+                    .map_err(err)?
+                    .map(|t| lire_parts(&t))
+                    .unwrap_or_default())
             };
-            etfs.push(EtfDto { symbole: l.symbole.clone(), nom: l.nom.clone(), secteur: v("secteur")?, pays: v("pays")? });
+            etfs.push(EtfDto {
+                symbole: l.symbole.clone(),
+                nom: l.nom.clone(),
+                secteur: v("secteur")?,
+                pays: v("pays")?,
+            });
         }
     }
     let ecarts = match cible_de(&r, &r.axe) {
@@ -468,7 +487,8 @@ fn lignes_pea(etat: &Etat) -> Resultat<Vec<Ligne>> {
 #[tauri::command]
 pub fn repartition_pea(etat: State<'_, Etat>) -> Resultat<RepartitionDto> {
     let lignes = lignes_pea(&etat)?;
-    let livrets: i64 = crate::livrets::tous(&etat)?.iter().filter(|l| l.compte_id.is_some()).map(|l| l.solde_cents).sum();
+    let livrets: i64 =
+        crate::livrets::tous(&etat)?.iter().filter(|l| l.compte_id.is_some()).map(|l| l.solde_cents).sum();
     calculer(&etat.db(), &lignes, livrets)
 }
 
@@ -544,7 +564,11 @@ pub fn proposer(
 }
 
 #[tauri::command]
-pub fn proposer_reequilibrage(etat: State<'_, Etat>, montant_cents: i64, avec_ventes: bool) -> Resultat<PropositionDto> {
+pub fn proposer_reequilibrage(
+    etat: State<'_, Etat>,
+    montant_cents: i64,
+    avec_ventes: bool,
+) -> Resultat<PropositionDto> {
     let lignes = lignes_pea(&etat)?;
     let db = etat.db();
     let s = crate::synthese::lire_reglages(&db)?;
@@ -630,7 +654,9 @@ mod tests {
     #[test]
     fn controles_des_saisies() {
         let (db, _) = base();
-        assert!(ecrire_ventilation(&db, "CW8.PA", "pays", &[part("US", 80), part("Europe", 30)]).unwrap_err().contains("dépasse"));
+        assert!(ecrire_ventilation(&db, "CW8.PA", "pays", &[part("US", 80), part("Europe", 30)])
+            .unwrap_err()
+            .contains("dépasse"));
         assert!(ecrire_ventilation(&db, "CW8.PA", "pays", &[part("Inconnu", 10)]).unwrap_err().contains("réservé"));
         assert!(ecrire_ventilation(&db, "CW8.PA", "classe", &[part("A", 10)]).is_err());
         let mut r = lire_reglages(&db).unwrap();

@@ -266,11 +266,20 @@ pub fn preparer_tableau(
     )];
     match detecte {
         Some(d) if d == compte => notes.push(format!("Livret reconnu au nom du compte : {}.", d.libelle())),
-        Some(d) => notes.push(format!("Attention : le relevé indique un {}, vous avez choisi le {}.", d.libelle(), compte.libelle())),
+        Some(d) => notes.push(format!(
+            "Attention : le relevé indique un {}, vous avez choisi le {}.",
+            d.libelle(),
+            compte.libelle()
+        )),
         None => {}
     }
     if r.ignorees > 0 {
-        notes.push(format!("{} ligne{} sans date ou sans montant ignorée{} (titres, soldes, totaux).", r.ignorees, if r.ignorees > 1 { "s" } else { "" }, if r.ignorees > 1 { "s" } else { "" }));
+        notes.push(format!(
+            "{} ligne{} sans date ou sans montant ignorée{} (titres, soldes, totaux).",
+            r.ignorees,
+            if r.ignorees > 1 { "s" } else { "" },
+            if r.ignorees > 1 { "s" } else { "" }
+        ));
     }
     for (n, e) in &r.erreurs {
         notes.push(format!("Ligne {n} ignorée : {e}."));

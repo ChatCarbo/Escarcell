@@ -10,9 +10,9 @@ mod import_pea;
 mod livrets;
 mod portefeuille;
 mod reglages;
-mod store;
 mod repartition;
 mod retrait_pea;
+mod store;
 mod synthese;
 
 use std::sync::{Mutex, MutexGuard};
