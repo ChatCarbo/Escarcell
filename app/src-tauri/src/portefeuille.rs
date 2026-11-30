@@ -397,6 +397,14 @@ pub async fn actualiser_cours(etat: State<'_, Etat>) -> Resultat<Actualisation> 
         if let Err(e) = actualiser_dividendes(&etat, &s, false).await {
             erreurs.push(e);
         }
+        // Profil (type et secteur) : une fois par mois au plus ; un échec ne gêne rien (secteur « inconnu »).
+        let profil = etat.db().profil(&s).map_err(err)?;
+        let a_jour = matches!(&profil, Some(p) if p.type_.is_some() && maintenant() - p.maj <= 30 * 86_400);
+        if !a_jour {
+            if let Ok(Some((type_, secteur))) = crate::cours::profil(&etat.http, &s).await {
+                let _ = etat.db().enregistrer_profil(&s, &type_, secteur.as_deref(), maintenant());
+            }
+        }
     }
     Ok(Actualisation { portefeuille: portefeuille(&etat)?, erreurs })
 }

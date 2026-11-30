@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { getVersion } from '@tauri-apps/api/app';
   import { api } from './lib/api.js';
+  import { affichage } from './lib/affichage.svelte.js';
   import Tableau from './pages/Tableau.svelte';
   import Livrets from './pages/Livrets.svelte';
   import Portefeuille from './pages/Portefeuille.svelte';
@@ -21,6 +22,7 @@
 
   onMount(async () => {
     version = await getVersion().catch(() => '');
+    affichage.masquer = await api.masquerMontants().catch(() => false);
     try {
       if (await api.verificationAuto(null)) {
         const r = await api.verifierMiseAJour();

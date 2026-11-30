@@ -9,15 +9,45 @@
   let confirmation = $state('');
 
   let retenues = $state([]);
+  let reglages = $state(null); // synthèse « Mon épargne »
+  let seuils = $state(null); // { etf, actions, secteurs, poids } en texte
   let editionRetenue = $state(null); // { pays, valeur }
   let majAuto = $state(false);
   let maj = $state(null);
   let verification = $state(false);
 
+  const texte = (micro) => (micro / 1e4).toLocaleString('fr-FR');
+  function seuilsDepuis(r) {
+    seuils = { etf: texte(r.seuil_part_etf_large_micro), actions: String(r.seuil_actions_min), secteurs: String(r.seuil_secteurs_min), poids: texte(r.seuil_poids_max_micro) };
+  }
+
+  async function enregistrerSeuils(defaut = false) {
+    const valeurs = defaut
+      ? { seuil_part_etf_large_micro: 500000, seuil_actions_min: 10, seuil_secteurs_min: 5, seuil_poids_max_micro: 200000 }
+      : {
+          seuil_part_etf_large_micro: pctVersMicro(seuils.etf),
+          seuil_actions_min: Number(seuils.actions),
+          seuil_secteurs_min: Number(seuils.secteurs),
+          seuil_poids_max_micro: pctVersMicro(seuils.poids),
+        };
+    if (Object.values(valeurs).some((v) => v === null || !Number.isFinite(v))) {
+      return (message = { classe: 'alerte', texte: 'Seuils : indiquez des nombres.' });
+    }
+    try {
+      reglages = await api.definirReglagesSynthese({ ...reglages, ...valeurs });
+      seuilsDepuis(reglages);
+      message = { classe: 'ok', texte: 'Seuils de diversification enregistrés.' };
+    } catch (e) {
+      message = { classe: 'alerte', texte: String(e) };
+    }
+  }
+
   onMount(async () => {
     try {
       emplacement = await api.emplacementDonnees();
       retenues = await api.retenues();
+      reglages = await api.reglagesSynthese();
+      seuilsDepuis(reglages);
       majAuto = await api.verificationAuto(null);
     } catch (e) {
       message = { classe: 'alerte', texte: String(e) };
@@ -231,6 +261,28 @@
     <button onclick={choisirRestauration}>Choisir une sauvegarde…</button>
   {/if}
 </section>
+
+{#if seuils}
+  <section class="carte">
+    <h3>Mon épargne : règle de diversification</h3>
+    <p class="discret petit">
+      Le tableau de bord indique « Diversifié » si au moins une condition est remplie : une part minimale de la valeur du PEA
+      en ETF larges, ou un nombre minimal d'actions réparties sur un nombre minimal de secteurs, sans ligne au-dessus d'un
+      poids maximal. Sinon « Concentré », avec les chiffres. L'objectif d'épargne de précaution et le total versé sur le PEA
+      se règlent directement sur le tableau de bord.
+    </p>
+    <div class="champs">
+      <label>Part en ETF larges (%)<input inputmode="decimal" bind:value={seuils.etf} /></label>
+      <label>Actions, au moins<input inputmode="numeric" bind:value={seuils.actions} /></label>
+      <label>Secteurs, au moins<input inputmode="numeric" bind:value={seuils.secteurs} /></label>
+      <label>Poids d'une ligne, au plus (%)<input inputmode="decimal" bind:value={seuils.poids} /></label>
+    </div>
+    <div class="actions">
+      <button onclick={() => enregistrerSeuils()}>Enregistrer</button>
+      <button class="discret" onclick={() => enregistrerSeuils(true)}>Valeurs par défaut (50 %, 10, 5, 20 %)</button>
+    </div>
+  </section>
+{/if}
 
 <section class="carte">
   <h3>Retenues à la source sur les dividendes</h3>

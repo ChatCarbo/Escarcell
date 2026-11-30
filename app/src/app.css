@@ -268,3 +268,17 @@ table.decomposition tr.total td { font-weight: 600; border-top: 2px solid var(--
 .barre-estime { fill: color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .legende-histogramme { display: flex; flex-wrap: wrap; gap: 16px; color: var(--discret); }
 .legende-histogramme i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+/* Synthèse « Mon épargne » */
+.mon-epargne .faits { display: flex; flex-direction: column; gap: 14px; }
+.mon-epargne .fait { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 16px; align-items: baseline; }
+.mon-epargne .fait > :not(.etiquette) { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+.mon-epargne .etiquette { grid-row: span 3; font-weight: 600; color: var(--discret); font-size: 13px; }
+.mon-epargne .jauge { max-width: 420px; height: 8px; }
+.mon-epargne .regle { display: block; }
+.mon-epargne .edition-objectif { max-width: 640px; }
+.mon-epargne input.secteur { width: 160px; }
+@media (max-width: 700px) {
+  .mon-epargne .fait { grid-template-columns: 1fr; }
+  .mon-epargne .fait > :not(.etiquette) { grid-column: 1; }
+}

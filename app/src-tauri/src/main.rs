@@ -11,6 +11,7 @@ mod livrets;
 mod portefeuille;
 mod reglages;
 mod store;
+mod synthese;
 
 use std::sync::{Mutex, MutexGuard};
 
@@ -89,6 +90,12 @@ fn main() {
             import::enregistrer_modele,
             import_pea::analyser_fichier,
             calendrier::calendrier_dividendes,
+            synthese::synthese_epargne,
+            synthese::reglages_synthese,
+            synthese::definir_reglages_synthese,
+            synthese::masquer_montants,
+            synthese::definir_masquage,
+            synthese::corriger_titre,
             calendrier::enregistrer_dividende,
             calendrier::ignorer_dividende,
             calendrier::supprimer_dividende,

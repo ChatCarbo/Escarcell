@@ -169,6 +169,18 @@ CREATE TABLE dividendes_ignores (
     PRIMARY KEY (symbole, date)
 );
 "#,
+    r#"
+-- Version 0.4 : synthèse « Mon épargne ». Profil d'un titre (type et secteur, d'après la source de cours) et
+-- corrections de l'utilisateur, jamais écrasées par une mise à jour du profil.
+CREATE TABLE profils_titres (
+    symbole          TEXT PRIMARY KEY,
+    type             TEXT CHECK (type IN ('ETF', 'Action')),
+    secteur          TEXT,
+    maj              INTEGER NOT NULL DEFAULT 0,
+    secteur_manuel   TEXT,
+    etf_large_manuel INTEGER CHECK (etf_large_manuel IN (0, 1))
+);
+"#,
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -214,6 +226,17 @@ pub struct Position {
     /// Ligne calculée à partir du journal des achats et ventes importés.
     #[serde(default)]
     pub journal: bool,
+}
+
+/// Profil d'un titre : type et secteur d'après la source, corrections de l'utilisateur.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProfilTitre {
+    pub type_: Option<String>,
+    pub secteur: Option<String>,
+    /// Date de la dernière mise à jour (secondes Unix).
+    pub maj: i64,
+    pub secteur_manuel: Option<String>,
+    pub etf_large_manuel: Option<bool>,
 }
 
 /// Dividende encaissé dans le PEA (opération de type dividende : montant net crédité).
@@ -369,7 +392,7 @@ impl Store {
         tx.execute_batch(
             "DELETE FROM operations; DELETE FROM imports; DELETE FROM positions; \
              DELETE FROM comptes; DELETE FROM cours; DELETE FROM parametres; \
-             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM infos_titres; DELETE FROM evenements;",
+             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements;",
         )?;
         tx.commit()?;
         self.conn.execute_batch("VACUUM;")?;
@@ -695,6 +718,69 @@ impl Store {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    // ---------- Profils des titres ----------
+
+    pub fn profil(&self, symbole: &str) -> Result<Option<ProfilTitre>, StoreError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT type, secteur, maj, secteur_manuel, etf_large_manuel FROM profils_titres WHERE symbole = ?1",
+                [symbole],
+                |r| {
+                    Ok(ProfilTitre {
+                        type_: r.get(0)?,
+                        secteur: r.get(1)?,
+                        maj: r.get(2)?,
+                        secteur_manuel: r.get(3)?,
+                        etf_large_manuel: r.get::<_, Option<i64>>(4)?.map(|v| v != 0),
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Profil venu de la source : les corrections de l'utilisateur sont gardées.
+    pub fn enregistrer_profil(
+        &self,
+        symbole: &str,
+        type_: &str,
+        secteur: Option<&str>,
+        maj: i64,
+    ) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT INTO profils_titres (symbole, type, secteur, maj) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(symbole) DO UPDATE SET type = excluded.type, secteur = excluded.secteur, maj = excluded.maj",
+            params![symbole, type_, secteur, maj],
+        )?;
+        Ok(())
+    }
+
+    /// Correction de l'utilisateur (`None` : retour à la valeur d'origine).
+    pub fn corriger_profil(
+        &self,
+        symbole: &str,
+        secteur: Option<&str>,
+        etf_large: Option<bool>,
+    ) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT INTO profils_titres (symbole, secteur_manuel, etf_large_manuel) VALUES (?1, ?2, ?3)
+             ON CONFLICT(symbole) DO UPDATE SET secteur_manuel = excluded.secteur_manuel,
+                                                etf_large_manuel = excluded.etf_large_manuel",
+            params![symbole, secteur, etf_large.map(|b| b as i64)],
+        )?;
+        Ok(())
+    }
+
+    /// Total des versements enregistrés dans le PEA (opérations de type versement).
+    pub fn versements_pea(&self) -> Result<i64, StoreError> {
+        Ok(self.conn.query_row(
+            "SELECT COALESCE(SUM(o.montant_cents), 0) FROM operations o JOIN comptes c ON c.id = o.compte_id
+             WHERE c.type = 'PEA' AND o.type = 'VERSEMENT'",
+            [],
+            |r| r.get(0),
+        )?)
     }
 
     // ---------- Dividendes encaissés ----------

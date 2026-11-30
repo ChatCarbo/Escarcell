@@ -4,6 +4,8 @@
   import { euros } from '../lib/format.js';
   import { exporterCsv, exporterImage, eurosCsv } from '../lib/export.js';
   import Donut from '../lib/Donut.svelte';
+  import MonEpargne from '../lib/MonEpargne.svelte';
+  import { affichage } from '../lib/affichage.svelte.js';
 
   let tdb = $state(null);
   let erreur = $state('');
@@ -38,6 +40,15 @@
     }
   }
 
+  // Masquer les montants : mémorisé, appliqué à toute l'application (les pourcentages restent visibles).
+  async function basculerMasquage() {
+    try {
+      affichage.masquer = await api.definirMasquage(!affichage.masquer);
+    } catch (e) {
+      erreur = String(e);
+    }
+  }
+
   onMount(async () => {
     try {
       tdb = await api.tableauDeBord();
@@ -52,12 +63,15 @@
   {#if tdb}<span class="discret">au {new Date(tdb.date + 'T00:00:00').toLocaleDateString('fr-FR')}</span>{/if}
   {#if tdb}
     <div class="boutons">
+      <button onclick={basculerMasquage} aria-pressed={affichage.masquer} title="Remplace tous les montants par « •••• € » (capture d'écran, écran partagé)">{affichage.masquer ? 'Afficher les montants' : 'Masquer les montants'}</button>
       <button onclick={exporterComptes} disabled={!tdb.comptes.length}>Exporter en CSV</button>
       <button onclick={exporterRepartition} disabled={!tdb.total_cents}>Exporter la répartition en image</button>
     </div>
   {/if}
 </header>
 {#if messageExport}<p class="discret petit">{messageExport}</p>{/if}
+
+<MonEpargne />
 
 {#if erreur}<p class="erreur">{erreur}</p>{/if}
 

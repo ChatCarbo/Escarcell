@@ -50,6 +50,12 @@ export const api = {
   enregistrerDividende: (symbole, date, montantCents) => invoke('enregistrer_dividende', { symbole, date, montantCents }),
   ignorerDividende: (symbole, date) => invoke('ignorer_dividende', { symbole, date }),
   supprimerDividende: (id) => invoke('supprimer_dividende', { id }),
+  syntheseEpargne: () => invoke('synthese_epargne'),
+  reglagesSynthese: () => invoke('reglages_synthese'),
+  definirReglagesSynthese: (reglages) => invoke('definir_reglages_synthese', { reglages }),
+  masquerMontants: () => invoke('masquer_montants'),
+  definirMasquage: (masquer) => invoke('definir_masquage', { masquer }),
+  corrigerTitre: (symbole, secteur, etfLarge) => invoke('corriger_titre', { symbole, secteur: secteur ?? null, etfLarge: etfLarge ?? null }),
   analyserFichier: (chemin) => invoke('analyser_fichier', { chemin }),
   importerPositions: (chemin, supprimerAbsentes) => invoke('importer_positions', { chemin, supprimerAbsentes: !!supprimerAbsentes }),
 };

@@ -63,6 +63,20 @@ Tous les montants sont en euros, au format français (1 234,56 €). Les gains a
 
 ---
 
+### Mon épargne
+
+En haut du tableau de bord, le bloc **Mon épargne** résume la situation en faits vérifiables, chacun avec le critère qui le produit. Il ne donne ni note ni conseil.
+
+| Ligne | Ce qui est affiché |
+| :--- | :--- |
+| Épargne de précaution | Total des livrets rapporté à votre objectif (« 82 % de 3 mois de revenu, soit 7 500 € »). **Définir un objectif** : montant fixe, ou revenu net mensuel × N mois, ou dépenses mensuelles × N mois (N de 1 à 12). Aucune méthode ne fait l'unanimité : 3 à 6 mois sont les valeurs les plus citées. |
+| PEA | Versements rapportés au plafond légal de 150 000 €. Le total versé n'apparaît pas dans les exports de portefeuille : **Le renseigner** (avec la date d'ouverture). Sans saisie, il est calculé d'après les versements importés. |
+| Livrets | « Répartition par taux respectée » si aucun euro n'est sur un livret moins rémunéré alors qu'un livret détenu mieux rémunéré a de la place ; sinon le montant et les deux livrets concernés. |
+| Composition du PEA | Part en ETF et en actions, en valeur. |
+| Diversification | « Diversifié » ou « Concentré » selon une règle affichée en clair : au moins 50 % en ETF larges (MSCI World, S&P 500…), ou au moins 10 actions sur au moins 5 secteurs sans ligne au-dessus de 20 %. Seuils modifiables dans Paramètres. **Voir les lignes et corriger** : le type, la case « ETF large » et le secteur de chaque ligne ; une correction n'est jamais écrasée. Le secteur vient de Yahoo Finance quand vous actualisez les cours. |
+
+**Masquer les montants** (bouton en haut du tableau de bord) remplace tous les montants de l'application par « •••• € » et laisse les pourcentages : pratique pour une capture d'écran. Le choix est mémorisé.
+
 ## 3. Suivre ses livrets
 
 ### Déclarer ses livrets

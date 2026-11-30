@@ -9,6 +9,7 @@
 //! - [`conseil_livret`] : meilleures dates de versement et de retrait, répartition entre livrets ;
 //! - [`dividendes`] : dividendes et retenues à la source dans le PEA ;
 //! - [`calendrier`] : calendrier des dividendes (à venir, à rapprocher, par mois) ;
+//! - [`synthese`] : synthèse « Mon épargne » (objectif de précaution, livrets, diversification) ;
 //! - [`import_csv`] : lecture et contrôle des fichiers CSV d'opérations ;
 //! - [`import_positions`] : lecture des exports de portefeuille (Moning, BoursoBank, tableurs) ;
 //! - [`journal`] : quantités et PRU du PEA recalculés à partir des achats et ventes ;
@@ -33,6 +34,7 @@ pub mod money;
 pub mod params;
 pub mod price;
 pub mod rate;
+pub mod synthese;
 
 pub use date::Date;
 pub use money::Money;

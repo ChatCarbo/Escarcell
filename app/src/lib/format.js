@@ -1,9 +1,12 @@
 // Conversions entre l'affichage (français) et les unités entières du cœur Rust :
 // centimes pour les montants, millionièmes pour les taux, quantités et cours.
 
+import { affichage } from './affichage.svelte.js';
+
 const fmtEuros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 
-export const euros = (cents) => fmtEuros.format((cents ?? 0) / 100);
+// Montant masqué si l'utilisateur l'a demandé (les pourcentages restent visibles).
+export const euros = (cents) => (affichage.masquer ? '•••• €' : fmtEuros.format((cents ?? 0) / 100));
 
 export const pct = (micro, decimales = 2) =>
   new Intl.NumberFormat('fr-FR', {

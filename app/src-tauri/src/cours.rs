@@ -38,6 +38,9 @@ struct Resultat {
     longname: Option<String>,
     #[serde(default)]
     exchange: Option<String>,
+    /// Secteur d'une action (en anglais), quand la source le donne.
+    #[serde(default)]
+    sector: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -269,6 +272,46 @@ pub async fn rechercher_titres(http: &reqwest::Client, requete: &str) -> Result<
     // Paris en premier (tri stable : l'ordre de pertinence de Yahoo est conservé pour le reste).
     titres.sort_by_key(|t| !t.symbole.ends_with(".PA"));
     Ok(titres)
+}
+
+/// Secteur en français (classification de la source de cours).
+pub fn secteur_fr(s: &str) -> String {
+    match s.trim() {
+        "Energy" => "Énergie",
+        "Basic Materials" => "Matériaux",
+        "Industrials" => "Industrie",
+        "Consumer Cyclical" => "Consommation cyclique",
+        "Consumer Defensive" => "Consommation de base",
+        "Healthcare" => "Santé",
+        "Financial Services" => "Finance",
+        "Technology" => "Technologie",
+        "Communication Services" => "Communication et médias",
+        "Utilities" => "Services aux collectivités",
+        "Real Estate" => "Immobilier",
+        autre => return autre.to_string(),
+    }
+    .into()
+}
+
+/// Profil d'un titre d'après la recherche Yahoo : type (« ETF » ou « Action ») et secteur d'une action.
+/// `Ok(None)` si la source ne connaît pas exactement ce symbole.
+pub async fn profil(http: &reqwest::Client, symbole: &str) -> Result<Option<(String, Option<String>)>, String> {
+    let r: Recherche = http
+        .get("https://query2.finance.yahoo.com/v1/finance/search")
+        .query(&[("q", symbole), ("quotesCount", "10"), ("newsCount", "0")])
+        .send()
+        .await
+        .map_err(|e| format!("{symbole} : profil injoignable ({e})"))?
+        .error_for_status()
+        .map_err(|e| format!("{symbole} : profil refusé ({e})"))?
+        .json()
+        .await
+        .map_err(|e| format!("{symbole} : profil illisible ({e})"))?;
+    Ok(r.quotes.into_iter().find(|q| q.symbol.eq_ignore_ascii_case(symbole)).map(|q| {
+        let etf = matches!(q.quote_type.as_deref(), Some("ETF") | Some("MUTUALFUND"));
+        let secteur = if etf { None } else { q.sector.as_deref().filter(|s| !s.trim().is_empty()).map(secteur_fr) };
+        (if etf { "ETF" } else { "Action" }.to_string(), secteur)
+    }))
 }
 
 /// Historique quotidien (`periode` : 1y, 2y, 5y…).
