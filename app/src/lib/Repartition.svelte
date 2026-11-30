@@ -69,18 +69,30 @@
   const ecarts = $derived(r && r.reglages.axe === axe ? r.ecarts : null);
   const ventilable = $derived(axe === 'secteur' || axe === 'pays');
 
+  // Lignes de la cible : celles enregistrées ; sans cible, les catégories détenues (hors « Inconnu » et
+  // « Non ventilé »).
   function preparerCible() {
     if (!r) return;
     const existante = r.reglages.cibles.find((c) => c.axe === axe);
-    const cats = (axeCourant?.categories ?? []).filter((c) => !RESERVES.includes(c.cle));
-    const lignes = existante
-      ? existante.parts.map((p) => ({ categorie: p.categorie, libelle: libelle(p.categorie), texte: nombre(p.part_micro, 4) }))
-      : [];
-    for (const c of cats) if (!lignes.some((l) => l.categorie === c.cle)) lignes.push({ categorie: c.cle, libelle: c.libelle, texte: '' });
-    cible = lignes;
+    cible = existante
+      ? existante.parts.map((p) => ({ cle: cleUnique(), categorie: p.categorie, texte: nombre(p.part_micro, 4) }))
+      : categoriesDetenues().map((c) => ({ cle: cleUnique(), categorie: c, texte: '' }));
     tolerance = nombre(r.reglages.tolerance_micro, 2);
     fraisFixes = enEuros(r.reglages.frais_fixes_cents);
     fraisPct = nombre(r.reglages.frais_micro, 4);
+  }
+
+  let compteur = 0;
+  const cleUnique = () => ++compteur;
+  const categoriesDetenues = () => (axeCourant?.categories ?? []).filter((c) => !RESERVES.includes(c.cle)).map((c) => c.cle);
+
+  function ajouterDetenues() {
+    const manquantes = categoriesDetenues().filter((c) => !cible.some((l) => l.categorie === c));
+    cible = [...cible, ...manquantes.map((c) => ({ cle: cleUnique(), categorie: c, texte: '' }))];
+  }
+
+  function retirerLigne(cle) {
+    cible = cible.filter((l) => l.cle !== cle);
   }
 
   function libelle(cle) {
@@ -101,7 +113,7 @@
     if (!c) return;
     if (RESERVES.some((x) => x.toLowerCase() === c.toLowerCase())) return (messageCible = `« ${c} » est réservé à ce qui n'est pas classé.`);
     if (cible.some((l) => l.categorie.toLowerCase() === c.toLowerCase())) return (messageCible = `« ${c} » est déjà dans la liste.`);
-    cible = [...cible, { categorie: c, libelle: c, texte: '' }];
+    cible = [...cible, { cle: cleUnique(), categorie: c, texte: '' }];
     nouvelle = '';
   }
 
@@ -112,7 +124,7 @@
     if (t === null || ff === null || fp === null) throw new Error('Tolérance et frais : indiquez des nombres.');
     const cibles = r.reglages.cibles.filter((c) => c.axe !== axe);
     if (cibleAxe) cibles.push({ axe, parts: cibleAxe });
-    return { axe, cibles, tolerance_micro: t, frais_fixes_cents: ff, frais_micro: fp };
+    return { axe, cibles, tolerance_micro: t, frais_fixes_cents: ff, frais_micro: fp, masquer_non_classes: r.reglages.masquer_non_classes };
   }
 
   async function enregistrerCible(vider = false) {
@@ -122,7 +134,7 @@
         for (const l of cible) {
           if (l.texte.trim() === '') continue;
           const m = pctVersMicro(l.texte);
-          if (m === null) throw new Error(`Part de « ${l.libelle} » : indiquez un pourcentage.`);
+          if (m === null) throw new Error(`Part de « ${libelle(l.categorie) || '?'} » : indiquez un pourcentage.`);
           partsCible.push({ categorie: l.categorie, part_micro: m });
         }
       }
@@ -148,6 +160,19 @@
       await charger();
     } catch (e) {
       erreurProposition = String(e?.message ?? e);
+    }
+  }
+
+  // Masque ou réaffiche « Inconnu » et « Non ventilé » sur l'axe affiché.
+  async function masquerNonClasses(masquer) {
+    try {
+      const autres = r.reglages.masquer_non_classes.filter((a) => a !== axe);
+      const existante = r.reglages.cibles.find((c) => c.axe === axe);
+      const reg = { ...reglages(existante?.parts ?? null), axe: r.reglages.axe, masquer_non_classes: masquer ? [...autres, axe] : autres };
+      await api.definirReglagesRepartition(reg);
+      await charger();
+    } catch (e) {
+      erreur = String(e?.message ?? e);
     }
   }
 
@@ -198,7 +223,12 @@
         <tbody>
           {#each axeCourant?.categories ?? [] as c (c.cle)}
             <tr class:discret={RESERVES.includes(c.cle)}>
-              <td>{c.libelle}</td>
+              <td>
+                {c.libelle}
+                {#if ventilable && RESERVES.includes(c.cle)}
+                  <button class="lien petit" title="Masquer « Inconnu » et « Non ventilé » : parts calculées sur le reste" onclick={() => masquerNonClasses(true)}>✕</button>
+                {/if}
+              </td>
               <td class="nombre">{euros(c.valeur_cents)}</td>
               <td class="nombre">{pct(c.part_micro, 1)}</td>
             </tr>
@@ -206,6 +236,9 @@
         </tbody>
       </table>
     </div>
+    {#if ventilable && r.reglages.masquer_non_classes.includes(axe)}
+      <p class="petit discret">« Inconnu » et « Non ventilé » sont masqués : parts calculées sur la partie classée. <button class="lien petit" onclick={() => masquerNonClasses(false)}>Les afficher</button></p>
+    {/if}
     {#if axe === 'secteur'}
       <p class="petit discret">Secteur des actions d'après Yahoo Finance (corrigeable dans « Mon épargne », sur le tableau de bord). Un ETF n'a pas de secteur unique : ventilez-le ci-dessous, sinon il est compté « non ventilé ».</p>
     {:else if axe === 'pays'}
@@ -248,20 +281,27 @@
 
     {#if axeCourant?.reequilibrable}
       <h3>Allocation cible</h3>
-      <p class="petit discret">Parts visées sur cet axe ; le total doit faire 100 %. Une catégorie détenue mais absente de la cible est visée à 0 %.</p>
+      <p class="petit discret">Parts visées sur cet axe ; le total doit faire 100 %. Une catégorie détenue mais absente de la cible est visée à 0 %. ✕ retire une catégorie de la cible.</p>
       <table class="table-cible">
-        <thead><tr><th>Catégorie</th><th>Cible (%)</th>{#if ecarts}<th>Actuel</th><th>Écart</th><th></th>{/if}</tr></thead>
+        <thead><tr><th>Catégorie</th><th>Cible (%)</th>{#if ecarts}<th>Actuel</th><th>Écart</th><th></th>{/if}<th></th></tr></thead>
         <tbody>
-          {#each cible as l (l.categorie)}
+          {#each cible as l (l.cle)}
             {@const e = ecarts?.find((x) => x.cle === l.categorie)}
             <tr>
-              <td>{l.libelle}</td>
+              <td>
+                {#if ventilable}
+                  <input class="categorie" bind:value={l.categorie} list="cible-{axe}" placeholder="Catégorie" />
+                {:else}
+                  {libelle(l.categorie)}
+                {/if}
+              </td>
               <td><input class="pct" bind:value={l.texte} inputmode="decimal" placeholder="0" /></td>
               {#if ecarts}
                 <td class="nombre">{e ? pct(e.part_micro, 1) : '—'}</td>
                 <td class="nombre">{e ? points(e.ecart_micro) : '—'}</td>
                 <td>{#if e?.hors_tolerance}<span class="badge attention">hors tolérance</span>{/if}</td>
               {/if}
+              <td><button class="lien petit" title="Retirer cette catégorie de la cible" onclick={() => retirerLigne(l.cle)}>✕</button></td>
             </tr>
           {/each}
           {#each (ecarts ?? []).filter((x) => !cible.some((l) => l.categorie === x.cle)) as e (e.cle)}
@@ -270,15 +310,25 @@
               <td class="nombre">{pct(e.part_micro, 1)}</td>
               <td class="nombre">{points(e.ecart_micro)}</td>
               <td>{#if e.hors_tolerance}<span class="badge attention">hors tolérance</span>{/if}</td>
+              <td></td>
             </tr>
           {/each}
         </tbody>
         <tfoot><tr><th>Total</th><th class={totalCible === 1e6 ? 'positif' : 'negatif'}>{nombre(totalCible, 2)} %</th></tr></tfoot>
       </table>
+      <datalist id="cible-{axe}">
+        {#each categoriesDetenues() as c}<option value={c}></option>{/each}
+      </datalist>
       <div class="ligne-part">
-        <input bind:value={nouvelle} placeholder="Autre catégorie (ex. Santé)" onkeydown={(e) => e.key === 'Enter' && ajouterCategorie()} />
-        <button onclick={ajouterCategorie}>Ajouter</button>
+        {#if ventilable}
+          <input bind:value={nouvelle} placeholder="Autre catégorie (ex. Santé)" list="cible-{axe}" onkeydown={(e) => e.key === 'Enter' && ajouterCategorie()} />
+          <button onclick={ajouterCategorie}>Ajouter</button>
+        {/if}
+        {#if categoriesDetenues().some((c) => !cible.some((l) => l.categorie === c))}
+          <button onclick={ajouterDetenues}>Ajouter les catégories détenues</button>
+        {/if}
       </div>
+      <p class="petit discret">« Inconnu » et « Non ventilé » ne font jamais partie de la cible : les parts et les écarts se calculent sur la partie classée, et un ETF non ventilé n'est ni acheté ni vendu pour le rééquilibrage.</p>
       <div class="grille-retrait">
         <label>Tolérance (points) <input bind:value={tolerance} inputmode="decimal" /></label>
         <label>Frais par ordre : minimum (€) <input bind:value={fraisFixes} inputmode="decimal" /></label>

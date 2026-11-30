@@ -71,9 +71,10 @@ pub fn ajouter_operation(etat: State<'_, Etat>, mut operation: Operation) -> Res
         }
     }
     let avant = db.operations(operation.compte_id).map_err(err)?;
+    let releves = db.interets_releves(operation.compte_id).map_err(err)?;
     let mut apres = avant.clone();
     apres.push(Operation { id: 0, ..operation.clone() });
-    crate::livrets::verifier_modification(&type_, &avant, &apres, true)?;
+    crate::livrets::verifier_modification(&type_, &avant, &apres, &releves, true)?;
     db.ajouter_operation(&operation).map_err(err)
 }
 
@@ -95,7 +96,8 @@ pub fn supprimer_operation(etat: State<'_, Etat>, id: i64) -> Resultat<()> {
         let avant = db.operations(c.id).map_err(err)?;
         if avant.iter().any(|o| o.id == id) {
             let apres: Vec<Operation> = avant.iter().filter(|o| o.id != id).cloned().collect();
-            crate::livrets::verifier_modification(&c.type_, &avant, &apres, false)?;
+            let releves = db.interets_releves(c.id).map_err(err)?;
+            crate::livrets::verifier_modification(&c.type_, &avant, &apres, &releves, false)?;
         }
     }
     db.supprimer_operation(id).map_err(err)
@@ -168,7 +170,8 @@ pub fn tableau_de_bord(etat: State<'_, Etat>) -> Resultat<TableauDeBord> {
         let ops = etat.db().operations(c.id).map_err(err)?;
         let (valeur, complement) = match c.type_.as_str() {
             "LIVRET_A" | "LDDS" | "LEP" => {
-                let (v, i) = crate::livrets::valoriser(&c.type_, &ops, jour)?;
+                let releves = etat.db().interets_releves(c.id).map_err(err)?;
+                let (v, i) = crate::livrets::valoriser(&c.type_, &ops, &releves, jour)?;
                 livrets += v;
                 interets += i;
                 (v, i)

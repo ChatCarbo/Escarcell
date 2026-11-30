@@ -181,9 +181,9 @@
   {#if releve}
     <p>
       Relevé exporté par votre banque (CSV ou Excel) : date, libellé et montant, ou colonnes débit et crédit. Un crédit
-      est un versement, un débit un retrait ; la date de valeur est retenue quand le relevé la donne. Les intérêts ne
-      sont pas importés : €scarcell les calcule. Chaque ligne est contrôlée (plafond, solde, doublons) avant tout
-      enregistrement.
+      est un versement, un débit un retrait ; la date de valeur est retenue quand le relevé la donne. Les intérêts
+      d'une année terminée sont retenus tels que la banque les a crédités (comparés au calcul d'€scarcell). Chaque
+      ligne est contrôlée (plafond, solde, doublons) avant tout enregistrement.
     </p>
     <div class="ligne-formulaire">
       <label>Livret du relevé
@@ -200,7 +200,7 @@
     <p>
       Ce fichier contient des opérations (achats, ventes, dividendes, versements, retraits) : chaque ligne est contrôlée
       avant tout enregistrement. Pour un achat ou une vente, le montant est calculé (quantité × prix) et les frais
-      s'ajoutent au PRU ; les intérêts des livrets ne sont pas importés, €scarcell les recalcule.
+      s'ajoutent au PRU ; les intérêts des livrets d'une année terminée sont retenus tels que la banque les a crédités.
     </p>
   {/if}
   {#if analyse}

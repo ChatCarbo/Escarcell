@@ -33,7 +33,10 @@ const AXE: &str = "repartition.axe";
 const TOLERANCE: &str = "repartition.tolerance_micro";
 const FRAIS_FIXES: &str = "repartition.frais_fixes_cents";
 const FRAIS_TAUX: &str = "repartition.frais_micro";
+const MASQUES: &str = "repartition.masquer_non_classes";
 const TOLERANCE_DEFAUT: i64 = 50_000;
+/// Catégories hors cible et hors calcul des écarts.
+const NEUTRES: [&str; 2] = [INCONNU, NON_VENTILE];
 
 fn cle_cible(axe: &str) -> String {
     format!("repartition.cible.{axe}")
@@ -92,6 +95,9 @@ pub struct ReglagesRepartition {
     pub tolerance_micro: i64,
     pub frais_fixes_cents: i64,
     pub frais_micro: i64,
+    /// Axes dont l'affichage masque « Inconnu » et « Non ventilé » (parts calculées sur le reste).
+    #[serde(default)]
+    pub masquer_non_classes: Vec<String>,
 }
 
 fn lire_parts(texte: &str) -> Vec<PartDto> {
@@ -129,6 +135,11 @@ pub(crate) fn lire_reglages(db: &Store) -> Resultat<ReglagesRepartition> {
         tolerance_micro: entier(db, TOLERANCE)?.unwrap_or(TOLERANCE_DEFAUT),
         frais_fixes_cents: entier(db, FRAIS_FIXES)?.unwrap_or(0),
         frais_micro: entier(db, FRAIS_TAUX)?.unwrap_or(0),
+        masquer_non_classes: db
+            .parametre(MASQUES)
+            .map_err(err)?
+            .map(|t| t.split(',').filter(|a| AXES_VENTILES.contains(a)).map(String::from).collect())
+            .unwrap_or_default(),
     })
 }
 
@@ -195,6 +206,9 @@ fn ecrire_reglages(db: &Store, r: &ReglagesRepartition) -> Resultat<()> {
     db.definir_parametre(TOLERANCE, &r.tolerance_micro.to_string()).map_err(err)?;
     db.definir_parametre(FRAIS_FIXES, &r.frais_fixes_cents.to_string()).map_err(err)?;
     db.definir_parametre(FRAIS_TAUX, &r.frais_micro.to_string()).map_err(err)?;
+    let masques: Vec<&str> =
+        r.masquer_non_classes.iter().map(String::as_str).filter(|a| AXES_VENTILES.contains(a)).collect();
+    db.definir_parametre(MASQUES, &masques.join(",")).map_err(err)?;
     for (axe, parts) in cibles {
         if parts.is_empty() {
             db.supprimer_parametre(&cle_cible(&axe)).map_err(err)?;
@@ -405,8 +419,17 @@ pub fn calculer(db: &Store, lignes: &[Ligne], livrets_cents: i64) -> Resultat<Re
             let v = vec![("Livrets".to_string(), Money::from_cents(livrets_cents)), ("PEA".to_string(), Money::from_cents(total_pea))];
             categories(livrets_cents + total_pea, v, lignes, axe)
         } else {
-            let v = rep::repartir(&titres(db, lignes, axe)?).map_err(err)?;
-            categories(total_pea, v, lignes, axe)
+            let mut v = rep::repartir(&titres(db, lignes, axe)?).map_err(err)?;
+            let masquer = r.masquer_non_classes.iter().any(|a| a == axe);
+            if masquer {
+                v.retain(|(c, _)| !nom_reserve(c));
+            }
+            let total = v.iter().map(|(_, m)| m.cents()).sum();
+            let mut c = categories(total, v, lignes, axe);
+            if masquer {
+                c.retain(|x| !nom_reserve(&x.cle));
+            }
+            c
         };
         axes.push(AxeDto {
             axe: axe.into(),
@@ -427,7 +450,11 @@ pub fn calculer(db: &Store, lignes: &[Ligne], livrets_cents: i64) -> Resultat<Re
     let ecarts = match cible_de(&r, &r.axe) {
         Some(c) => {
             let v = rep::repartir(&titres(db, lignes, &r.axe)?).map_err(err)?;
-            Some(ecarts_dto(lignes, &r.axe, rep::ecarts(&v, &c, Rate::from_micro(r.tolerance_micro)).map_err(err)?))
+            Some(ecarts_dto(
+                lignes,
+                &r.axe,
+                rep::ecarts(&v, &c, Rate::from_micro(r.tolerance_micro), &NEUTRES).map_err(err)?,
+            ))
         }
         None => None,
     };
@@ -487,9 +514,10 @@ pub fn proposer(
     let t = titres(db, lignes, &r.axe)?;
     let tol = Rate::from_micro(r.tolerance_micro);
     let frais = Frais { fixe: Money::from_cents(r.frais_fixes_cents), taux: Rate::from_micro(r.frais_micro) };
-    let p = rep::proposer(&t, &cible, tol, Money::from_cents(montant_cents), frais, avec_ventes).map_err(err)?;
-    let avant = rep::ecarts(&rep::repartir(&t).map_err(err)?, &cible, tol).map_err(err)?;
-    let apres = rep::ecarts(&p.repartition_apres, &cible, tol).map_err(err)?;
+    let p =
+        rep::proposer(&t, &cible, tol, Money::from_cents(montant_cents), frais, avec_ventes, &NEUTRES).map_err(err)?;
+    let avant = rep::ecarts(&rep::repartir(&t).map_err(err)?, &cible, tol, &NEUTRES).map_err(err)?;
+    let apres = rep::ecarts(&p.repartition_apres, &cible, tol, &NEUTRES).map_err(err)?;
     Ok(PropositionDto {
         axe: r.axe.clone(),
         ordres: p
@@ -585,6 +613,15 @@ mod tests {
         let v = |c: &str| p.categories.iter().find(|x| x.cle == c).map(|x| x.valeur_cents);
         assert_eq!((v("États-Unis"), v("Europe"), v(NON_VENTILE)), (Some(350_000), Some(75_000), Some(75_000)));
         assert_eq!(r.etfs[0].pays.len(), 2);
+        // « Non ventilé » masqué sur l'axe pays : parts calculées sur le reste.
+        let mut reg = lire_reglages(&db).unwrap();
+        reg.masquer_non_classes = vec!["pays".into(), "classe".into()];
+        ecrire_reglages(&db, &reg).unwrap();
+        assert_eq!(lire_reglages(&db).unwrap().masquer_non_classes, vec!["pays".to_string()]);
+        let r = calculer(&db, &l, 0).unwrap();
+        let p = axe(&r, "pays");
+        assert!(p.categories.iter().all(|c| !nom_reserve(&c.cle)));
+        assert!((999_990..=1_000_000).contains(&p.categories.iter().map(|c| c.part_micro).sum::<i64>()));
         // Ventilation vidée : supprimée.
         ecrire_ventilation(&db, "CW8.PA", "pays", &[]).unwrap();
         assert!(calculer(&db, &l, 0).unwrap().etfs[0].pays.is_empty());

@@ -102,7 +102,7 @@ Sur la page **Livrets**, **Importer un relevé…** lit l'export de votre livret
 2. **Solde de départ** (facultatif) : l'argent présent avant la première opération du relevé. S'il est vide et que le relevé a une colonne de solde, €scarcell le déduit (solde le plus récent − somme des opérations du relevé). Sans solde de départ, un retrait peut être refusé faute de solde.
 3. **Aperçu** puis **Importer** : chaque ligne est contrôlée comme un historique d'opérations (plafond, solde, doublons), avec une copie de sécurité avant l'enregistrement.
 
-Lecture du relevé : un crédit est un versement, un débit un retrait. La **date de valeur** est retenue quand le relevé la donne, sinon la date d'opération. Les lignes sans date ou sans montant (titres, soldes, totaux) sont ignorées. Les **intérêts** (libellé contenant « intérêts », « inter. bruts », « rémunération » ou « capitalisation », ou catégorie « revenus d'épargne ») ne sont pas importés : €scarcell les calcule et les compare. L'export Excel de BoursoBank, sans ligne d'en-tête, est reconnu.
+Lecture du relevé : un crédit est un versement, un débit un retrait. La **date de valeur** est retenue quand le relevé la donne, sinon la date d'opération. Les lignes sans date ou sans montant (titres, soldes, totaux) sont ignorées. Les **intérêts** (libellé contenant « intérêts », « inter. bruts », « rémunération » ou « capitalisation », ou catégorie « revenus d'épargne ») sont retenus tels que la banque les a crédités, pour chaque année terminée, et comparés au calcul d'€scarcell : le solde final est celui de la banque. L'export Excel ou CSV de BoursoBank est reconnu.
 
 ### Ce que vous voyez
 
@@ -220,13 +220,13 @@ Un aperçu indique, titre par titre, ce qui va se passer : **Nouvelle** ligne, *
 Si le fichier choisi avec **Importer…** contient des **opérations datées** (colonnes date, compte, type : achats, ventes, dividendes, versements, retraits, et aussi les virements des livrets), €scarcell ouvre l'import détaillé. Le modèle de fichier se télécharge depuis cet écran.
 
 1. **Colonnes** : reconnues seules si elles suivent le modèle ; sinon, associez chaque colonne à un champ et enregistrez cette correspondance sous un nom pour la prochaine fois.
-2. **Aperçu** : *Valide* ; *Avertissement* (importée, à vérifier) ; *Erreur* (non importée : vente de plus de titres que vous n'en déteniez à cette date, retrait supérieur au solde…) ; *Doublon* (déjà enregistrée) ; *Non importée* (intérêts d'un livret).
+2. **Aperçu** : *Valide* ; *Avertissement* (importée, à vérifier) ; *Erreur* (non importée : vente de plus de titres que vous n'en déteniez à cette date, retrait supérieur au solde…) ; *Doublon* (déjà enregistrée) ; *Non importée* (intérêts d'un livret de l'année en cours, ou compris dans le solde de départ).
 3. **Importer** : les lignes retenues sont enregistrées toutes ensemble ou pas du tout.
 
 Bon à savoir :
 
 - Pour un achat ou une vente, le **montant est calculé** (quantité × prix) ; les **frais** s'ajoutent au PRU. Les lignes du PEA calculées ainsi sont marquées **importée** : leur quantité et leur PRU ne se modifient plus à la main.
-- Les **intérêts des livrets ne sont pas importés** : €scarcell les recalcule et indique, année par année, s'ils sont conformes à ceux du fichier.
+- Les **intérêts des livrets** d'une année terminée sont retenus tels que la banque les a crédités : ils remplacent le calcul d'€scarcell pour cette année, qui reste affiché pour comparaison. Dans **Livrets → Détail par année**, ces années portent la mention *banque* ; **calcul** revient au calcul d'€scarcell.
 - Pour un livret, €scarcell connaît les taux depuis le 1er février 2020 : remplacez les opérations plus anciennes par une ligne `solde`.
 
 ---
@@ -278,7 +278,8 @@ En bas de la page **PEA**, le bloc **Répartition et rééquilibrage** montre vo
 
 - **Secteur** : celui des actions vient de Yahoo Finance ; corrigez-le dans « Mon épargne » (tableau de bord). **Pays** : d'après l'ISIN ou la place de cotation ; corrigez-le en modifiant la ligne.
 - **ETF** : un ETF n'a ni secteur ni pays unique. Sur l'onglet Secteur ou Pays, **Ventiler…** permet de saisir ses parts d'après sa fiche (MSCI World : 70 % États-Unis, 15 % Europe…). Le reste jusqu'à 100 % est compté *Non ventilé*.
-- **Allocation cible** : sur un axe du PEA, indiquez la part visée de chaque catégorie (total = 100 %) et une tolérance (5 points par défaut). €scarcell affiche l'écart de chaque catégorie et signale celles **hors tolérance**. Une catégorie détenue mais absente de la cible est visée à 0 %.
+- **Allocation cible** : sur un axe du PEA, indiquez la part visée de chaque catégorie (total = 100 %) et une tolérance (5 points par défaut). Sur les axes Secteur et Pays, le nom des catégories se modifie et l'on peut en ajouter ; **✕** retire une catégorie de la cible, **Ajouter les catégories détenues** remet celles du portefeuille. €scarcell affiche l'écart de chaque catégorie et signale celles **hors tolérance**. Une catégorie détenue mais absente de la cible est visée à 0 %.
+- **Inconnu et Non ventilé** ne font jamais partie de la cible : parts et écarts se calculent sur la partie classée, et un ETF non ventilé n'est ni acheté ni vendu pour le rééquilibrage. Sur les axes Secteur et Pays, **✕** à côté de ces lignes les masque de l'affichage (parts calculées sur le reste) ; **Les afficher** les remet.
 - **Frais** : par ordre, le plus grand d'un minimum en euros et d'un pourcentage du montant. Reprenez la grille de votre courtier.
 - **Prochain versement** : saisissez le montant à investir, puis **Proposer**. €scarcell achète, titre par titre, celui qui réduit le plus l'écart à la cible, en nombres entiers de titres, au dernier cours connu, tant que le versement couvre le titre et ses frais. Exemple : 7 000 € d'ETF, 3 000 € d'actions, cible 50/50, versement de 2 000 € : 2 000 € d'actions, aucun ETF.
 - **Avec ventes** : €scarcell vend aussi des titres des catégories en excès au-delà de la tolérance, jusqu'à les y ramener, et réinvestit le produit. Une vente dans le PEA, sans retrait, n'est pas imposée.

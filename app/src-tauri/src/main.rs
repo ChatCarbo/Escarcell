@@ -81,6 +81,7 @@ fn main() {
             reglages::enregistrer_export,
             livrets::livrets,
             livrets::ouvrir_livret,
+            livrets::supprimer_interets_releve,
             livrets::conseil_livret,
             livrets::repartir_livrets,
             import::champs_import,

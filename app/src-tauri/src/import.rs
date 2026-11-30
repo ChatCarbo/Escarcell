@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::commands::aujourd_hui;
-use crate::livrets::{anomalies, date_fr, decrire, params, simulation};
+use crate::livrets::{anomalies, date_fr, decrire, params, simulation_detaillee, Releves};
 use crate::store::{Compte, LignePeaCalculee, Operation, PlanImport, Position, Store};
 use crate::Etat;
 
@@ -42,7 +42,7 @@ const CORRESPONDANCE: &str = "import.correspondance.";
 pub enum Statut {
     Valide,
     Avertissement,
-    /// Intérêts d'un livret : comparés au calcul, jamais importés.
+    /// Intérêts d'un livret non retenus (année en cours, ou compris dans le solde de départ).
     Ignoree,
     Doublon,
     Erreur,
@@ -289,7 +289,9 @@ pub fn preparer_tableau(
         ),
     }
     if r.lignes.iter().any(|l| rl::est_interet(&l.libelle, &l.categorie)) {
-        notes.push("Les intérêts du relevé ne sont pas importés : €scarcell les calcule et les compare.".into());
+        notes.push(
+            "Intérêts des années terminées : le montant crédité par la banque est retenu pour son année, et comparé au calcul d'€scarcell.".into(),
+        );
     }
     let lignes = rl::convertir(&r, compte, solde);
     Ok((
@@ -308,6 +310,8 @@ struct Travail {
     avertissements: Vec<String>,
     infos: Vec<String>,
     doublon: bool,
+    /// Intérêts d'un livret retenus comme relevés : (type du compte, année, total de l'année dans le fichier).
+    releve: Option<(&'static str, i32, i64)>,
 }
 
 impl Travail {
@@ -464,6 +468,7 @@ fn analyser_tableau(
                 avertissements: a.avertissements,
                 infos: Vec::new(),
                 doublon: false,
+                releve: None,
             };
             if w.ligne.as_ref().is_some_and(|l| l.date > jour) {
                 w.erreurs.push("date dans le futur".into());
@@ -523,7 +528,31 @@ fn analyser_tableau(
                 ));
             }
         }
-        let anomalies_avant: BTreeSet<i64> = anomalies(tc, &avant)?.into_iter().map(|(id, _, _)| id).collect();
+        // Intérêts relevés : ceux déjà enregistrés, et ceux des années terminées du fichier (qui les remplacent).
+        let releves_avant: Releves = match comptes.iter().find(|c| c.type_ == tc) {
+            Some(c) => db.interets_releves(c.id).map_err(err)?,
+            None => Releves::new(),
+        };
+        // Intérêts crédités au 31 décembre ou dans les premiers jours de janvier : année précédente.
+        let annee_de = |d: Date| if d.month() == 1 && d.day() <= 15 { d.year() - 1 } else { d.year() };
+        let lignes_interets: Vec<usize> = t
+            .iter()
+            .enumerate()
+            .filter(|(_, w)| du_livret(w) && w.erreurs.is_empty())
+            .filter(|(_, w)| w.ligne.as_ref().is_some_and(|l| l.type_ == TypeImport::Interets))
+            .map(|(i, _)| i)
+            .collect();
+        let mut fichier_par_annee: BTreeMap<i32, Money> = BTreeMap::new();
+        for &i in &lignes_interets {
+            let l = t[i].ligne.as_ref().expect("ligne lue");
+            *fichier_par_annee.entry(annee_de(l.date)).or_insert(Money::ZERO) += l.montant;
+        }
+        let mut releves = releves_avant.clone();
+        for (a, m) in fichier_par_annee.range(..jour.year()) {
+            releves.insert(*a, *m);
+        }
+        let anomalies_avant: BTreeSet<i64> =
+            anomalies(tc, &avant, &releves_avant)?.into_iter().map(|(id, _, _)| id).collect();
         // Identifiant d'une ligne du fichier dans le contrôle : négatif (−1 − indice), jamais celui d'une opération.
         let historique = |t: &[Travail]| -> Vec<Operation> {
             let mut ops = avant.clone();
@@ -540,7 +569,7 @@ fn analyser_tableau(
         let mut finales = Vec::new();
         for tour in 0.. {
             let ops = historique(&t);
-            let trouvees = anomalies(tc, &ops)?;
+            let trouvees = anomalies(tc, &ops, &releves)?;
             let bloquantes: Vec<&(i64, Mouvement, Anomalie)> =
                 trouvees.iter().filter(|(id, _, a)| *id < 0 && !matches!(a, Anomalie::PlafondDepasse { .. })).collect();
             let Some(premier) = bloquantes.iter().map(|(_, m, _)| m.date).min() else {
@@ -568,46 +597,41 @@ fn analyser_tableau(
             }
         }
 
-        // Intérêts du fichier : comparés au calcul d'€scarcell, année par année, jamais importés.
-        let lignes_interets: Vec<usize> = t
-            .iter()
-            .enumerate()
-            .filter(|(_, w)| du_livret(w) && w.erreurs.is_empty())
-            .filter(|(_, w)| w.ligne.as_ref().is_some_and(|l| l.type_ == TypeImport::Interets))
-            .map(|(i, _)| i)
-            .collect();
+        // Intérêts du fichier : ceux d'une année terminée sont retenus tels que la banque les a crédités (ils
+        // remplacent le calcul d'€scarcell pour cette année) et comparés au calcul.
         if lignes_interets.is_empty() {
             continue;
         }
         let ops = historique(&t);
-        let (_, annees) = simulation(tc, &ops, jour)?;
+        let (_, annees) = simulation_detaillee(tc, &ops, &releves, jour)?;
         let depart = ops.iter().filter(|o| o.type_ == "VALORISATION").filter_map(|o| o.date.parse::<Date>().ok()).min();
-        // Intérêts crédités au 31 décembre ou dans les premiers jours de janvier : année précédente.
-        let annee_de = |d: Date| if d.month() == 1 && d.day() <= 15 { d.year() - 1 } else { d.year() };
-        let mut fichier_par_annee: BTreeMap<i32, Money> = BTreeMap::new();
-        for &i in &lignes_interets {
-            let l = t[i].ligne.as_ref().expect("ligne lue");
-            *fichier_par_annee.entry(annee_de(l.date)).or_insert(Money::ZERO) += l.montant;
-        }
         for &i in &lignes_interets {
             let l = t[i].ligne.as_ref().expect("ligne lue");
             let annee = annee_de(l.date);
-            let message = if annee >= jour.year() {
-                format!("intérêts {annee} : année non terminée, non comparés")
-            } else if depart.is_some_and(|d| d > Date::new(annee, 1, 1).expect("1er janvier")) {
-                format!("intérêts {annee} : l'historique commence par un solde de départ en cours d'année, comparaison impossible")
-            } else {
-                let calcule = annees.iter().find(|a| a.annee == annee).map(|a| a.interets).unwrap_or(Money::ZERO);
-                let fichier = fichier_par_annee[&annee];
-                if calcule == fichier {
-                    format!("intérêts {annee} conformes au calcul d'€scarcell ({calcule}) ; non importés, ils sont recalculés")
-                } else {
-                    format!(
-                        "intérêts {annee} : €scarcell calcule {calcule}, le fichier indique {fichier} ; vérifiez les opérations de l'année (non importés, ils sont recalculés)"
-                    )
-                }
-            };
-            t[i].infos.push(message);
+            let fichier = fichier_par_annee[&annee];
+            if annee >= jour.year() {
+                t[i].infos.push(format!("intérêts {annee} : année non terminée, non importés (€scarcell les estime)"));
+                continue;
+            }
+            if depart.is_some_and(|d| d.year() > annee || (d.year() == annee && d.month() == 12 && d.day() == 31)) {
+                t[i].infos.push(format!("intérêts {annee} : déjà compris dans le solde de départ, non importés"));
+                continue;
+            }
+            t[i].releve = Some((tc, annee, fichier.cents()));
+            if releves_avant.get(&annee) == Some(&fichier) {
+                t[i].doublon = true;
+                t[i].infos.push(format!("intérêts {annee} déjà relevés ({fichier})"));
+                continue;
+            }
+            let calcule = annees.iter().find(|(a, _)| a.annee == annee).map(|(_, c)| *c);
+            t[i].infos.push(match calcule {
+                Some(c) if c == fichier => format!("intérêts {annee} conformes au calcul d'€scarcell ({c})"),
+                Some(c) if !depart.is_some_and(|d| d > Date::new(annee, 1, 1).expect("1er janvier")) => format!(
+                    "intérêts {annee} crédités par la banque : {fichier}, retenus (€scarcell calcule {c}, écart {})",
+                    Money::from_cents(fichier.cents() - c.cents())
+                ),
+                _ => format!("intérêts {annee} crédités par la banque : {fichier}, retenus"),
+            });
         }
     }
 
@@ -686,13 +710,15 @@ fn analyser_tableau(
     let mut plan = PlanImport { fichier: fichier.into(), ..PlanImport::default() };
     let mut ouverture: BTreeMap<&'static str, Date> = BTreeMap::new();
     let mut nom_par_isin: HashMap<String, String> = HashMap::new();
+    let mut interets: BTreeMap<(&'static str, i32), i64> = BTreeMap::new();
     for w in &t {
-        let a_importer = w.candidate(inclure_doublons);
+        let releve = w.releve.filter(|_| w.erreurs.is_empty() && (!w.doublon || inclure_doublons));
+        let a_importer = w.candidate(inclure_doublons) || releve.is_some();
         let statut = if !w.erreurs.is_empty() {
             Statut::Erreur
         } else if w.doublon {
             Statut::Doublon
-        } else if w.ligne.as_ref().is_some_and(|l| l.type_ == TypeImport::Interets) {
+        } else if w.releve.is_none() && w.ligne.as_ref().is_some_and(|l| l.type_ == TypeImport::Interets) {
             Statut::Ignoree
         } else if !w.avertissements.is_empty() {
             Statut::Avertissement
@@ -715,7 +741,12 @@ fn analyser_tableau(
             if let (Some(isin), Some(lib)) = (&l.isin, &l.libelle) {
                 nom_par_isin.entry(isin.clone()).or_insert_with(|| lib.clone());
             }
-            plan.operations.push((l.compte.code().to_string(), operation(l)));
+            match releve {
+                Some((tc, annee, montant)) => {
+                    interets.insert((tc, annee), montant);
+                }
+                None => plan.operations.push((l.compte.code().to_string(), operation(l))),
+            }
         }
         let l = w.ligne.as_ref();
         dto.lignes.push(LigneDto {
@@ -736,6 +767,7 @@ fn analyser_tableau(
         });
     }
     plan.lignes = plan.operations.len() as i64;
+    plan.interets = interets.into_iter().map(|((tc, a), m)| (tc.to_string(), a, m)).collect();
     for (type_, date) in ouverture {
         if !comptes.iter().any(|c| c.type_ == type_) {
             let nom = match type_ {
@@ -849,7 +881,7 @@ pub async fn importer(
     if !a.dto.erreurs_globales.is_empty() {
         return Err(format!("Import impossible : {}", a.dto.erreurs_globales.join(" ")));
     }
-    if a.plan.operations.is_empty() {
+    if a.plan.operations.is_empty() && a.plan.interets.is_empty() {
         return Err("Aucune ligne à importer.".into());
     }
     let copie = crate::reglages::copie_de_securite(&db, &etat.chemin_db, "avant-import")?;
@@ -976,10 +1008,12 @@ mod tests {
                 Statut::Valide,
                 Statut::Valide,
                 Statut::Valide,
-                Statut::Ignoree
+                Statut::Valide
             ]
         );
+        // Intérêts 2025 crédités par la banque : retenus pour l'année, comparés au calcul.
         assert!(a.dto.lignes[6].messages[0].contains("€scarcell calcule"), "{:?}", a.dto.lignes[6].messages);
+        assert_eq!(a.plan.interets, vec![("LIVRET_A".to_string(), 2025, 100)]);
         assert_eq!(a.plan.comptes.len(), 2);
         assert_eq!(a.plan.comptes.iter().find(|c| c.type_ == "PEA").unwrap().ouverture, "2025-01-02");
         db.importer(&a.plan).unwrap();
@@ -994,9 +1028,9 @@ mod tests {
 
         // Second import du même fichier : aucun ajout.
         let b = analyse(&db, &csv, false);
-        assert_eq!(b.dto.compteurs.doublons, 6);
+        assert_eq!(b.dto.compteurs.doublons, 7);
         assert_eq!(b.dto.compteurs.a_importer, 0);
-        assert!(b.dto.lignes[6].messages[0].contains("€scarcell calcule"));
+        assert!(b.dto.lignes[6].messages[0].contains("déjà relevés"), "{:?}", b.dto.lignes[6].messages);
     }
 
     /// Relevé de livret de banque (montant signé, solde, plus récent d'abord), converti puis contrôlé.
@@ -1021,12 +1055,20 @@ mod tests {
         assert!(notes.iter().any(|n| n.contains("Solde de départ déduit")), "{notes:?}");
         let a = analyser_tableau(&db, &t, "releve.csv", None, false, jour(), &HashMap::new()).unwrap();
         assert!(a.dto.erreurs_globales.is_empty(), "{:?}", a.dto.erreurs_globales);
-        // Solde de départ, retrait, intérêts (non importés), versement.
-        assert_eq!(statuts(&a), vec![Statut::Valide, Statut::Valide, Statut::Ignoree, Statut::Valide]);
+        // Solde de départ, retrait, intérêts 2025 crédités par la banque (retenus), versement.
+        assert_eq!(statuts(&a), vec![Statut::Valide, Statut::Valide, Statut::Valide, Statut::Valide]);
         db.importer(&a.plan).unwrap();
+        // Solde final identique à celui de la banque : 10 000 + 1 000 + 200 (intérêts 2025 relevés) − 500, plus
+        // les intérêts estimés de 2026, qui ne sont capitalisés qu'au 31 décembre.
+        let c = db.comptes().unwrap().into_iter().find(|c| c.type_ == "LIVRET_A").unwrap();
+        let releves = db.interets_releves(c.id).unwrap();
+        let (solde, _) =
+            crate::livrets::simulation("LIVRET_A", &db.operations(c.id).unwrap(), &releves, jour()).unwrap();
+        assert_eq!(solde, Money::from_euros(10_700));
         // Second passage : tout est déjà enregistré.
         let b = analyser_tableau(&db, &t, "releve.csv", None, false, jour(), &HashMap::new()).unwrap();
         assert_eq!(b.dto.compteurs.a_importer, 0);
+        assert_eq!(b.dto.compteurs.doublons, 4);
         // Livret inconnu, fichier qui n'est pas un relevé.
         let x = OptionsReleve { livret: Some("PEA".into()), solde_depart_cents: None };
         assert!(preparer_tableau(&chemin, Some(&x)).is_err());
@@ -1135,9 +1177,11 @@ mod tests {
         let mut db = Store::en_memoire().unwrap();
         let a = analyse(&db, &modele(), false);
         let s: Vec<Statut> = statuts(&a);
-        assert_eq!(s.iter().filter(|x| **x == Statut::Valide).count(), 7, "{:?}", a.dto.lignes);
-        assert_eq!(s[7], Statut::Ignoree);
+        assert_eq!(s.iter().filter(|x| **x == Statut::Valide).count(), 8, "{:?}", a.dto.lignes);
         db.importer(&a.plan).unwrap();
+        // Intérêts 2025 du modèle relevés.
+        let la = db.comptes().unwrap().into_iter().find(|c| c.type_ == "LIVRET_A").unwrap();
+        assert_eq!(db.interets_releves(la.id).unwrap().get(&2025), Some(&Money::from_cents(24_017)));
         // PEA : 100 × 45,1234 € + 1,99 € de frais, puis 20 vendus : PRU (4 512,34 + 1,99) / 100 = 45,1433 €.
         let p = &db.positions().unwrap()[0];
         assert_eq!((p.quantite_micro, p.pru_micro), (80_000_000, 45_143_300));
@@ -1172,7 +1216,7 @@ mod tests {
         }
         let solde = |db: &Store| {
             let c = db.comptes().unwrap().into_iter().find(|c| c.type_ == "LIVRET_A").unwrap();
-            simulation("LIVRET_A", &db.operations(c.id).unwrap(), jour()).unwrap().0
+            crate::livrets::simulation("LIVRET_A", &db.operations(c.id).unwrap(), &Releves::new(), jour()).unwrap().0
         };
         assert_eq!(solde(&db), solde(&manuel));
     }

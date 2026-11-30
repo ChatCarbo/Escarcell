@@ -794,7 +794,7 @@ pub fn modele() -> String {
         "2025-01-01;Livret A;solde;;;;;10000,00;;EUR;Solde relevé à cette date",
         "2025-03-10;Livret A;versement;;;;;1500,00;;EUR;",
         "2025-11-02;LDDS;versement;;;;;300,00;;EUR;",
-        "2025-12-31;Livret A;interets;;;;;240,17;;EUR;Comparé au calcul d'€scarcell, non importé",
+        "2025-12-31;Livret A;interets;;;;;240,17;;EUR;Intérêts crédités par la banque, retenus pour l'année",
     ];
     let mut s = lignes.join("\r\n");
     s.push_str("\r\n");

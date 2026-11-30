@@ -133,16 +133,20 @@ pub struct Ecart {
 }
 
 /// Écart de chaque catégorie à la cible : catégories de la cible d'abord, puis les autres (cible 0 %).
+/// `neutres` : catégories hors cible et hors calcul (« inconnu », « non ventilé ») ; les parts se calculent sur le
+/// reste.
 pub fn ecarts(
     repartition: &[(String, Money)],
     cible: &[(String, Rate)],
     tolerance: Rate,
+    neutres: &[&str],
 ) -> Result<Vec<Ecart>, ErreurRepartition> {
     verifier_parts(cible, ErreurRepartition::CibleInvalide)?;
-    let total: i64 = repartition.iter().map(|r| r.1.cents()).sum();
+    let neutre = |c: &str| neutres.contains(&c);
+    let total: i64 = repartition.iter().filter(|r| !neutre(&r.0)).map(|r| r.1.cents()).sum();
     let mut noms: Vec<&String> = cible.iter().map(|c| &c.0).collect();
     for (c, _) in repartition {
-        if !noms.contains(&c) {
+        if !noms.contains(&c) && !neutre(c) {
             noms.push(c);
         }
     }
@@ -191,6 +195,8 @@ pub struct Proposition {
 }
 
 /// Propose les ordres qui rapprochent le plan de la cible, pour un versement de `montant`.
+/// `neutres` : catégories hors cible et hors calcul (« inconnu », « non ventilé ») : la part d'un titre dans ces
+/// catégories n'entre pas dans l'écart (un ETF non ventilé n'est ni acheté ni vendu pour le rééquilibrage).
 /// `avec_ventes` : vend d'abord des titres des catégories en excès au-delà de la tolérance, jusqu'à les
 /// ramener dans la tolérance ; le produit des ventes s'ajoute au versement.
 pub fn proposer(
@@ -200,6 +206,7 @@ pub fn proposer(
     montant: Money,
     frais: Frais,
     avec_ventes: bool,
+    neutres: &[&str],
 ) -> Result<Proposition, ErreurRepartition> {
     verifier_parts(cible, ErreurRepartition::CibleInvalide)?;
     for t in titres {
@@ -236,7 +243,11 @@ pub fn proposer(
         }
         unit.push(u);
     }
-    let total_final = titres.iter().map(|t| t.valeur.cents() as i128).sum::<i128>() + montant.cents() as i128;
+    let neutre: Vec<bool> = cats.iter().map(|c| neutres.contains(&c.as_str())).collect();
+    // Valeur finale classée : part classée des titres + versement.
+    let total_final = cats.iter().zip(&neutre).zip(&cur).filter(|((_, n), _)| !**n).map(|(_, v)| *v).sum::<i128>()
+        / UN as i128
+        + montant.cents() as i128;
     let vise: Vec<i128> = objectifs.iter().map(|o| o * total_final).collect();
     let sans_titre: Vec<String> = cible
         .iter()
@@ -254,6 +265,7 @@ pub fn proposer(
     let gain = |cur: &[i128], k: usize, signe: i128| -> i128 {
         unit[k]
             .iter()
+            .filter(|(i, _)| !neutre[*i])
             .map(|&(i, v)| {
                 let d = cur[i] - vise[i];
                 let n = d + signe * v;
@@ -269,7 +281,8 @@ pub fn proposer(
         let tol = tolerance.micro() as i128;
         for _ in 0..PAS_MAX {
             // Catégories en excès au-delà de la tolérance, d'après la valeur finale visée.
-            let exces: Vec<bool> = (0..cats.len()).map(|i| cur[i] - vise[i] > tol * total_final).collect();
+            let exces: Vec<bool> =
+                (0..cats.len()).map(|i| !neutre[i] && cur[i] - vise[i] > tol * total_final).collect();
             let mut meilleur: Option<(usize, i128)> = None;
             for k in 0..titres.len() {
                 if titres[k].prix.cents() <= 0
@@ -401,16 +414,16 @@ mod tests {
     #[test]
     fn ecarts_et_tolerance() {
         let r = vec![("ETF".to_string(), e(7_000)), ("Actions".to_string(), e(3_000))];
-        let x = ecarts(&r, &cible(&[("ETF", 80), ("Actions", 20)]), p(5)).unwrap();
+        let x = ecarts(&r, &cible(&[("ETF", 80), ("Actions", 20)]), p(5), &[]).unwrap();
         assert_eq!((x[0].ecart, x[0].hors_tolerance), (-100_000, true));
         assert_eq!((x[1].ecart, x[1].hors_tolerance), (100_000, true));
-        let x = ecarts(&r, &cible(&[("ETF", 72), ("Actions", 28)]), p(5)).unwrap();
+        let x = ecarts(&r, &cible(&[("ETF", 72), ("Actions", 28)]), p(5), &[]).unwrap();
         assert!(!x[0].hors_tolerance, "2 points d'écart : dans la tolérance");
         // Catégorie détenue hors cible : cible 0 %.
-        let x = ecarts(&r, &cible(&[("ETF", 100)]), p(5)).unwrap();
+        let x = ecarts(&r, &cible(&[("ETF", 100)]), p(5), &[]).unwrap();
         assert_eq!((x[1].categorie.as_str(), x[1].cible, x[1].ecart), ("Actions", Rate::ZERO, 300_000));
-        assert_eq!(ecarts(&r, &cible(&[("ETF", 90)]), p(5)), Err(ErreurRepartition::CibleInvalide));
-        assert_eq!(ecarts(&r, &cible(&[("ETF", 50), ("ETF", 50)]), p(5)), Err(ErreurRepartition::CibleInvalide));
+        assert_eq!(ecarts(&r, &cible(&[("ETF", 90)]), p(5), &[]), Err(ErreurRepartition::CibleInvalide));
+        assert_eq!(ecarts(&r, &cible(&[("ETF", 50), ("ETF", 50)]), p(5), &[]), Err(ErreurRepartition::CibleInvalide));
     }
 
     #[test]
@@ -427,12 +440,13 @@ mod tests {
     #[test]
     fn achats_sans_vente() {
         let t = vec![titre(7_000, 100, &[("ETF", 100)]), titre(3_000, 50, &[("Actions", 100)])];
-        let r = proposer(&t, &cible(&[("ETF", 50), ("Actions", 50)]), p(5), e(2_000), Frais::default(), false).unwrap();
+        let r = proposer(&t, &cible(&[("ETF", 50), ("Actions", 50)]), p(5), e(2_000), Frais::default(), false, &[])
+            .unwrap();
         assert_eq!(r.ordres, vec![Ordre { titre: 1, quantite: 40, montant: e(2_000), frais: Money::ZERO }]);
         assert_eq!(r.reste, Money::ZERO);
         // Avec 10 € de frais fixes : 39 actions (1 950 € + 10 € de frais), reste 40 €.
         let f = Frais { fixe: e(10), taux: Rate::ZERO };
-        let r = proposer(&t, &cible(&[("ETF", 50), ("Actions", 50)]), p(5), e(2_000), f, false).unwrap();
+        let r = proposer(&t, &cible(&[("ETF", 50), ("Actions", 50)]), p(5), e(2_000), f, false, &[]).unwrap();
         assert_eq!((r.ordres[0].quantite, r.frais, r.reste), (39, e(10), e(40)));
     }
 
@@ -440,7 +454,7 @@ mod tests {
     fn achat_reparti_quand_la_cible_est_atteinte() {
         // Déjà à la cible 50/50 : 1 000 € de versement → 5 titres de chaque côté (à 100 €).
         let t = vec![titre(5_000, 100, &[("A", 100)]), titre(5_000, 100, &[("B", 100)])];
-        let r = proposer(&t, &cible(&[("A", 50), ("B", 50)]), p(5), e(1_000), Frais::default(), false).unwrap();
+        let r = proposer(&t, &cible(&[("A", 50), ("B", 50)]), p(5), e(1_000), Frais::default(), false, &[]).unwrap();
         let q: Vec<i64> = r.ordres.iter().map(|o| o.quantite).collect();
         assert_eq!(q, vec![5, 5]);
     }
@@ -452,18 +466,18 @@ mod tests {
         // achète 35 B.
         let t = vec![titre(9_000, 100, &[("A", 100)]), titre(1_000, 100, &[("B", 100)])];
         let c = cible(&[("A", 50), ("B", 50)]);
-        assert!(proposer(&t, &c, p(5), Money::ZERO, Frais::default(), false).unwrap().ordres.is_empty());
-        let r = proposer(&t, &c, p(5), Money::ZERO, Frais::default(), true).unwrap();
+        assert!(proposer(&t, &c, p(5), Money::ZERO, Frais::default(), false, &[]).unwrap().ordres.is_empty());
+        let r = proposer(&t, &c, p(5), Money::ZERO, Frais::default(), true, &[]).unwrap();
         let q: Vec<i64> = r.ordres.iter().map(|o| o.quantite).collect();
         assert_eq!(q, vec![-35, 35]);
         assert_eq!((r.ventes, r.achats, r.reste), (e(3_500), e(3_500), Money::ZERO));
         // Tolérance nulle : retour exact à 50/50.
-        let r = proposer(&t, &c, Rate::ZERO, Money::ZERO, Frais::default(), true).unwrap();
+        let r = proposer(&t, &c, Rate::ZERO, Money::ZERO, Frais::default(), true, &[]).unwrap();
         assert_eq!(r.ordres.iter().map(|o| o.quantite).collect::<Vec<_>>(), vec![-40, 40]);
         // On ne vend jamais plus que la quantité détenue.
         let mut peu = t.clone();
         peu[0].quantite = 3;
-        let r = proposer(&peu, &c, p(5), Money::ZERO, Frais::default(), true).unwrap();
+        let r = proposer(&peu, &c, p(5), Money::ZERO, Frais::default(), true, &[]).unwrap();
         assert_eq!(r.ordres[0].quantite, -3);
     }
 
@@ -471,9 +485,16 @@ mod tests {
     fn categorie_sans_titre_et_etf_ventile() {
         // Cible « Santé » sans aucune ligne de santé : signalée, l'argent va au reste des catégories.
         let t = vec![titre(1_000, 10, &[("US", 70), ("Europe", 30)])];
-        let r =
-            proposer(&t, &cible(&[("US", 40), ("Europe", 40), ("Japon", 20)]), p(5), e(100), Frais::default(), false)
-                .unwrap();
+        let r = proposer(
+            &t,
+            &cible(&[("US", 40), ("Europe", 40), ("Japon", 20)]),
+            p(5),
+            e(100),
+            Frais::default(),
+            false,
+            &[],
+        )
+        .unwrap();
         assert_eq!(r.sans_titre, vec!["Japon".to_string()]);
         assert!(r.ordres.iter().all(|o| o.quantite > 0));
     }
@@ -509,7 +530,7 @@ mod tests {
             let montant = e(alea(5_000) as i64);
             let f = Frais { fixe: Money::from_cents(alea(500) as i64), taux: Rate::from_micro(alea(10_000) as i64) };
             for avec in [false, true] {
-                let r = proposer(&t, &c, p(5), montant, f, avec).unwrap();
+                let r = proposer(&t, &c, p(5), montant, f, avec, &[]).unwrap();
                 assert!(r.reste.cents() >= 0);
                 assert_eq!(r.reste.cents(), montant.cents() + r.ventes.cents() - r.achats.cents() - r.frais.cents());
                 for o in &r.ordres {
@@ -520,5 +541,23 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Catégorie neutre (« Non ventilé ») : hors écart, et un ETF entièrement non ventilé n'est ni acheté ni vendu.
+    #[test]
+    fn categories_neutres() {
+        let t = vec![
+            titre(5_000, 100, &[("Non ventilé", 100)]),
+            titre(3_000, 50, &[("France", 100)]),
+            titre(1_000, 50, &[("États-Unis", 100)]),
+        ];
+        let c = cible(&[("France", 50), ("États-Unis", 50)]);
+        let x = ecarts(&repartir(&t).unwrap(), &c, p(5), &["Non ventilé"]).unwrap();
+        assert_eq!(x.len(), 2, "« Non ventilé » absent des écarts");
+        assert_eq!(x[0].part, p(75), "parts calculées sur la partie classée (4 000 €)");
+        let r = proposer(&t, &c, p(5), e(2_000), Frais::default(), true, &["Non ventilé"]).unwrap();
+        assert!(r.ordres.iter().all(|o| o.titre != 0), "{:?}", r.ordres);
+        // Classé final 6 000 € : 3 000 / 3 000 → 40 titres États-Unis.
+        assert_eq!(r.ordres, vec![Ordre { titre: 2, quantite: 40, montant: e(2_000), frais: Money::ZERO }]);
     }
 }

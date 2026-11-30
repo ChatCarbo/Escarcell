@@ -33,6 +33,15 @@
   }
   onMount(charger);
 
+  // Intérêts d'une année relevés sur un relevé de la banque : retour au calcul d'€scarcell.
+  async function revenirAuCalcul(l, annee) {
+    try {
+      livrets = await api.supprimerInteretsReleve(l.compte_id, annee);
+    } catch (e) {
+      erreur = String(e);
+    }
+  }
+
   // Import d'un relevé exporté par la banque : le livret est choisi dans l'aperçu.
   let releve = $state(null); // { chemin }
   let messageImport = $state('');
@@ -197,13 +206,19 @@
                   <tr>
                     <td>{a.annee}{a.en_cours ? ' (est.)' : ''}</td>
                     <td class="nombre">{pct(a.taux_moyen_micro)}</td>
-                    <td class="nombre">{euros(a.interets_cents)}</td>
+                    <td class="nombre">
+                      {euros(a.interets_cents)}
+                      {#if a.releve}
+                        <span class="badge" title="Montant crédité par la banque (relevé importé) ; €scarcell calcule {euros(a.interets_calcules_cents)}">banque</span>
+                        <button class="lien petit" title="Revenir au calcul d'€scarcell ({euros(a.interets_calcules_cents)})" onclick={() => revenirAuCalcul(l, a.annee)}>calcul</button>
+                      {/if}
+                    </td>
                     <td class="nombre">{euros(a.solde_fin_cents)}</td>
                   </tr>
                 {/each}
               </tbody>
             </table></div>
-            <p class="discret">Chaque quinzaine est payée au taux en vigueur à son premier jour ; l'année en cours suppose qu'aucun autre virement n'aura lieu.</p>
+            <p class="discret">Chaque quinzaine est payée au taux en vigueur à son premier jour ; l'année en cours suppose qu'aucun autre virement n'aura lieu. « banque » : intérêts crédités par la banque, lus sur un relevé importé ; ils remplacent le calcul pour leur année.</p>
           </details>
         {/if}
       {/if}

@@ -9,6 +9,7 @@ export const api = {
   // Livrets
   livrets: () => invoke('livrets'),
   ouvrirLivret: (typeLivret) => invoke('ouvrir_livret', { typeLivret }),
+  supprimerInteretsReleve: (compteId, annee) => invoke('supprimer_interets_releve', { compteId, annee }),
   conseilLivret: (typeLivret, sens, date, montantCents) => invoke('conseil_livret', { typeLivret, sens, date, montantCents }),
   repartirLivrets: (sens, montantCents) => invoke('repartir_livrets', { sens, montantCents }),
   // PEA : suivi de lignes

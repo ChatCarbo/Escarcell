@@ -311,3 +311,4 @@ table.decomposition tr.total td { font-weight: 600; border-top: 2px solid var(--
 @media (max-width: 800px) { .repartition .repartition-vue { grid-template-columns: 1fr; } }
 
 .attention-texte { color: #b45309; }
+.table-cible input.categorie { width: 180px; }

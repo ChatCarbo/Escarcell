@@ -4,6 +4,8 @@
 //! - Un retrait cesse d'être rémunéré dès le début de la quinzaine **en cours**.
 //! - Chaque quinzaine est rémunérée au taux en vigueur à son premier jour.
 //! - Les intérêts sont arrondis au centime une seule fois et capitalisés au 31 décembre.
+//! - Les intérêts d'une année **relevés** (montant crédité par la banque, lu sur un relevé) remplacent le calcul
+//!   pour cette année : c'est l'argent réellement versé. Le calcul reste disponible pour comparaison.
 //! - Le plafond limite les dépôts ; seule la capitalisation des intérêts peut le dépasser.
 //! - Un **solde de départ** (lu sur un relevé, intérêts compris) remplace l'historique antérieur et n'est pas
 //!   soumis au plafond. Daté d'un 1er ou d'un 16, il est rémunéré dès cette quinzaine ; sinon, à partir de la
@@ -121,6 +123,18 @@ pub fn normaliser(mouvements: &[Mouvement]) -> Vec<usize> {
 
 /// Intérêts année par année, sur l'historique normalisé (voir [`normaliser`]).
 pub fn simuler(mouvements: &[Mouvement], taux: &Series<Rate>, jusqu_a: i32) -> Result<Vec<AnneeLivret>, LivretError> {
+    Ok(simuler_releves(mouvements, taux, jusqu_a, &BTreeMap::new())?.into_iter().map(|(a, _)| a).collect())
+}
+
+/// Comme [`simuler`], avec les intérêts relevés de certaines années (montant crédité par la banque), qui
+/// remplacent le calcul pour ces années. Rend chaque année avec les intérêts calculés par €scarcell sur le même
+/// solde, pour comparaison.
+pub fn simuler_releves(
+    mouvements: &[Mouvement],
+    taux: &Series<Rate>,
+    jusqu_a: i32,
+    releves: &BTreeMap<i32, Money>,
+) -> Result<Vec<(AnneeLivret, Money)>, LivretError> {
     let mut effets: BTreeMap<(i32, u8), i64> = BTreeMap::new();
     for m in normaliser(mouvements).into_iter().map(|i| &mouvements[i]) {
         if m.montant.cents() <= 0 || m.montant > MONTANT_MAX {
@@ -148,9 +162,13 @@ pub fn simuler(mouvements: &[Mouvement], taux: &Series<Rate>, jusqu_a: i32) -> R
                 cumul += solde as i128 * t.micro() as i128;
             }
         }
-        let interets = crate::div_round(cumul, 24 * SCALE as i128);
+        let calcules = crate::div_round(cumul, 24 * SCALE as i128);
+        let interets = releves.get(&annee).map_or(calcules, |r| r.cents());
         solde += interets;
-        annees.push(AnneeLivret { annee, interets: Money::from_cents(interets), solde_fin: Money::from_cents(solde) });
+        annees.push((
+            AnneeLivret { annee, interets: Money::from_cents(interets), solde_fin: Money::from_cents(solde) },
+            Money::from_cents(calcules),
+        ));
     }
     Ok(annees)
 }
@@ -220,6 +238,16 @@ pub fn controler(
     taux: &Series<Rate>,
     plafond: Money,
 ) -> Result<Vec<(usize, Anomalie)>, LivretError> {
+    controler_releves(mouvements, taux, plafond, &BTreeMap::new())
+}
+
+/// Comme [`controler`], les intérêts relevés remplaçant le calcul pour leurs années.
+pub fn controler_releves(
+    mouvements: &[Mouvement],
+    taux: &Series<Rate>,
+    plafond: Money,
+    releves: &BTreeMap<i32, Money>,
+) -> Result<Vec<(usize, Anomalie)>, LivretError> {
     // Seul l'historique normalisé compte pour les soldes ; les mouvements écartés sont signalés plus bas.
     let mut ordre = normaliser(mouvements);
     ordre.sort_by_key(|&i| mouvements[i].date); // tri stable : ordre de saisie conservé pour un même jour
@@ -229,8 +257,10 @@ pub fn controler(
     };
     // Intérêts capitalisés au 31 décembre de chaque année (ceux d'une année ne dépendent que des mouvements
     // datés de cette année ou d'avant).
-    let interets: BTreeMap<i32, i64> =
-        simuler(mouvements, taux, derniere)?.into_iter().map(|a| (a.annee, a.interets.cents())).collect();
+    let interets: BTreeMap<i32, i64> = simuler_releves(mouvements, taux, derniere, releves)?
+        .into_iter()
+        .map(|(a, _)| (a.annee, a.interets.cents()))
+        .collect();
 
     let mut anomalies = Vec::new();
     // Le solde de départ de référence fait foi ; les autres sont en double.
@@ -523,5 +553,29 @@ mod tests {
         assert!(matches!(simuler(&trop, &t, 2026), Err(LivretError::MontantInvalide(_))));
         let max = [Mouvement::depot(Date::ymd(2026, 1, 1), MONTANT_MAX)];
         assert!(simuler(&max, &t, 2026).is_ok());
+    }
+
+    /// Intérêts relevés : ils remplacent le calcul de leur année, et le solde des années suivantes en tient compte.
+    #[test]
+    fn interets_releves() {
+        let t = crate::params::embarque::ldds().taux;
+        let m = vec![Mouvement::depot(Date::ymd(2023, 12, 20), Money::from_euros(10_000))];
+        let calc = simuler(&m, &t, 2025).unwrap();
+        // 2024 : 10 000 € à 3 % toute l'année = 300 € ; 2025 : sur 10 300 €.
+        assert_eq!(calc[0].interets, Money::from_euros(300));
+        let releves = BTreeMap::from([(2024, Money::from_cents(30_117))]);
+        let r = simuler_releves(&m, &t, 2025, &releves).unwrap();
+        assert_eq!(r[0].0.interets, Money::from_cents(30_117));
+        assert_eq!(r[0].1, Money::from_euros(300), "calcul gardé pour comparaison");
+        assert_eq!(r[0].0.solde_fin, Money::from_cents(1_030_117));
+        assert!(r[1].0.interets > calc[1].interets, "2025 calculé sur le solde relevé, plus élevé");
+        assert_eq!(r[1].0.solde_fin.cents(), 1_030_117 + r[1].0.interets.cents());
+        // Plafond jugé avec les intérêts relevés : 12 000 − 10 301,17 = 1 698,83 € possibles en 2025.
+        let mut m2 = m.clone();
+        m2.push(Mouvement::depot(Date::ymd(2025, 3, 1), Money::from_cents(169_884)));
+        assert_eq!(
+            controler_releves(&m2, &t, Money::from_euros(12_000), &releves).unwrap(),
+            vec![(1, Anomalie::PlafondDepasse { marge: Money::from_cents(169_883) })]
+        );
     }
 }

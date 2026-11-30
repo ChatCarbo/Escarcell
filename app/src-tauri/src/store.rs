@@ -1,8 +1,10 @@
 //! Stockage local SQLite (un seul fichier `escarcell.db`).
 //! Montants en centimes, quantités et cours en millionièmes : aucun flottant.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
+use escarcell_core::Money;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
@@ -181,6 +183,16 @@ CREATE TABLE profils_titres (
     etf_large_manuel INTEGER CHECK (etf_large_manuel IN (0, 1))
 );
 "#,
+    r#"
+-- Version 0.4 : intérêts d'un livret relevés sur un relevé de la banque (montant réellement crédité). Ils
+-- remplacent le calcul d'€scarcell pour leur année ; le calcul reste affiché pour comparaison.
+CREATE TABLE interets_releves (
+    compte_id     INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    annee         INTEGER NOT NULL,
+    montant_cents INTEGER NOT NULL CHECK (montant_cents >= 0),
+    PRIMARY KEY (compte_id, annee)
+);
+"#,
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -272,6 +284,8 @@ pub struct PlanImport {
     pub operations: Vec<(String, Operation)>,
     /// État final des lignes du PEA touchées par l'import.
     pub lignes_pea: Vec<LignePeaCalculee>,
+    /// Intérêts relevés des livrets : (type du compte, année, montant en centimes).
+    pub interets: Vec<(String, i32, i64)>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -673,6 +687,18 @@ impl Store {
                 ],
             )?;
         }
+        for (type_compte, annee, montant) in &plan.interets {
+            let compte_id: i64 = tx.query_row(
+                "SELECT id FROM comptes WHERE type = ?1 AND cloture IS NULL ORDER BY id LIMIT 1",
+                [type_compte],
+                |r| r.get(0),
+            )?;
+            tx.execute(
+                "INSERT INTO interets_releves (compte_id, annee, montant_cents) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(compte_id, annee) DO UPDATE SET montant_cents = excluded.montant_cents",
+                params![compte_id, i64::from(*annee), montant],
+            )?;
+        }
         for l in &plan.lignes_pea {
             // Les lignes saisies à la main pour ce titre sont remplacées par la ligne calculée (pays gardé).
             let pays: Option<String> = tx
@@ -875,6 +901,29 @@ impl Store {
         }
         tx.execute("DELETE FROM positions WHERE id = ?1", [id])?;
         tx.commit()?;
+        Ok(())
+    }
+
+    /// Intérêts relevés d'un livret, par année.
+    pub fn interets_releves(&self, compte_id: i64) -> Result<BTreeMap<i32, Money>, StoreError> {
+        let mut st = self.conn.prepare("SELECT annee, montant_cents FROM interets_releves WHERE compte_id = ?1")?;
+        let lignes = st.query_map([compte_id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
+        let mut res = BTreeMap::new();
+        for l in lignes {
+            let (annee, montant) = l?;
+            if let Ok(a) = i32::try_from(annee) {
+                res.insert(a, Money::from_cents(montant));
+            }
+        }
+        Ok(res)
+    }
+
+    /// Retire les intérêts relevés d'une année : le calcul d'€scarcell s'applique de nouveau.
+    pub fn supprimer_interets_releve(&self, compte_id: i64, annee: i32) -> Result<(), StoreError> {
+        self.conn.execute(
+            "DELETE FROM interets_releves WHERE compte_id = ?1 AND annee = ?2",
+            params![compte_id, i64::from(annee)],
+        )?;
         Ok(())
     }
 

@@ -4,9 +4,11 @@
 use escarcell_core::conseil_livret::{
     conseil_retrait, conseil_versement, repartir_retrait, repartir_versement, LivretDetenu,
 };
+use std::collections::BTreeMap;
+
 use escarcell_core::livret::{
-    controler, debut_quinzaine, interets_maximum, normaliser, simuler, AnneeLivret, Anomalie, Mouvement, Sens,
-    MONTANT_MAX,
+    controler_releves, debut_quinzaine, interets_maximum, normaliser, simuler_releves, AnneeLivret, Anomalie,
+    Mouvement, Sens, MONTANT_MAX,
 };
 use escarcell_core::params::{embarque, LivretParams};
 use escarcell_core::{Date, Money};
@@ -18,6 +20,10 @@ use crate::store::{Compte, Operation};
 use crate::Etat;
 
 type Resultat<T> = Result<T, String>;
+
+/// Intérêts relevés d'un livret, par année (montant crédité par la banque, lu sur un relevé) : ils remplacent
+/// le calcul pour leur année.
+pub type Releves = BTreeMap<i32, Money>;
 
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
@@ -67,6 +73,10 @@ pub struct AnneeDto {
     /// Moyenne des taux des 24 quinzaines de l'année (chaque quinzaine est payée au taux de son premier jour).
     pub taux_moyen_micro: i64,
     pub interets_cents: i64,
+    /// Intérêts calculés par €scarcell (égaux à `interets_cents` sauf pour une année aux intérêts relevés).
+    pub interets_calcules_cents: i64,
+    /// Intérêts de l'année relevés (montant crédité par la banque, lu sur un relevé importé).
+    pub releve: bool,
     /// Solde au 31 décembre, intérêts compris (pour l'année en cours : estimation sans autre virement).
     pub solde_fin_cents: i64,
     pub en_cours: bool,
@@ -80,14 +90,31 @@ fn taux_moyen(type_: &str, annee: i32) -> i64 {
 }
 
 /// Solde au jour (versements − retraits + intérêts capitalisés) et intérêts estimés de l'année.
-pub fn valoriser(type_: &str, ops: &[Operation], jour: Date) -> Resultat<(Money, Money)> {
-    let (solde, annees) = simulation(type_, ops, jour)?;
+pub fn valoriser(type_: &str, ops: &[Operation], releves: &Releves, jour: Date) -> Resultat<(Money, Money)> {
+    let (solde, annees) = simulation(type_, ops, releves, jour)?;
     let estimes = annees.iter().find(|a| a.annee == jour.year()).map(|a| a.interets).unwrap_or(Money::ZERO);
     Ok((solde, estimes))
 }
 
 /// Solde au jour et intérêts année par année (opérations datées jusqu'au jour inclus).
-pub fn simulation(type_: &str, ops: &[Operation], jour: Date) -> Resultat<(Money, Vec<AnneeLivret>)> {
+pub fn simulation(
+    type_: &str,
+    ops: &[Operation],
+    releves: &Releves,
+    jour: Date,
+) -> Resultat<(Money, Vec<AnneeLivret>)> {
+    let (solde, annees) = simulation_detaillee(type_, ops, releves, jour)?;
+    Ok((solde, annees.into_iter().map(|(a, _)| a).collect()))
+}
+
+/// Comme [`simulation`], avec pour chaque année les intérêts calculés par €scarcell (égaux aux intérêts retenus,
+/// sauf pour une année aux intérêts relevés).
+pub fn simulation_detaillee(
+    type_: &str,
+    ops: &[Operation],
+    releves: &Releves,
+    jour: Date,
+) -> Resultat<(Money, Vec<(AnneeLivret, Money)>)> {
     let taux = params(type_).taux;
     let mvts: Vec<Mouvement> = mouvements(ops)?.into_iter().map(|(_, m)| m).filter(|m| m.date <= jour).collect();
     // Même historique normalisé que le calcul des intérêts : le solde de départ de référence et les mouvements
@@ -99,8 +126,10 @@ pub fn simulation(type_: &str, ops: &[Operation], jour: Date) -> Resultat<(Money
             Sens::Depot | Sens::Depart => mvts[i].montant,
         })
         .sum();
-    let annees = simuler(&mvts, &taux, jour.year()).map_err(err)?;
-    let capitalises: Money = annees.iter().filter(|a| a.annee < jour.year()).map(|a| a.interets).sum();
+    // Les intérêts relevés de l'année en cours ou à venir ne comptent pas (année non terminée).
+    let passes: Releves = releves.range(..jour.year()).map(|(a, m)| (*a, *m)).collect();
+    let annees = simuler_releves(&mvts, &taux, jour.year(), &passes).map_err(err)?;
+    let capitalises: Money = annees.iter().filter(|(a, _)| a.annee < jour.year()).map(|(a, _)| a.interets).sum();
     Ok((net + capitalises, annees))
 }
 
@@ -125,11 +154,11 @@ fn mouvements(ops: &[Operation]) -> Resultat<Vec<(i64, Mouvement)>> {
 }
 
 /// Anomalies (plafond dépassé, retrait supérieur au solde), chacune jugée à la date de son opération.
-pub fn anomalies(type_: &str, ops: &[Operation]) -> Resultat<Vec<(i64, Mouvement, Anomalie)>> {
+pub fn anomalies(type_: &str, ops: &[Operation], releves: &Releves) -> Resultat<Vec<(i64, Mouvement, Anomalie)>> {
     let p = params(type_);
     let mvts = mouvements(ops)?;
     let seuls: Vec<Mouvement> = mvts.iter().map(|(_, m)| *m).collect();
-    Ok(controler(&seuls, &p.taux, p.plafond)
+    Ok(controler_releves(&seuls, &p.taux, p.plafond, releves)
         .map_err(err)?
         .into_iter()
         .map(|(i, a)| (mvts[i].0, mvts[i].1, a))
@@ -139,10 +168,16 @@ pub fn anomalies(type_: &str, ops: &[Operation]) -> Resultat<Vec<(i64, Mouvement
 /// Vérifie qu'une modification (ajout ou suppression d'une opération) ne crée pas d'anomalie.
 /// `nouvelle` est l'identifiant de l'opération ajoutée (0) ou `None` pour une suppression.
 /// Les anomalies déjà présentes avant la modification ne bloquent pas : seules les nouvelles sont refusées.
-pub fn verifier_modification(type_: &str, avant: &[Operation], apres: &[Operation], ajout: bool) -> Resultat<()> {
-    let deja: Vec<i64> = anomalies(type_, avant)?.into_iter().map(|(id, _, _)| id).collect();
+pub fn verifier_modification(
+    type_: &str,
+    avant: &[Operation],
+    apres: &[Operation],
+    releves: &Releves,
+    ajout: bool,
+) -> Resultat<()> {
+    let deja: Vec<i64> = anomalies(type_, avant, releves)?.into_iter().map(|(id, _, _)| id).collect();
     let plafond = params(type_).plafond;
-    for (id, m, a) in anomalies(type_, apres)? {
+    for (id, m, a) in anomalies(type_, apres, releves)? {
         if deja.contains(&id) {
             continue;
         }
@@ -187,15 +222,17 @@ pub fn tous(etat: &Etat) -> Resultat<Vec<LivretDto>> {
         let p = params(t);
         let taux = p.taux.at(jour).copied().unwrap_or_default();
         let compte = comptes.iter().find(|c| c.type_ == t);
-        let (ops, solde, annees) = match compte {
+        let (ops, solde, annees, releves) = match compte {
             Some(c) => {
                 let ops = db.operations(c.id).map_err(err)?;
-                let (s, a) = simulation(t, &ops, jour)?;
-                (ops, s, a)
+                let releves = db.interets_releves(c.id).map_err(err)?;
+                let (s, a) = simulation_detaillee(t, &ops, &releves, jour)?;
+                (ops, s, a, releves)
             }
-            None => (Vec::new(), Money::ZERO, Vec::new()),
+            None => (Vec::new(), Money::ZERO, Vec::new(), Releves::new()),
         };
-        let interets = annees.iter().find(|a| a.annee == jour.year()).map(|a| a.interets).unwrap_or(Money::ZERO);
+        let interets =
+            annees.iter().find(|(a, _)| a.annee == jour.year()).map(|(a, _)| a.interets).unwrap_or(Money::ZERO);
         res.push(LivretDto {
             type_: t.into(),
             nom: nom.into(),
@@ -205,13 +242,15 @@ pub fn tous(etat: &Etat) -> Resultat<Vec<LivretDto>> {
             taux_micro: taux.micro(),
             interets_estimes_cents: interets.cents(),
             interets_max_cents: interets_maximum(p.plafond, &p.taux, jour.year()).map_err(err)?.cents(),
-            interets_cumules_cents: annees.iter().map(|a| a.interets.cents()).sum(),
+            interets_cumules_cents: annees.iter().map(|(a, _)| a.interets.cents()).sum(),
             annees: annees
                 .iter()
-                .map(|a| AnneeDto {
+                .map(|(a, calcules)| AnneeDto {
                     annee: a.annee,
                     taux_moyen_micro: taux_moyen(t, a.annee),
                     interets_cents: a.interets.cents(),
+                    interets_calcules_cents: calcules.cents(),
+                    releve: a.annee < jour.year() && releves.contains_key(&a.annee),
                     solde_fin_cents: a.solde_fin.cents(),
                     en_cours: a.annee == jour.year(),
                 })
@@ -234,6 +273,41 @@ pub fn tous(etat: &Etat) -> Resultat<Vec<LivretDto>> {
 
 #[tauri::command]
 pub fn livrets(etat: State<'_, Etat>) -> Resultat<Vec<LivretDto>> {
+    tous(&etat)
+}
+
+/// Retire les intérêts relevés d'une année : le calcul d'€scarcell s'applique de nouveau. Refusé si cela rend
+/// une opération enregistrée impossible (retrait supérieur au solde).
+#[tauri::command]
+pub fn supprimer_interets_releve(etat: State<'_, Etat>, compte_id: i64, annee: i32) -> Resultat<Vec<LivretDto>> {
+    {
+        let db = etat.db();
+        let type_ = db
+            .comptes()
+            .map_err(err)?
+            .into_iter()
+            .find(|c| c.id == compte_id)
+            .map(|c| c.type_)
+            .ok_or("Livret introuvable.")?;
+        let ops = db.operations(compte_id).map_err(err)?;
+        let avant = db.interets_releves(compte_id).map_err(err)?;
+        let mut apres = avant.clone();
+        apres.remove(&annee);
+        let deja: Vec<i64> = anomalies(&type_, &ops, &avant)?.into_iter().map(|(id, _, _)| id).collect();
+        let plafond = params(&type_).plafond;
+        if let Some((_, m, a)) = anomalies(&type_, &ops, &apres)?
+            .into_iter()
+            .find(|(id, _, a)| !deja.contains(id) && !matches!(a, Anomalie::PlafondDepasse { .. }))
+        {
+            return Err(format!(
+                "Impossible : avec les intérêts calculés, l'opération du {} ({}) ne serait plus possible : {}.",
+                date_fr(m.date),
+                m.montant,
+                decrire(&a, plafond, m.date)
+            ));
+        }
+        db.supprimer_interets_releve(compte_id, annee).map_err(err)?;
+    }
     tous(&etat)
 }
 
@@ -369,9 +443,9 @@ mod tests {
         let avant = vec![op(1, "2021-05-03", "VERSEMENT", 2_000)];
         let mut apres = avant.clone();
         apres.push(op(0, "2021-05-18", "VERSEMENT", 20_940));
-        assert!(verifier_modification("LIVRET_A", &avant, &apres, true).is_ok());
+        assert!(verifier_modification("LIVRET_A", &avant, &apres, &Releves::new(), true).is_ok());
         apres[1].montant_cents = Some(20_951 * 100);
-        let e = verifier_modification("LIVRET_A", &avant, &apres, true).unwrap_err();
+        let e = verifier_modification("LIVRET_A", &avant, &apres, &Releves::new(), true).unwrap_err();
         assert!(e.contains("plafond"), "{e}");
     }
 
@@ -379,12 +453,12 @@ mod tests {
     fn suppression_qui_rendrait_un_retrait_impossible() {
         let avant = vec![op(1, "2025-03-03", "VERSEMENT", 1_000), op(2, "2025-06-03", "RETRAIT", 800)];
         let apres = vec![avant[1].clone()];
-        let e = verifier_modification("LDDS", &avant, &apres, false).unwrap_err();
+        let e = verifier_modification("LDDS", &avant, &apres, &Releves::new(), false).unwrap_err();
         assert!(e.starts_with("Sans cette opération, le retrait"), "{e}");
         // Une anomalie déjà présente avant la modification ne bloque pas les autres saisies.
         let mut encore = apres.clone();
         encore.push(op(0, "2025-09-01", "VERSEMENT", 100));
-        assert!(verifier_modification("LDDS", &apres, &encore, true).is_ok());
+        assert!(verifier_modification("LDDS", &apres, &encore, &Releves::new(), true).is_ok());
     }
 
     #[test]
@@ -392,18 +466,18 @@ mod tests {
         // Livret A plein depuis longtemps : 23 100 € au relevé du 31/12/2025, au-delà du plafond.
         let avant: Vec<Operation> = Vec::new();
         let apres = vec![op(0, "2026-01-01", "VALORISATION", 23_100)];
-        assert!(verifier_modification("LIVRET_A", &avant, &apres, true).is_ok());
-        let (solde, _) = valoriser("LIVRET_A", &apres, "2026-06-01".parse().unwrap()).unwrap();
+        assert!(verifier_modification("LIVRET_A", &avant, &apres, &Releves::new(), true).is_ok());
+        let (solde, _) = valoriser("LIVRET_A", &apres, &Releves::new(), "2026-06-01".parse().unwrap()).unwrap();
         assert_eq!(solde, Money::from_euros(23_100));
         // Un versement daté avant le solde de départ est refusé, ainsi qu'un second solde de départ.
         let avant = vec![op(1, "2026-01-01", "VALORISATION", 23_100)];
         let mut apres = avant.clone();
         apres.push(op(0, "2025-06-01", "VERSEMENT", 10));
-        let e = verifier_modification("LIVRET_A", &avant, &apres, true).unwrap_err();
+        let e = verifier_modification("LIVRET_A", &avant, &apres, &Releves::new(), true).unwrap_err();
         assert!(e.contains("avant le solde de départ"), "{e}");
         let mut apres = avant.clone();
         apres.push(op(0, "2026-03-01", "VALORISATION", 100));
-        let e = verifier_modification("LIVRET_A", &avant, &apres, true).unwrap_err();
+        let e = verifier_modification("LIVRET_A", &avant, &apres, &Releves::new(), true).unwrap_err();
         assert!(e.contains("déjà un solde de départ"), "{e}");
     }
 
@@ -412,7 +486,7 @@ mod tests {
     #[test]
     fn interets_annee_par_annee_avec_les_taux_de_chaque_annee() {
         let ops = vec![op(1, "2025-01-01", "VERSEMENT", 22_950)];
-        let (solde, annees) = simulation("LIVRET_A", &ops, "2026-11-25".parse().unwrap()).unwrap();
+        let (solde, annees) = simulation("LIVRET_A", &ops, &Releves::new(), "2026-11-25".parse().unwrap()).unwrap();
         assert_eq!(solde, Money::from_cents(2_341_665));
         assert_eq!(annees[0].interets, Money::from_cents(46_665));
         assert_eq!(annees[1].interets, Money::from_cents(37_467));
@@ -431,7 +505,7 @@ mod tests {
             op(2, "2026-01-01", "VALORISATION", 10_000),
             op(3, "2026-03-03", "VERSEMENT", 500),
         ];
-        let (solde, annees) = simulation("LDDS", &ops, "2026-11-25".parse().unwrap()).unwrap();
+        let (solde, annees) = simulation("LDDS", &ops, &Releves::new(), "2026-11-25".parse().unwrap()).unwrap();
         assert_eq!(solde, Money::from_euros(10_500));
         assert_eq!(annees.len(), 1);
         assert_eq!(annees[0].annee, 2026);
