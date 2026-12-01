@@ -4,6 +4,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use escarcell_core::price::Price;
+use escarcell_core::ratios::Exercice;
 use escarcell_core::Money;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -227,7 +229,58 @@ CREATE TABLE instruments (
 CREATE INDEX instruments_par_mnemonique ON instruments(mnemonique);
 CREATE INDEX instruments_par_nom ON instruments(nom);
 "#,
+    r#"
+-- Version 0.6 : données fondamentales des sociétés (chiffres bruts ; les ratios sont calculés par €scarcell),
+-- profil de la société et notes de l'utilisateur. Montants en unités de la devise de publication. Une
+-- saisie manuelle (« manuel ») l'emporte champ par champ et n'est jamais remplacée par une récupération.
+CREATE TABLE fondamentaux (
+    isin                        TEXT NOT NULL,
+    exercice                    INTEGER NOT NULL,
+    source                      TEXT NOT NULL CHECK (source IN ('yahoo', 'manuel')),
+    devise                      TEXT NOT NULL,
+    chiffre_affaires      INTEGER,
+    ebitda                INTEGER,
+    resultat_operationnel INTEGER,
+    resultat_net          INTEGER,
+    dette_brute           INTEGER,
+    tresorerie            INTEGER,
+    capitaux_propres      INTEGER,
+    actions                     INTEGER,
+    dpa_micro                   INTEGER,
+    recupere_le                 TEXT NOT NULL,
+    PRIMARY KEY (isin, exercice, source)
+);
+CREATE TABLE profils_societes (
+    isin       TEXT PRIMARY KEY,
+    secteur    TEXT,
+    industrie  TEXT,
+    pays_siege TEXT,
+    site       TEXT,
+    source     TEXT NOT NULL CHECK (source IN ('yahoo', 'manuel')),
+    maj        TEXT NOT NULL
+);
+CREATE TABLE notes_recherche (
+    isin      TEXT PRIMARY KEY,
+    these     TEXT,
+    avantages TEXT,
+    maj       TEXT NOT NULL
+);
+"#,
 ];
+
+/// Notes de l'utilisateur : thèse, avantages concurrentiels cochés (séparés par des virgules).
+pub type NotesRecherche = (Option<String>, Option<String>);
+
+/// Profil d'une société (récupéré ou saisi à la main).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub struct ProfilSociete {
+    pub secteur: Option<String>,
+    pub industrie: Option<String>,
+    pub pays_siege: Option<String>,
+    pub site: Option<String>,
+    pub source: String,
+    pub maj: String,
+}
 
 /// Valeur du référentiel Euronext, telle qu'enregistrée.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -464,7 +517,7 @@ impl Store {
         tx.execute_batch(
             "DELETE FROM operations; DELETE FROM imports; DELETE FROM positions; \
              DELETE FROM comptes; DELETE FROM cours; DELETE FROM parametres; \
-             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations; DELETE FROM instruments;",
+             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations; DELETE FROM instruments; DELETE FROM fondamentaux; DELETE FROM profils_societes; DELETE FROM notes_recherche;",
         )?;
         tx.commit()?;
         self.conn.execute_batch("VACUUM;")?;
@@ -1036,12 +1089,21 @@ impl Store {
 
     /// Toutes les valeurs du référentiel, disparues comprises.
     pub fn referentiel(&self) -> Result<Vec<LigneReferentiel>, StoreError> {
-        let mut st = self.conn.prepare(
+        self.lignes_referentiel("", "")
+    }
+
+    /// Cotations d'un ISIN dans le référentiel.
+    pub fn referentiel_isin(&self, isin: &str) -> Result<Vec<LigneReferentiel>, StoreError> {
+        self.lignes_referentiel("WHERE isin = ?1", isin)
+    }
+
+    fn lignes_referentiel(&self, filtre: &str, isin: &str) -> Result<Vec<LigneReferentiel>, StoreError> {
+        let mut st = self.conn.prepare(&format!(
             "SELECT isin, mic, mnemonique, symbole_yahoo, nom, marche, devise, statut_pea, statut_pme, forcage_pea,
                     forcage_pme, disparue_le
-             FROM instruments ORDER BY nom, mic",
-        )?;
-        let lignes = st.query_map([], |r| {
+             FROM instruments {filtre} ORDER BY nom, mic"
+        ))?;
+        let conv = |r: &rusqlite::Row<'_>| {
             Ok(LigneReferentiel {
                 isin: r.get(0)?,
                 mic: r.get(1)?,
@@ -1056,8 +1118,13 @@ impl Store {
                 forcage_pme: r.get(10)?,
                 disparue_le: r.get(11)?,
             })
-        })?;
-        Ok(lignes.collect::<Result<_, _>>()?)
+        };
+        let lignes: Vec<LigneReferentiel> = if filtre.is_empty() {
+            st.query_map([], conv)?.collect::<Result<_, _>>()?
+        } else {
+            st.query_map([isin], conv)?.collect::<Result<_, _>>()?
+        };
+        Ok(lignes)
     }
 
     /// Statut forcé par l'utilisateur pour toutes les cotations d'un ISIN (`plan` : « pea » ou « pme » ;
@@ -1068,6 +1135,123 @@ impl Store {
             _ => "UPDATE instruments SET forcage_pme = ?2 WHERE isin = ?1",
         };
         Ok(self.conn.execute(sql, params![isin, forcage])?)
+    }
+
+    /// Exercices enregistrés pour un ISIN : (source, chiffres, date de récupération), par exercice.
+    pub fn exercices(&self, isin: &str) -> Result<Vec<(String, Exercice, String)>, StoreError> {
+        let mut st = self.conn.prepare(
+            "SELECT source, exercice, devise, chiffre_affaires, ebitda, resultat_operationnel,
+                    resultat_net, dette_brute, tresorerie, capitaux_propres, actions, dpa_micro,
+                    recupere_le
+             FROM fondamentaux WHERE isin = ?1 ORDER BY exercice, source",
+        )?;
+        let lignes = st.query_map([isin], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                Exercice {
+                    annee: r.get::<_, i64>(1)? as i32,
+                    devise: r.get(2)?,
+                    chiffre_affaires: r.get(3)?,
+                    ebitda: r.get(4)?,
+                    resultat_operationnel: r.get(5)?,
+                    resultat_net: r.get(6)?,
+                    dette_brute: r.get(7)?,
+                    tresorerie: r.get(8)?,
+                    capitaux_propres: r.get(9)?,
+                    actions: r.get(10)?,
+                    dpa: r.get::<_, Option<i64>>(11)?.map(Price::from_micro),
+                },
+                r.get::<_, String>(12)?,
+            ))
+        })?;
+        Ok(lignes.collect::<Result<_, _>>()?)
+    }
+
+    pub fn enregistrer_exercice(&self, isin: &str, source: &str, e: &Exercice, jour: &str) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO fondamentaux (isin, exercice, source, devise, chiffre_affaires, ebitda,
+                 resultat_operationnel, resultat_net, dette_brute, tresorerie,
+                 capitaux_propres, actions, dpa_micro, recupere_le)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+            params![
+                isin,
+                e.annee as i64,
+                source,
+                e.devise,
+                e.chiffre_affaires,
+                e.ebitda,
+                e.resultat_operationnel,
+                e.resultat_net,
+                e.dette_brute,
+                e.tresorerie,
+                e.capitaux_propres,
+                e.actions,
+                e.dpa.map(|d| d.micro()),
+                jour
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn supprimer_exercice(&self, isin: &str, annee: i32, source: &str) -> Result<usize, StoreError> {
+        Ok(self.conn.execute(
+            "DELETE FROM fondamentaux WHERE isin = ?1 AND exercice = ?2 AND source = ?3",
+            params![isin, annee as i64, source],
+        )?)
+    }
+
+    /// Profil de la société : (secteur, industrie, pays du siège, site, source, mise à jour).
+    pub fn profil_societe(&self, isin: &str) -> Result<Option<ProfilSociete>, StoreError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT secteur, industrie, pays_siege, site, source, maj FROM profils_societes WHERE isin = ?1",
+                [isin],
+                |r| {
+                    Ok(ProfilSociete {
+                        secteur: r.get(0)?,
+                        industrie: r.get(1)?,
+                        pays_siege: r.get(2)?,
+                        site: r.get(3)?,
+                        source: r.get(4)?,
+                        maj: r.get(5)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    pub fn enregistrer_profil_societe(&self, isin: &str, p: &ProfilSociete) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO profils_societes (isin, secteur, industrie, pays_siege, site, source, maj)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![isin, p.secteur, p.industrie, p.pays_siege, p.site, p.source, p.maj],
+        )?;
+        Ok(())
+    }
+
+    /// Notes de l'utilisateur sur une valeur : (thèse, avantages concurrentiels cochés séparés par des virgules).
+    pub fn notes_recherche(&self, isin: &str) -> Result<Option<NotesRecherche>, StoreError> {
+        Ok(self
+            .conn
+            .query_row("SELECT these, avantages FROM notes_recherche WHERE isin = ?1", [isin], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .optional()?)
+    }
+
+    pub fn enregistrer_notes_recherche(
+        &self,
+        isin: &str,
+        these: Option<&str>,
+        avantages: &str,
+        jour: &str,
+    ) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO notes_recherche (isin, these, avantages, maj) VALUES (?1, ?2, ?3, ?4)",
+            params![isin, these, avantages, jour],
+        )?;
+        Ok(())
     }
 
     pub fn supprimer_valorisation(&self, date: &str, enveloppe: &str) -> Result<(), StoreError> {

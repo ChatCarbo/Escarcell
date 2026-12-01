@@ -286,7 +286,7 @@ pub fn planifier(
                 messages.push("titre introuvable : indiquez son ISIN ou son symbole".into());
             } else if let Some(d) = r.devise.as_deref().filter(|d| *d != "EUR") {
                 statut = StatutPosition::Erreur;
-                messages.push(format!("coté en {d} : un PEA ne contient que des titres cotés en euros"));
+                messages.push(format!("coté en {d} : €scarcell ne gère que les titres cotés en euros"));
             } else {
                 if r.symbole.is_none() && p.symbole.is_none() && p.mnemonique.is_none() {
                     messages.push("symbole de cotation introuvable : le cours pourra être saisi à la main".into());

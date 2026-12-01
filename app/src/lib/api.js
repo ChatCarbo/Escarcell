@@ -67,6 +67,12 @@ export const api = {
   rechercherValeurs: (requete) => invoke('rechercher_valeurs', { requete }),
   // plan : 'pea' ou 'pme' ; valeur : 'oui', 'non' ou null (retour au calcul)
   forcerEligibilite: (isin, plan, valeur) => invoke('forcer_eligibilite', { isin, plan, valeur }),
+  // Fiche d'une valeur (0.6)
+  ficheValeur: (isin, actualiser = false) => invoke('fiche_valeur', { isin, actualiser }),
+  enregistrerExercice: (isin, saisie) => invoke('enregistrer_exercice', { isin, saisie }),
+  supprimerExercice: (isin, annee) => invoke('supprimer_exercice', { isin, annee }),
+  enregistrerNotes: (isin, these, avantages) => invoke('enregistrer_notes', { isin, these, avantages }),
+  enregistrerProfilSociete: (isin, profilSaisi) => invoke('enregistrer_profil_societe', { isin, profilSaisi }),
   repartitionPea: (enveloppe = 'PEA') => invoke('repartition_pea', { enveloppe }),
   definirReglagesRepartition: (reglages, enveloppe = 'PEA') => invoke('definir_reglages_repartition', { reglages, enveloppe }),
   definirVentilation: (symbole, axe, parts) => invoke('definir_ventilation', { symbole, axe, parts }),

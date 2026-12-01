@@ -9,7 +9,7 @@ pub const USER_AGENT: &str = concat!("Mozilla/5.0 (Windows NT 10.0; Win64; x64) 
 pub struct Cotation {
     /// Cours en millionièmes de la devise.
     pub cours_micro: i64,
-    /// Devise de cotation : un PEA n'accepte que l'euro.
+    /// Devise de cotation : €scarcell ne gère que l'euro (choix de périmètre, pas une règle du PEA).
     pub devise: String,
     /// Heure du cours, secondes Unix.
     pub horodatage: i64,

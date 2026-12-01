@@ -292,6 +292,41 @@ pub fn rechercher_valeurs(etat_app: State<'_, Etat>, requete: String) -> Resulta
     chercher(&etat_app.db(), &requete)
 }
 
+/// Valeur du référentiel correspondant à une ligne du PEA ou du PEA-PME (rapprochée par ISIN).
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct LienDto {
+    pub mic: String,
+    pub place: String,
+    pub pea: EligibiliteDto,
+    pub pea_pme: EligibiliteDto,
+}
+
+/// Places de Paris d'abord.
+fn rang_paris(mic: &str) -> u8 {
+    match mic {
+        "XPAR" => 0,
+        "ALXP" => 1,
+        "XMLI" => 2,
+        _ => 3,
+    }
+}
+
+/// Cotation retenue pour une ligne : celle dont le symbole Yahoo est celui de la ligne, sinon une cotation
+/// encore présente dans la liste (Paris d'abord), sinon la première.
+pub fn lien(db: &Store, isin: Option<&str>, symbole: &str) -> Resultat<Option<LienDto>> {
+    let Some(isin) = isin else { return Ok(None) };
+    let lignes = db.referentiel_isin(isin).map_err(err)?;
+    let choisie = lignes
+        .iter()
+        .find(|l| l.symbole_yahoo.as_deref() == Some(symbole))
+        .or_else(|| lignes.iter().filter(|l| l.disparue_le.is_none()).min_by_key(|l| rang_paris(&l.mic)))
+        .or(lignes.first());
+    Ok(choisie.map(|l| {
+        let v = valeur(l, &[]);
+        LienDto { mic: v.mic, place: v.place, pea: v.pea, pea_pme: v.pea_pme }
+    }))
+}
+
 fn forcer(db: &Store, isin: &str, plan: &str, valeur: Option<&str>) -> Resultat<()> {
     if !["pea", "pme"].contains(&plan) {
         return Err("Enveloppe inconnue.".into());
@@ -410,5 +445,11 @@ mod tests {
         })
         .unwrap();
         assert_eq!(chercher(&db, "neurones").unwrap()[0].detenue, vec!["PEA_PME".to_string()]);
+        // Lien depuis une ligne : cotation du même symbole Yahoo de préférence.
+        let l = lien(&db, Some("FR0000120271"), "ALP.BR").unwrap().unwrap();
+        assert_eq!((l.mic.as_str(), l.place.as_str()), ("XBRU", "Bruxelles"));
+        assert_eq!(lien(&db, Some("FR0000120271"), "ALP.XX").unwrap().unwrap().mic, "XPAR");
+        assert!(lien(&db, Some("FR0000131104"), "BNP.PA").unwrap().is_none());
+        assert!(lien(&db, None, "X").unwrap().is_none());
     }
 }

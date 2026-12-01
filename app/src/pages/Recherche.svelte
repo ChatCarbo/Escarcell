@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { open } from '@tauri-apps/plugin-dialog';
   import { api } from '../lib/api.js';
+  import FicheValeur from '../lib/FicheValeur.svelte';
 
   // Référentiel des valeurs cotées sur Euronext : recherche locale (hors ligne), éligibilité indicative.
   let etat = $state(null);
@@ -11,6 +12,7 @@
   let bilan = $state(null);
   let enCours = $state(false);
   let edition = $state(null); // { isin, plan }
+  let fiche = $state(null); // ISIN de la fiche ouverte
 
   const dateFr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
@@ -114,7 +116,7 @@
   <p class="message ok">
     Référentiel mis à jour : {bilan.ajoutees} valeur{s(bilan.ajoutees)} ajoutée{s(bilan.ajoutees)},
     {bilan.modifiees} modifiée{s(bilan.modifiees)}, {bilan.disparues} disparue{s(bilan.disparues)}{#if bilan.reapparues}, {bilan.reapparues} de retour{/if}.
-    Lignes ignorées : {bilan.hors_euro} cotée{s(bilan.hors_euro)} hors euro, {bilan.hors_perimetre} sur un marché secondaire
+    Lignes ignorées : {bilan.hors_euro} cotée{s(bilan.hors_euro)} dans une autre devise que l'euro, {bilan.hors_perimetre} sur un marché secondaire
     (Euronext Global Equity Market, EuroTLX, Trading After Hours){#if bilan.isin_invalides}, {bilan.isin_invalides} ISIN invalide{s(bilan.isin_invalides)}{/if}.
   </p>
 {/if}
@@ -157,7 +159,7 @@
           {#each resultats as v (v.isin + v.mic)}
             <tr class:disparue={v.disparue_le}>
               <td>
-                {v.nom}
+                <button class="lien" onclick={() => (fiche = v.isin)}>{v.nom}</button>
                 {#if v.disparue_le}<span class="badge">absente de la liste depuis le {dateFr(v.disparue_le)}</span>{/if}
               </td>
               <td>{v.mnemonique}</td>
@@ -186,7 +188,7 @@
         PEA : « probable » quand le pays de l'ISIN est dans l'Espace économique européen et que la société n'est pas une
         foncière SIIC. Le pays de l'ISIN n'est pas forcément celui du siège social : vérifiez auprès de votre courtier.
         PEA-PME : « déclarée » signifie déclarée éligible par la société ; la liste des déclarations n'est pas encore lue
-        (statut « inconnue »). Cliquez sur un statut pour le modifier à la main.
+        (statut « inconnue »). Cliquez sur un statut pour le modifier à la main. Les titres cotés dans une autre devise que l'euro ne sont pas gérés par €scarcell, même s'ils peuvent être éligibles au PEA.
       </p>
     {:else if requete.trim()}
       <p class="discret">Aucune valeur ne correspond.</p>
@@ -198,4 +200,8 @@
     <button class="lien" onclick={telecharger} disabled={enCours}>{enCours ? 'Téléchargement…' : 'Mettre à jour'}</button>
     <button class="lien" onclick={importer} disabled={enCours}>Importer un fichier…</button>
   </p>
+{/if}
+
+{#if fiche}
+  {#key fiche}<FicheValeur isin={fiche} fermer={() => { fiche = null; relancer(); }} />{/key}
 {/if}

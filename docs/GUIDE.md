@@ -333,7 +333,7 @@ La page **Recherche** cherche dans une liste des actions cotées sur Euronext en
 
 Sans connexion, ou si Euronext refuse l'accès : sur **live.euronext.com**, ouvrez **Actions → Toutes les actions**, téléchargez la liste au format **CSV**, puis cliquez sur **Importer un fichier…**.
 
-Seules les actions cotées en euros sont gardées. Une valeur cotée sur plusieurs places (Paris et Bruxelles, par exemple) apparaît une fois par place.
+Seules les actions cotées en euros sont gardées : les titres cotés dans une autre devise que l'euro ne sont pas gérés par €scarcell, même s'ils peuvent être éligibles au PEA. Une valeur cotée sur plusieurs places (Paris et Bruxelles, par exemple) apparaît une fois par place.
 
 **Éligibilité, à titre indicatif** :
 - **PEA** : « probable » quand le pays de l'ISIN fait partie de l'Espace économique européen et que la société n'est pas une foncière SIIC ; sinon « non ». Le pays de l'ISIN n'est pas forcément celui du siège social : vérifiez auprès de votre courtier.
@@ -341,6 +341,17 @@ Seules les actions cotées en euros sont gardées. Une valeur cotée sur plusieu
 - Cliquez sur un statut pour le corriger à la main (« oui », « non », ou « calcul » pour revenir au calcul). Une correction n'est jamais écrasée par une mise à jour de la liste.
 
 **Mettre à jour la liste** : €scarcell le propose au-delà de 30 jours, sans jamais le faire seul. Cliquez sur **Mettre à jour** en bas de la page. Une valeur qui n'est plus dans la liste reste enregistrée, marquée « absente de la liste ».
+
+### La fiche d'une valeur
+
+Cliquez sur le nom d'une valeur dans la page **Recherche**, ou sur **fiche** sous une ligne du PEA ou du PEA-PME. La fiche réunit :
+- le cours, l'éligibilité indicative et votre position ;
+- la courbe des cours ;
+- le profil de la société (à saisir) ;
+- les **données fondamentales** : €scarcell les récupère sur Yahoo Finance (10 ans au plus, de nouveau après 30 jours ou avec **Actualiser**). Complétez ou corrigez-les depuis le rapport annuel de la société (montants en millions) : vos saisies l'emportent toujours. Le dividende par action est à saisir. €scarcell calcule lui-même les ratios : PER, rendement, taux de distribution, marges, dette nette, gearing, ROE, croissance sur 3 et 5 ans. Survolez un ratio pour sa définition et ses limites. « n. s. » signifie non significatif (par exemple un PER en cas de perte) ;
+- **vos notes** : votre thèse et, si vous le souhaitez, les avantages concurrentiels que vous reconnaissez à la société.
+
+La fiche présente des données et des calculs : ce n'est pas un conseil en investissement.
 
 ## 7. Lire la courbe et l'analyse technique
 

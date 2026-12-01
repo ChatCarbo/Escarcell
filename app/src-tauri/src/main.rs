@@ -6,6 +6,7 @@ mod chiffrement;
 mod commands;
 mod cours;
 mod enveloppe;
+mod fiche;
 mod import;
 mod import_pea;
 mod livrets;
@@ -105,6 +106,11 @@ fn main() {
             referentiel::telecharger_referentiel,
             referentiel::rechercher_valeurs,
             referentiel::forcer_eligibilite,
+            fiche::fiche_valeur,
+            fiche::enregistrer_exercice,
+            fiche::supprimer_exercice,
+            fiche::enregistrer_notes,
+            fiche::enregistrer_profil_societe,
             repartition::repartition_pea,
             repartition::definir_reglages_repartition,
             repartition::definir_ventilation,

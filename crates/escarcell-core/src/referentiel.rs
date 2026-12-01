@@ -352,8 +352,8 @@ pub struct LectureReferentiel {
     pub date: Option<Date>,
     /// Lignes ignorées : ISIN invalide.
     pub isin_invalides: usize,
-    /// Lignes ignorées : cotation dans une autre devise que l'euro (un PEA ne contient que des titres
-    /// cotés en euros).
+    /// Lignes ignorées : cotation dans une autre devise que l'euro. Choix de périmètre d'€scarcell, qui ne
+    /// gère pas les devises : ces titres peuvent pourtant être éligibles au PEA (siège dans l'EEE).
     pub hors_euro: usize,
     /// Lignes ignorées : marché non repris (cotations secondaires : Euronext Global Equity Market,
     /// EuroTLX, Trading After Hours…).

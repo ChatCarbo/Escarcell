@@ -1,7 +1,8 @@
 //! PEA : suivi de lignes (titre, quantité, PRU), cours automatiques, plus ou moins-values et dividendes.
 //! Pas d'établissement : on saisit ce qu'on détient, ou on importe ses achats et ventes (lignes calculées
 //! par le journal, voir `import`).
-//! Seuls les titres cotés en euros sont acceptés.
+//! Seuls les titres cotés en euros sont acceptés : choix de périmètre d'€scarcell (cours, PRU et plafonds en
+//! euros), pas une règle du PEA.
 
 use escarcell_core::dividendes::{self as div, Versement};
 use escarcell_core::{Date, Money, Price, Rate};
@@ -66,6 +67,8 @@ pub fn pays_ligne(p: &Position) -> Option<String> {
 #[derive(Serialize)]
 pub struct LigneDto {
     pub id: i64,
+    /// Valeur correspondante du référentiel Euronext (éligibilité indicative), si elle y figure.
+    pub referentiel: Option<crate::referentiel::LienDto>,
     /// Quantité et PRU calculés à partir des achats et ventes importés.
     pub journal: bool,
     pub isin: Option<String>,
@@ -157,6 +160,7 @@ fn ligne(db: &Store, p: Position, jour: Date) -> Resultat<LigneDto> {
 
     Ok(LigneDto {
         id: p.id,
+        referentiel: crate::referentiel::lien(db, p.isin.as_deref(), &p.symbole)?,
         journal: p.journal,
         cours_horodatage: dernier.as_ref().map(|c| c.horodatage),
         cours_source: dernier.map(|c| c.source),
@@ -320,9 +324,9 @@ pub async fn ajouter_position(etat: State<'_, Etat>, saisie: SaisieLigne) -> Res
     if let Some(c) = &cotation {
         if c.devise != "EUR" {
             return Err(format!(
-                "{symbole} est coté en {} : un {} ne contient que des titres cotés en euros.",
-                c.devise,
-                env.libelle()
+                "{symbole} est coté en {} : €scarcell ne gère que les titres cotés en euros (cours, PRU et plafonds \
+                 en euros). Cherchez une cotation en euros de la même société, s'il en existe une.",
+                c.devise
             ));
         }
     }
@@ -406,7 +410,7 @@ pub async fn actualiser_cours(etat: State<'_, Etat>, enveloppe: Option<String>) 
     for s in symboles {
         match coter(&etat.http, &s).await {
             Ok(c) if c.devise != "EUR" => {
-                erreurs.push(format!("{s} : coté en {}, un PEA ne contient que des titres cotés en euros", c.devise));
+                erreurs.push(format!("{s} : coté en {}, €scarcell ne gère que les titres cotés en euros", c.devise));
             }
             Ok(c) => {
                 if let Err(e) = etat.db().enregistrer_cotation(&s, c.cours_micro, c.horodatage, c.source) {

@@ -9,10 +9,12 @@
   import ImportOperations from '../lib/ImportOperations.svelte';
   import CalendrierDividendes from '../lib/CalendrierDividendes.svelte';
   import RetraitPea from '../lib/RetraitPea.svelte';
+  import FicheValeur from '../lib/FicheValeur.svelte';
   import Repartition from '../lib/Repartition.svelte';
 
   // Enveloppe affichée : 'PEA' ou 'PEA_PME' (même moteur, lignes séparées).
   let { enveloppe = 'PEA' } = $props();
+  let fiche = $state(null); // ISIN de la fiche ouverte
   const nomEnv = $derived(enveloppe === 'PEA_PME' ? 'PEA-PME' : 'PEA');
 
 
@@ -347,7 +349,7 @@
             <tr class:selectionnee={detail === l.symbole}>
               <td>
                 <button class="lien" onclick={() => { detail = l.symbole; apercu = null; }}>{l.nom}</button>
-                <div class="discret petit">{l.symbole}{l.pays ? ` · ${PAYS[l.pays] ?? l.pays}` : ''}{#if l.journal}<span class="badge" title="Quantité et PRU calculés à partir des achats et ventes importés">importée</span>{/if}</div>
+                <div class="discret petit">{l.symbole}{l.pays ? ` · ${PAYS[l.pays] ?? l.pays}` : ''}{#if l.isin} · <button class="lien" onclick={() => (fiche = l.isin)}>fiche</button>{/if}{#if l.journal}<span class="badge" title="Quantité et PRU calculés à partir des achats et ventes importés">importée</span>{/if}{#if l.referentiel}{@const e = enveloppe === 'PEA_PME' ? l.referentiel.pea_pme : l.referentiel.pea}{#if e.eligible === false}<span class="badge" title="D'après le référentiel Euronext (page Recherche), à titre indicatif : vérifiez auprès de votre courtier.">{nomEnv} : non éligible{e.manuel ? ' (modifié à la main)' : ' (indicatif)'}</span>{/if}{/if}</div>
               </td>
               {#if edition?.id === l.id && !l.journal}
                 <td class="nombre"><input class="court" bind:value={edition.quantite} inputmode="decimal" /></td>
@@ -496,4 +498,8 @@
     <CalendrierDividendes {pf} {enveloppe} />
     <RetraitPea {enveloppe} />
   {/if}
+{/if}
+
+{#if fiche}
+  {#key fiche}<FicheValeur isin={fiche} fermer={() => (fiche = null)} />{/key}
 {/if}
