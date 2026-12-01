@@ -17,6 +17,7 @@ mod reglages;
 mod repartition;
 mod retrait_pea;
 mod store;
+mod suivi;
 mod synthese;
 
 use std::sync::{Mutex, MutexGuard};
@@ -111,6 +112,14 @@ fn main() {
             fiche::supprimer_exercice,
             fiche::enregistrer_notes,
             fiche::enregistrer_profil_societe,
+            suivi::catalogue_mesures,
+            suivi::criteres,
+            suivi::ajouter_critere,
+            suivi::activer_critere,
+            suivi::supprimer_critere,
+            suivi::ajouter_surveillance,
+            suivi::retirer_surveillance,
+            suivi::tableau_suivi,
             repartition::repartition_pea,
             repartition::definir_reglages_repartition,
             repartition::definir_ventilation,

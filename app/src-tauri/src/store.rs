@@ -266,7 +266,48 @@ CREATE TABLE notes_recherche (
     maj       TEXT NOT NULL
 );
 "#,
+    r#"
+-- Version 0.6 : critères personnels (aucun n'est créé par défaut) et liste de surveillance. Seuils numériques
+-- en millionièmes ; « enveloppe » : portefeuille évalué pour un critère de portée « portefeuille ».
+CREATE TABLE criteres (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom       TEXT NOT NULL,
+    portee    TEXT NOT NULL CHECK (portee IN ('valeur', 'portefeuille')),
+    mesure    TEXT NOT NULL,
+    operateur TEXT NOT NULL CHECK (operateur IN ('lt', 'le', 'gt', 'ge', 'eq', 'ne')),
+    seuil     TEXT NOT NULL,
+    enveloppe TEXT NOT NULL DEFAULT 'TOUS' CHECK (enveloppe IN ('PEA', 'PEA_PME', 'TOUS')),
+    actif     INTEGER NOT NULL DEFAULT 1,
+    cree_le   TEXT NOT NULL
+);
+CREATE TABLE surveillance (
+    isin       TEXT NOT NULL,
+    mic        TEXT NOT NULL,
+    note       TEXT,
+    ajoutee_le TEXT NOT NULL,
+    PRIMARY KEY (isin, mic)
+);
+"#,
 ];
+
+/// Critère personnel de l'utilisateur.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Critere {
+    #[serde(default)]
+    pub id: i64,
+    pub nom: String,
+    /// « valeur » ou « portefeuille ».
+    pub portee: String,
+    /// Clé du catalogue des mesures.
+    pub mesure: String,
+    /// lt, le, gt, ge, eq ou ne.
+    pub operateur: String,
+    /// Millionièmes, « oui » ou « non », ou texte (secteur, pays).
+    pub seuil: String,
+    /// PEA, PEA_PME ou TOUS (portefeuille évalué).
+    pub enveloppe: String,
+    pub actif: bool,
+}
 
 /// Notes de l'utilisateur : thèse, avantages concurrentiels cochés (séparés par des virgules).
 pub type NotesRecherche = (Option<String>, Option<String>);
@@ -517,7 +558,7 @@ impl Store {
         tx.execute_batch(
             "DELETE FROM operations; DELETE FROM imports; DELETE FROM positions; \
              DELETE FROM comptes; DELETE FROM cours; DELETE FROM parametres; \
-             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations; DELETE FROM instruments; DELETE FROM fondamentaux; DELETE FROM profils_societes; DELETE FROM notes_recherche;",
+             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations; DELETE FROM instruments; DELETE FROM fondamentaux; DELETE FROM profils_societes; DELETE FROM notes_recherche; DELETE FROM criteres; DELETE FROM surveillance;",
         )?;
         tx.commit()?;
         self.conn.execute_batch("VACUUM;")?;
@@ -1252,6 +1293,68 @@ impl Store {
             params![isin, these, avantages, jour],
         )?;
         Ok(())
+    }
+
+    pub fn criteres(&self) -> Result<Vec<Critere>, StoreError> {
+        let mut st = self.conn.prepare(
+            "SELECT id, nom, portee, mesure, operateur, seuil, enveloppe, actif FROM criteres ORDER BY portee DESC, id",
+        )?;
+        let lignes = st.query_map([], |r| {
+            Ok(Critere {
+                id: r.get(0)?,
+                nom: r.get(1)?,
+                portee: r.get(2)?,
+                mesure: r.get(3)?,
+                operateur: r.get(4)?,
+                seuil: r.get(5)?,
+                enveloppe: r.get(6)?,
+                actif: r.get::<_, i64>(7)? != 0,
+            })
+        })?;
+        Ok(lignes.collect::<Result<_, _>>()?)
+    }
+
+    pub fn ajouter_critere(&self, c: &Critere, jour: &str) -> Result<i64, StoreError> {
+        self.conn.execute(
+            "INSERT INTO criteres (nom, portee, mesure, operateur, seuil, enveloppe, actif, cree_le)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![c.nom, c.portee, c.mesure, c.operateur, c.seuil, c.enveloppe, c.actif as i64, jour],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn activer_critere(&self, id: i64, actif: bool) -> Result<usize, StoreError> {
+        Ok(self.conn.execute("UPDATE criteres SET actif = ?2 WHERE id = ?1", params![id, actif as i64])?)
+    }
+
+    pub fn supprimer_critere(&self, id: i64) -> Result<usize, StoreError> {
+        Ok(self.conn.execute("DELETE FROM criteres WHERE id = ?1", [id])?)
+    }
+
+    /// Liste de surveillance : (isin, mic, note), par date d'ajout.
+    pub fn surveillance(&self) -> Result<Vec<(String, String, Option<String>)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT isin, mic, note FROM surveillance ORDER BY ajoutee_le, isin")?;
+        let lignes = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        Ok(lignes.collect::<Result<_, _>>()?)
+    }
+
+    pub fn ajouter_surveillance(
+        &self,
+        isin: &str,
+        mic: &str,
+        note: Option<&str>,
+        jour: &str,
+    ) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT INTO surveillance (isin, mic, note, ajoutee_le) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(isin, mic) DO UPDATE SET note = excluded.note",
+            params![isin, mic, note, jour],
+        )?;
+        Ok(())
+    }
+
+    pub fn retirer_surveillance(&self, isin: &str) -> Result<usize, StoreError> {
+        Ok(self.conn.execute("DELETE FROM surveillance WHERE isin = ?1", [isin])?)
     }
 
     pub fn supprimer_valorisation(&self, date: &str, enveloppe: &str) -> Result<(), StoreError> {

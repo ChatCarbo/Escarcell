@@ -353,6 +353,16 @@ Cliquez sur le nom d'une valeur dans la page **Recherche**, ou sur **fiche** sou
 
 La fiche présente des données et des calculs : ce n'est pas un conseil en investissement.
 
+### Suivre des valeurs avec vos critères
+
+La page **Suivi** évalue les règles que **vous** vous fixez. €scarcell n'en propose aucune.
+
+1. Créez un critère : un nom, ce qu'il mesure (par exemple le PER, le rendement, l'éligibilité au PEA, ou pour le portefeuille le poids d'une ligne), une condition et un seuil. Exemple : « PER < 15 », « poids d'une ligne ≤ 10 % » sur le PEA.
+2. Ajoutez des valeurs à suivre depuis la page **Recherche** (bouton **Suivre**). Vos lignes détenues apparaissent d'elles-mêmes.
+3. Le tableau affiche, pour chaque valeur et chaque critère : ✓ respecté, ✗ non respecté, — non évaluable (donnée manquante). Survolez une case pour voir la valeur mesurée.
+
+Les critères sur le portefeuille sont détaillés ligne par ligne, secteur par secteur ou pays par pays. Le tableau utilise les derniers cours enregistrés et les données déjà récupérées : ouvrez la fiche d'une valeur pour les actualiser.
+
 ## 7. Lire la courbe et l'analyse technique
 
 Cliquez sur le **nom d'une ligne** (ou sur un résultat de recherche) pour ouvrir sa courbe.

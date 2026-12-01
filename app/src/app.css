@@ -346,3 +346,13 @@ table.decomposition tr.total td { font-weight: 600; border-top: 2px solid var(--
 label.bloc { display: flex; flex-direction: column; gap: 4px; }
 label.bloc textarea { width: 100%; font: inherit; }
 .mention-fiche { text-align: center; }
+
+/* Suivi (0.6) */
+.liste-criteres { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.liste-criteres li { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.liste-criteres li.inactif { opacity: 0.55; }
+.nouveau-critere { margin-top: 8px; }
+.centre { text-align: center; }
+.etat-critere { font-weight: 600; }
+.critere-portefeuille p { margin: 8px 0 4px; }
+.critere-portefeuille ul { margin: 0 0 8px; }

@@ -7,6 +7,7 @@
 //! - [`rate::Rate`] : taux en millionièmes, calculs entiers exacts ;
 //! - [`livret`] : intérêts du Livret A, LDDS et LEP par quinzaines ;
 //! - [`conseil_livret`] : meilleures dates de versement et de retrait, répartition entre livrets ;
+//! - [`criteres`] : critères personnels de l'utilisateur (aucun par défaut), évalués sur une valeur ou le portefeuille ;
 //! - [`dividendes`] : dividendes et retenues à la source dans le PEA ;
 //! - [`calendrier`] : calendrier des dividendes (à venir, à rapprocher, par mois) ;
 //! - [`patrimoine`] : évolution du patrimoine, une valeur par fin de mois ;
@@ -31,6 +32,7 @@ pub mod analyse;
 pub mod calendrier;
 pub mod chandeliers;
 pub mod conseil_livret;
+pub mod criteres;
 pub mod date;
 pub mod dividendes;
 pub mod identifiants;

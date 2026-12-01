@@ -186,7 +186,7 @@ fn exercice_dto(
 }
 
 /// Construit la fiche. `cours_en_direct` : cours tout juste récupéré, sinon le dernier enregistré est utilisé.
-fn construire(db: &Store, isin: &str, cours_en_direct: Option<CoursDto>) -> Resultat<FicheDto> {
+pub(crate) fn construire(db: &Store, isin: &str, cours_en_direct: Option<CoursDto>) -> Resultat<FicheDto> {
     let cotations = db.referentiel_isin(isin).map_err(err)?;
     let positions: Vec<crate::store::Position> = db
         .toutes_positions()
@@ -406,6 +406,12 @@ pub async fn fiche_valeur(etat: State<'_, Etat>, isin: String, actualiser: Optio
         _ => None,
     };
     let db = etat.db();
+    // Cours enregistré : la liste de suivi l'utilise ensuite sans appel réseau.
+    if let (Some(s), Some(c)) = (&symbole, &direct) {
+        if c.devise == "EUR" {
+            db.enregistrer_cotation(s, c.cours_micro, c.horodatage, &c.source).map_err(err)?;
+        }
+    }
     let automatique = match (&symbole, series) {
         (None, _) => AutomatiqueDto { statut: "sans_symbole", message: None, derniere_tentative: None },
         (Some(_), Some(r)) => enregistrer_recuperation(&db, &isin, jour, &r)?,

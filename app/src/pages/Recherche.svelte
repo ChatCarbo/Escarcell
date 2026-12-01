@@ -13,6 +13,16 @@
   let enCours = $state(false);
   let edition = $state(null); // { isin, plan }
   let fiche = $state(null); // ISIN de la fiche ouverte
+  let suivies = $state([]); // ISIN ajoutés à la liste de surveillance pendant la visite
+
+  async function suivre(v) {
+    try {
+      await api.ajouterSurveillance(v.isin, v.mic);
+      suivies = [...suivies, v.isin];
+    } catch (e) {
+      erreur = String(e);
+    }
+  }
 
   const dateFr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
@@ -179,7 +189,10 @@
                   {/if}
                 </td>
               {/each}
-              <td>{#each v.detenue as env (env)}<span class="badge">{env === 'PEA_PME' ? 'PEA-PME' : 'PEA'}</span>{/each}</td>
+              <td>
+                {#each v.detenue as env (env)}<span class="badge">{env === 'PEA_PME' ? 'PEA-PME' : 'PEA'}</span>{/each}
+                {#if suivies.includes(v.isin)}<span class="badge">suivie</span>{:else}<button class="lien" onclick={() => suivre(v)}>Suivre</button>{/if}
+              </td>
             </tr>
           {/each}
         </tbody>

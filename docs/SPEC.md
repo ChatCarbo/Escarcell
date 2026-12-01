@@ -339,6 +339,21 @@ Ouverte depuis la page Recherche (nom de la valeur) ou depuis une ligne du PEA o
 | Mes notes | Thèse en texte libre et grille facultative des avantages concurrentiels (marque, coûts de changement, effets de réseau, coûts, brevets et licences, autre), cochée par l'utilisateur seul (`notes_recherche`) |
 | Unités | Montants des comptes en unités entières de la devise de publication (comptes publiés arrondis au million ou au millier) ; actions en unités ; BPA, DPA et cours en millionièmes ; ratios en millionièmes. Calculs intermédiaires en `i128`, arrondis explicites ; un dépassement rend « indisponible », jamais une valeur fausse. La croissance annualisée (racine n-ième) passe par un nombre à virgule |
 
+
+### 5.14 Critères personnels et suivi (0.6, en cours)
+
+Page **Suivi**. €scarcell ne fournit **aucun critère** : aucune règle par défaut, aucun critère créé à l'installation ni par une migration. L'utilisateur crée les siens ; l'application les évalue (`escarcell-core::criteres`, tables `criteres` et `surveillance`, migration 17).
+
+| Règle | Fonctionnement |
+| :--- | :--- |
+| Critère | Nom libre, mesure du catalogue, opérateur (<, ≤, >, ≥, =, ≠ ; « est » ou « n'est pas » pour un texte ou un oui/non), seuil. Activable, supprimable |
+| Mesures « valeur » | PER, rendement, taux de distribution, marges opérationnelle et nette, dette nette / EBITDA, gearing, ROE, croissance sur 5 ans (chiffre d'affaires, BPA, dividende), exercices de dividende stable ou en hausse, cours, éligibilité PEA et PEA-PME, secteur, pays du siège (profil de la fiche) |
+| Mesures « portefeuille » | Poids de chaque ligne, nombre de lignes, poids de chaque secteur, poids de chaque pays ; sur le PEA, le PEA-PME ou les deux (`criteres.enveloppe`, ajout à la spécification). Secteur : celui de la fiche, sinon celui du profil du titre ; pays : celui de la ligne |
+| Résultat | Respecté, non respecté ou **non évaluable** : donnée manquante, ratio non significatif, seuil illisible ou mesure inconnue du catalogue. Une donnée manquante n'est jamais comptée comme respectée. Pour le portefeuille : respecté seulement si chaque ligne, secteur ou pays l'est ; un secteur ou un pays inconnu est non évaluable |
+| Unités | Seuils numériques en millionièmes : un pourcentage est saisi en % (5 % → 50 000), un nombre tel quel (PER 15 → 15 000 000) |
+| Tableau de suivi | Valeurs de la liste de surveillance (bouton « Suivre » de la page Recherche) et lignes détenues, une colonne par critère « valeur » actif (✓, ✗, —) ; filtre « tous les critères respectés », tri par nom ou par nombre de critères respectés ; la fiche s'ouvre d'un clic. Sans appel réseau : derniers cours enregistrés (la fiche enregistre le cours qu'elle récupère) et données fondamentales déjà récupérées. Pas d'alerte de prix |
+| Vocabulaire | « Critère respecté » ou « non respecté » : aucun jugement sur la valeur ni sur le portefeuille |
+
 ---
 
 ## 6. Alertes et nouvelles versions
@@ -474,7 +489,7 @@ Les conversions depuis la saisie (« 1 234,56 ») se font une seule fois, à l'e
 
 ### 8.3 Stockage
 
-Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). Migrations de la 0.4 : 8 (imports, journal des lignes), 9 (genre d'import), 10 (fin de l'annulation des imports), 11 (dividendes ignorés, symbole des opérations), 12 (profils des titres), 13 (intérêts relevés). Migration de la 0.5 : 14 (relevés de valeur). Migrations de la 0.6 : 15 (référentiel des valeurs Euronext), 16 (données fondamentales, profils des sociétés, notes). Chaque migration d'une base existante est précédée d'une copie complète (§7.4). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
+Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). Migrations de la 0.4 : 8 (imports, journal des lignes), 9 (genre d'import), 10 (fin de l'annulation des imports), 11 (dividendes ignorés, symbole des opérations), 12 (profils des titres), 13 (intérêts relevés). Migration de la 0.5 : 14 (relevés de valeur). Migrations de la 0.6 : 15 (référentiel des valeurs Euronext), 16 (données fondamentales, profils des sociétés, notes), 17 (critères personnels, liste de surveillance). Chaque migration d'une base existante est précédée d'une copie complète (§7.4). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
 
 | Table | Contenu |
 | :--- | :--- |
@@ -546,7 +561,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | ~~0.4 : calcul de performance (TRI, TWR)~~ | **Supprimé** (26/11/2026) : il demande l'historique daté des versements et des achats, que les exports de portefeuille ne donnent pas. À reprendre avec l'import d'historique des courtiers | Supprimé |
 | ~~0.4 : évolution du patrimoine et frais~~ | **Reporté** (27/11/2026) : sans historique d'achats, seule la courbe des livrets aurait été possible. Fait en 0.5 avec les relevés de valeur du PEA (§3.2). **Analyse technique gelée** : aucun nouvel indicateur | Reporté |
 | **0.5.0** | PEA-PME (plafond partagé de 225 000 €, jauge, page dédiée, import ; §5.11) ; évolution du patrimoine (§3.2) | Publiée |
-| 0.6 | Dans l'ordre : référentiel des valeurs Euronext (recherche locale, éligibilité indicative) ; fiche action et fondamentaux ; critères personnels, liste de surveillance, simulation d'achat et plan de versements ; graphiques en version légère (tracés, aimantation OHLC, PRU superposé), en dernier | En cours : référentiel, recherche et éligibilité faits ; fiche d'une valeur, fondamentaux (Yahoo et saisie) et ratios faits |
+| 0.6 | Dans l'ordre : référentiel des valeurs Euronext (recherche locale, éligibilité indicative) ; fiche action et fondamentaux ; critères personnels, liste de surveillance, simulation d'achat et plan de versements ; graphiques en version légère (tracés, aimantation OHLC, PRU superposé), en dernier | En cours : référentiel, recherche et éligibilité faits ; fiche d'une valeur, fondamentaux (Yahoo et saisie) et ratios faits ; critères personnels et suivi faits |
 | 0.7 à 0.9 | Batteries de tests ; PER (TMI, intérêt de défiscaliser, montant à verser) en 0.8 | — |
 | **1.0** | Version Android et tutoriel | — |
 | V2 | Fichier JSON signé des paramètres réglementaires, assurance-vie, graphiques complets | — |
