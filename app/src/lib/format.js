@@ -21,11 +21,11 @@ const nombre = (s) => {
 };
 
 /** "1 234,56" → 123456 */
-export const versCents = (s) => (nombre(s) === null ? null : Math.round(nombre(s) * 100));
+export const versCents = (s) => { const n = nombre(s); return n === null ? null : Math.round(n * 100); };
 /** "5,0199" → 5019900 (cours ou quantité en millionièmes) */
-export const versMicro = (s) => (nombre(s) === null ? null : Math.round(nombre(s) * 1e6));
+export const versMicro = (s) => { const n = nombre(s); return n === null ? null : Math.round(n * 1e6); };
 /** "1,5" (%) → 15000 */
-export const pctVersMicro = (s) => (nombre(s) === null ? null : Math.round(nombre(s) * 1e4));
+export const pctVersMicro = (s) => { const n = nombre(s); return n === null ? null : Math.round(n * 1e4); };
 
 export const microVersTexte = (m) =>
   m === null || m === undefined ? '' : (m / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 6 });

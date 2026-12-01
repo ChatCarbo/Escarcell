@@ -22,6 +22,10 @@
   }
 
   async function enregistrerSeuils(defaut = false) {
+    // Protection : la section n'est affichée qu'après le chargement, mais on ne suppose rien.
+    if (!reglages || !seuils) {
+      return (message = { classe: 'attention', texte: 'Paramètres en cours de chargement, réessayez dans un instant.' });
+    }
     const valeurs = defaut
       ? { seuil_part_etf_large_micro: 500000, seuil_actions_min: 10, seuil_secteurs_min: 5, seuil_poids_max_micro: 200000 }
       : {
@@ -92,12 +96,13 @@
     }
   }
 
-  const aujourdhui = () => new Date().toISOString().slice(0, 10);
+  // Date et heure locales (et non UTC) pour les noms de fichiers de sauvegarde.
   const horodatage = () => {
     const d = new Date();
     const z = (n) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}`;
   };
+  const aujourdhui = () => horodatage().slice(0, 10);
   const FILTRES = [{ name: 'Sauvegarde €scarcell', extensions: ['db'] }];
   const FILTRES_CHIFFRES = [{ name: 'Sauvegarde chiffrée €scarcell', extensions: ['escarcell'] }];
   // .escarcelle : sauvegardes chiffrées faites avant le changement de nom, toujours lisibles.
@@ -212,11 +217,11 @@
     retrouver. Notez-le dans un endroit sûr (gestionnaire de mots de passe).
   </p>
   <div class="champs">
-  <label>Mot de passe ({LONGUEUR_MIN} caractères minimum)<input type="password" autocomplete="new-password" bind:value={mdp} /></label>
-  {#if robustesse}<p class="petit" class:negatif={robustesse.niveau === 'faible'} class:positif={robustesse.niveau === 'fort'}>Robustesse : {robustesse.texte}</p>{/if}
-  <label>Mot de passe, une seconde fois<input type="password" autocomplete="new-password" bind:value={mdp2} /></label>
-  {#if mdp2 && mdp !== mdp2}<p class="petit negatif">Les deux mots de passe sont différents.</p>{/if}
-  <label class="case"><input type="checkbox" bind:checked={compris} /> J'ai compris qu'un mot de passe oublié rend la sauvegarde illisible.</label>
+    <label>Mot de passe ({LONGUEUR_MIN} caractères minimum)<input type="password" autocomplete="new-password" bind:value={mdp} /></label>
+    {#if robustesse}<p class="petit" class:negatif={robustesse.niveau === 'faible'} class:positif={robustesse.niveau === 'fort'}>Robustesse : {robustesse.texte}</p>{/if}
+    <label>Mot de passe, une seconde fois<input type="password" autocomplete="new-password" bind:value={mdp2} /></label>
+    {#if mdp2 && mdp !== mdp2}<p class="petit negatif">Les deux mots de passe sont différents.</p>{/if}
+    <label class="case"><input type="checkbox" bind:checked={compris} /> J'ai compris qu'un mot de passe oublié rend la sauvegarde illisible.</label>
   </div>
   <div class="actions">
     <button class="principal" onclick={sauvegarderChiffre} disabled={!mdpValide || enCours}>{enCours ? 'Chiffrement…' : 'Sauvegarder (chiffré)…'}</button>
@@ -288,7 +293,7 @@
   <h3>Retenues à la source sur les dividendes</h3>
   <p>
     Taux prélevés par le pays de la société avant le versement. Dans un PEA, cette retenue est perdue. Les retenues proposées sont indicatives :
-    vérifiez-les sur vos relevés. 
+    vérifiez-les sur vos relevés.
   </p>
   <table>
     <thead><tr><th>Pays</th><th class="nombre">Retenue</th><th class="nombre">Par défaut</th><th></th></tr></thead>
