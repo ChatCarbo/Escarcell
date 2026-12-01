@@ -423,6 +423,8 @@ L'emplacement du fichier de données est affiché (sous Windows : `%APPDATA%\fr.
 
 Les conversions depuis la saisie (« 1 234,56 ») se font une seule fois, à l'entrée.
 
+**Décision du 01/12/2026 (0.6)** : les cours, y compris ceux de l'historique Euronext et les prix des tracés, restent en millionièmes entiers (`i64`), exacts jusqu'à 6 décimales (les petites valeurs cotent au 1/10 000 €). La bibliothèque `rust_decimal` prévue par la spécification de la 0.6 n'est pas utilisée : le cœur reste sans dépendance.
+
 ### 8.2 Paramètres réglementaires embarqués
 
 | Paramètre | Valeurs (date d'effet) |
@@ -508,7 +510,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | ~~0.4 : calcul de performance (TRI, TWR)~~ | **Supprimé** (26/11/2026) : il demande l'historique daté des versements et des achats, que les exports de portefeuille ne donnent pas. À reprendre avec l'import d'historique des courtiers | Supprimé |
 | ~~0.4 : évolution du patrimoine et frais~~ | **Reporté** (27/11/2026) : sans historique d'achats, seule la courbe des livrets aurait été possible. Fait en 0.5 avec les relevés de valeur du PEA (§3.2). **Analyse technique gelée** : aucun nouvel indicateur | Reporté |
 | **0.5.0** | PEA-PME (plafond partagé de 225 000 €, jauge, page dédiée, import ; §5.11) ; évolution du patrimoine (§3.2) | Publiée |
-| 0.6 | Recherche d'actions ; graphiques en version légère (ligne horizontale, droite, Fibonacci, rectangle, aimantation OHLC, tracés enregistrés) | Spécifié |
+| 0.6 | Dans l'ordre : référentiel des valeurs Euronext (recherche locale, éligibilité indicative, historique en secours de Yahoo) ; fiche action et fondamentaux ; critères personnels, liste de surveillance, simulation d'achat et plan de versements ; graphiques en version légère (tracés, aimantation OHLC, PRU superposé), en dernier | En cours : cœur du référentiel fait |
 | 0.7 à 0.9 | Batteries de tests ; PER (TMI, intérêt de défiscaliser, montant à verser) en 0.8 | — |
 | **1.0** | Version Android et tutoriel | — |
 | V2 | Fichier JSON signé des paramètres réglementaires, assurance-vie, graphiques complets | — |

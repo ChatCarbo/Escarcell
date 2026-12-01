@@ -206,12 +206,6 @@ const PLACES_EURO: [(&str, &str); 12] = [
     (".AT", "Athènes"),
 ];
 
-/// Pays de l'Espace économique européen (préfixe ISIN = pays de l'émetteur).
-const EEE: [&str; 30] = [
-    "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IS", "IT", "LI", "LT",
-    "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK",
-];
-
 pub fn place_euro(symbole: &str) -> Option<&'static str> {
     PLACES_EURO.iter().find(|(suf, _)| symbole.ends_with(suf)).map(|(_, nom)| *nom)
 }
@@ -223,7 +217,7 @@ pub fn eligibilite_pea(isin: Option<&str>, symbole: &str, type_: &str) -> &'stat
         return "à vérifier (ETF)";
     }
     match isin {
-        Some(i) if i.get(..2).is_some_and(|p| EEE.contains(&p)) => "probable",
+        Some(i) if i.get(..2).is_some_and(|p| escarcell_core::params::embarque::pays_eee().contains(&p)) => "probable",
         Some(_) => "non (émetteur hors EEE)",
         None if [".PA", ".AS", ".BR", ".LS", ".MI", ".MC", ".HE", ".VI", ".IR", ".AT"]
             .iter()

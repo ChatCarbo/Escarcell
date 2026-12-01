@@ -1,0 +1,45 @@
+# Sociétés d'investissement immobilier cotées (SIIC) : non éligibles au PEA.
+#
+# Liste maintenue à la main, utilisée par €scarcell pour l'éligibilité indicative au PEA (une SIIC est
+# marquée « non »). Seules les lignes `isin = "…"` sont lues ; un ISIN invalide fait rejeter le fichier.
+#
+# Version : 2026-12-01 — BROUILLON, À VÉRIFIER.
+# Source : liste publiée par Meilleurtaux Placement (placement.meilleurtaux.com/scpi/siic/siic-liste.html),
+# consultée le 01/12/2026. Environ 30 SIIC sont cotées à Paris : cette liste est donc incomplète.
+# À compléter et vérifier sur les documents de référence de chaque société (statut SIIC).
+
+[[siic]]
+nom = "Gecina"
+isin = "FR0010040865"
+
+[[siic]]
+nom = "Unibail-Rodamco-Westfield"
+isin = "FR0013326246"
+
+[[siic]]
+nom = "Klépierre"
+isin = "FR0000121964"
+
+[[siic]]
+nom = "Covivio"
+isin = "FR0000064578"
+
+[[siic]]
+nom = "Icade"
+isin = "FR0000035081"
+
+[[siic]]
+nom = "Altarea"
+isin = "FR0000033219"
+
+[[siic]]
+nom = "Carmila"
+isin = "FR0010828137"
+
+[[siic]]
+nom = "Mercialys"
+isin = "FR0010241638"
+
+[[siic]]
+nom = "Société de la Tour Eiffel"
+isin = "FR0000036816"

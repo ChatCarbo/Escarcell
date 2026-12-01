@@ -106,6 +106,44 @@ pub mod embarque {
             cumul: Series::new(vec![(Date::ymd(2019, 5, 24), Money::from_euros(225_000))]),
         }
     }
+
+    /// Pays de l'Espace économique européen : UE à 27, Islande, Liechtenstein, Norvège (préfixe ISIN = pays
+    /// de l'émetteur). Sert à l'éligibilité indicative au PEA.
+    pub fn pays_eee() -> &'static [&'static str] {
+        &[
+            "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IS", "IT", "LI",
+            "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK",
+        ]
+    }
+
+    /// Places d'Euronext : code MIC, libellé et suffixe du symbole Yahoo. À compléter au fil des besoins ;
+    /// un MIC absent de la liste est accepté, sans symbole Yahoo.
+    pub fn places_euronext() -> &'static [PlaceEuronext] {
+        &[
+            PlaceEuronext { mic: "XPAR", libelle: "Euronext Paris", suffixe_yahoo: ".PA" },
+            PlaceEuronext { mic: "ALXP", libelle: "Euronext Growth Paris", suffixe_yahoo: ".PA" },
+            PlaceEuronext { mic: "XMLI", libelle: "Euronext Access Paris", suffixe_yahoo: ".PA" },
+            PlaceEuronext { mic: "XAMS", libelle: "Euronext Amsterdam", suffixe_yahoo: ".AS" },
+            PlaceEuronext { mic: "XBRU", libelle: "Euronext Bruxelles", suffixe_yahoo: ".BR" },
+            PlaceEuronext { mic: "XLIS", libelle: "Euronext Lisbonne", suffixe_yahoo: ".LS" },
+            PlaceEuronext { mic: "XMIL", libelle: "Euronext Milan", suffixe_yahoo: ".MI" },
+            PlaceEuronext { mic: "XOSL", libelle: "Euronext Oslo", suffixe_yahoo: ".OL" },
+            PlaceEuronext { mic: "XMSM", libelle: "Euronext Dublin", suffixe_yahoo: ".IR" },
+        ]
+    }
+
+    /// Jours fériés fixes d'Euronext (mois, jour), en plus du Vendredi saint et du lundi de Pâques.
+    pub fn feries_euronext_fixes() -> &'static [(u8, u8)] {
+        &[(1, 1), (5, 1), (12, 25), (12, 26)]
+    }
+}
+
+/// Place de cotation d'Euronext.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlaceEuronext {
+    pub mic: &'static str,
+    pub libelle: &'static str,
+    pub suffixe_yahoo: &'static str,
 }
 
 /// Plafonds de versements : PEA seul, et PEA + PEA-PME ensemble.
