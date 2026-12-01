@@ -1,8 +1,7 @@
 <script>
-  import { onMount } from 'svelte';
-  import { api } from '../lib/api.js';
-  import { pct, pctVersMicro, versMicro } from '../lib/format.js';
-  import FicheValeur from '../lib/FicheValeur.svelte';
+  import { api } from './api.js';
+  import { pct, pctVersMicro, versMicro } from './format.js';
+  import FicheValeur from './FicheValeur.svelte';
 
   // Critères personnels et liste de surveillance : €scarcell ne propose aucun critère, il évalue les vôtres.
   let catalogue = $state([]);
@@ -31,7 +30,14 @@
       erreur = String(e);
     }
   }
-  onMount(charger);
+  // Chargé à la première ouverture de la section.
+  let charge = false;
+  function ouvrir(e) {
+    if (e.currentTarget.open && !charge) {
+      charge = true;
+      charger();
+    }
+  }
 
   // Seuil saisi → valeur stockée (millionièmes, oui/non ou texte).
   function seuilStocke(n, texte) {
@@ -122,12 +128,13 @@
   }
 </script>
 
-<h1>Suivi</h1>
+<details class="carte section-suivi" ontoggle={ouvrir}>
+<summary><h3>Suivi de mes critères</h3> <span class="petit discret">vos critères personnels, la liste de surveillance et votre portefeuille</span></summary>
 
 {#if erreur}<p class="message alerte">{erreur}</p>{/if}
 
-<div class="carte">
-  <h3>Mes critères</h3>
+<div class="bloc-suivi">
+  <h4>Mes critères</h4>
   {#if criteres.length === 0}
     <p class="discret">
       Aucun critère. €scarcell n'en propose aucun : créez les vôtres si vous le souhaitez. Chaque critère est évalué
@@ -184,11 +191,11 @@
 </div>
 
 {#if suivi}
-  <div class="carte">
-    <h3>Tableau de suivi</h3>
+  <div class="bloc-suivi">
+    <h4>Tableau de suivi</h4>
     {#if suivi.lignes.length === 0}
       <p class="discret">
-        Aucune valeur : ajoutez des valeurs à suivre depuis la page Recherche (bouton « Suivre ») ; vos lignes détenues
+        Aucune valeur : ajoutez des valeurs à suivre depuis la page Analyse des actions (bouton « Suivre ») ; vos lignes détenues
         apparaissent ici d'elles-mêmes.
       </p>
     {:else}
@@ -233,8 +240,8 @@
   </div>
 
   {#if suivi.portefeuille.length}
-    <div class="carte">
-      <h3>Critères sur le portefeuille</h3>
+    <div class="bloc-suivi">
+      <h4>Critères sur le portefeuille</h4>
       {#each suivi.portefeuille as p (p.critere.id)}
         <div class="critere-portefeuille">
           <p><span class="etat-critere">{SYMBOLE[p.ensemble]}</span> <b>{p.critere.nom}</b> <span class="discret">— {description(p.critere)}</span></p>
@@ -252,6 +259,8 @@
     </div>
   {/if}
 {/if}
+
+</details>
 
 {#if fiche}
   {#key fiche}<FicheValeur isin={fiche} fermer={async () => { fiche = null; suivi = await api.tableauSuivi(); }} />{/key}

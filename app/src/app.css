@@ -356,3 +356,8 @@ label.bloc textarea { width: 100%; font: inherit; }
 .etat-critere { font-weight: 600; }
 .critere-portefeuille p { margin: 8px 0 4px; }
 .critere-portefeuille ul { margin: 0 0 8px; }
+
+.section-suivi summary { cursor: pointer; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.section-suivi summary h3 { display: inline; margin: 0; }
+.bloc-suivi { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--bord); }
+.bloc-suivi h4 { margin: 0 0 8px; }

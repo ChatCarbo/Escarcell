@@ -6,6 +6,7 @@
   import Donut from '../lib/Donut.svelte';
   import MonEpargne from '../lib/MonEpargne.svelte';
   import EvolutionPatrimoine from '../lib/EvolutionPatrimoine.svelte';
+  import SuiviCriteres from '../lib/SuiviCriteres.svelte';
   import { affichage } from '../lib/affichage.svelte.js';
 
   let tdb = $state(null);
@@ -107,6 +108,7 @@
   {/if}
 
   <EvolutionPatrimoine />
+  <SuiviCriteres />
 
   <div bind:this={racine}><Donut titre="Répartition par enveloppe" parts={tdb.par_enveloppe} /></div>
 

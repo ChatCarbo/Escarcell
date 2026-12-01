@@ -326,9 +326,9 @@ Il liste, pour les 45 prochains jours, les **détachements de dividendes estimé
 
 ### Rechercher une valeur
 
-La page **Recherche** cherche dans une liste des actions cotées sur Euronext enregistrée sur votre ordinateur : elle fonctionne hors ligne.
+La page **Analyse des actions** cherche dans une liste des actions cotées sur Euronext enregistrée sur votre ordinateur : elle fonctionne hors ligne.
 
-1. Sur la page **Recherche**, cliquez sur **Télécharger la liste** : €scarcell la demande à Euronext (aucune donnée personnelle n'est transmise).
+1. Sur la page **Analyse des actions**, cliquez sur **Télécharger la liste** : €scarcell la demande à Euronext (aucune donnée personnelle n'est transmise).
 2. Tapez un nom, un mnémonique ou un ISIN : les résultats s'affichent au fil de la frappe.
 
 Sans connexion, ou si Euronext refuse l'accès : sur **live.euronext.com**, ouvrez **Actions → Toutes les actions**, téléchargez la liste au format **CSV**, puis cliquez sur **Importer un fichier…**.
@@ -344,7 +344,7 @@ Seules les actions cotées en euros sont gardées : les titres cotés dans une a
 
 ### La fiche d'une valeur
 
-Cliquez sur le nom d'une valeur dans la page **Recherche**, ou sur **fiche** sous une ligne du PEA ou du PEA-PME. La fiche réunit :
+Cliquez sur le nom d'une valeur dans la page **Analyse des actions**, ou sur **fiche** sous une ligne du PEA ou du PEA-PME. La fiche réunit :
 - le cours, l'éligibilité indicative et votre position ;
 - la courbe des cours ;
 - le profil de la société (à saisir) ;
@@ -355,10 +355,10 @@ La fiche présente des données et des calculs : ce n'est pas un conseil en inve
 
 ### Suivre des valeurs avec vos critères
 
-La page **Suivi** évalue les règles que **vous** vous fixez. €scarcell n'en propose aucune.
+La section **Suivi de mes critères** du **Tableau de bord** (repliée par défaut) évalue les règles que **vous** vous fixez. €scarcell n'en propose aucune.
 
 1. Créez un critère : un nom, ce qu'il mesure (par exemple le PER, le rendement, l'éligibilité au PEA, ou pour le portefeuille le poids d'une ligne), une condition et un seuil. Exemple : « PER < 15 », « poids d'une ligne ≤ 10 % » sur le PEA.
-2. Ajoutez des valeurs à suivre depuis la page **Recherche** (bouton **Suivre**). Vos lignes détenues apparaissent d'elles-mêmes.
+2. Ajoutez des valeurs à suivre depuis la page **Analyse des actions** (bouton **Suivre**). Vos lignes détenues apparaissent d'elles-mêmes.
 3. Le tableau affiche, pour chaque valeur et chaque critère : ✓ respecté, ✗ non respecté, — non évaluable (donnée manquante). Survolez une case pour voir la valeur mesurée.
 
 Les critères sur le portefeuille sont détaillés ligne par ligne, secteur par secteur ou pays par pays. Le tableau utilise les derniers cours enregistrés et les données déjà récupérées : ouvrez la fiche d'une valeur pour les actualiser.

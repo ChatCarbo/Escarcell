@@ -118,7 +118,7 @@
   const s = (n) => (n > 1 ? 's' : '');
 </script>
 
-<h1>Recherche</h1>
+<h1>Analyse des actions</h1>
 
 {#if erreur}<p class="message alerte">{erreur}</p>{/if}
 

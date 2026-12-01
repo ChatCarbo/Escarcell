@@ -306,13 +306,13 @@ Page **PEA-PME** dans le menu : le même moteur que le PEA (lignes, cours, divid
 
 ### 5.12 Référentiel des valeurs Euronext (0.6, en cours)
 
-Page **Recherche** : liste locale des actions cotées sur Euronext, consultable hors ligne (`escarcell-core::referentiel`, table `instruments`, migration 15).
+Page **Analyse des actions** : liste locale des actions cotées sur Euronext, consultable hors ligne (`escarcell-core::referentiel`, table `instruments`, migration 15).
 
 | Règle | Fonctionnement |
 | :--- | :--- |
 | Source | Liste des actions de live.euronext.com (CSV `;`, en-tête `Name;ISIN;Symbol;Market;Currency;…` puis trois lignes de titre dont la date). **Téléchargée à la demande** (POST vers `pd_es/data/stocks/download?mics=dm_all_stock`, adresse vérifiée le 01/12/2026), ou **importée** depuis un fichier téléchargé sur le site. Seuls le nom, l'ISIN, le mnémonique, le marché et la devise sont lus ; les cours du fichier ne le sont pas |
 | Réseau | Une requête, avec un agent `escarcell/<version>` (jamais celui d'un navigateur). 403 ou 429 : arrêt et message « Euronext a refusé l'accès, réessayez plus tard », sans nouvel essai ; erreur 5xx ou réseau : un seul nouvel essai 5 secondes plus tard |
-| Contrôle | En-tête inattendu : tout le fichier est rejeté et le référentiel actuel conservé. Lignes ignorées et comptées : ISIN invalide (clé de Luhn), cotation hors euro (choix de périmètre : €scarcell ne gère pas les devises ; ces titres peuvent pourtant être éligibles au PEA, ce que la page Recherche indique), marché secondaire (Euronext Global Equity Market, EuroTLX, Trading After Hours) |
+| Contrôle | En-tête inattendu : tout le fichier est rejeté et le référentiel actuel conservé. Lignes ignorées et comptées : ISIN invalide (clé de Luhn), cotation hors euro (choix de périmètre : €scarcell ne gère pas les devises ; ces titres peuvent pourtant être éligibles au PEA, ce que la page Analyse des actions indique), marché secondaire (Euronext Global Equity Market, EuroTLX, Trading After Hours) |
 | Identification | (ISIN, MIC). Le MIC est déduit du nom du marché (table de `params.rs`) ; « Euronext Paris, Brussels » donne une valeur par place. Symbole Yahoo = mnémonique + suffixe de la place |
 | Mise à jour | Manuelle ; suggérée au-delà de 30 jours, jamais lancée seule. Copie de sécurité avant ; compte rendu (ajoutées, modifiées, disparues, de retour, lignes ignorées). Une valeur absente est marquée disparue, jamais supprimée |
 | Recherche | Nom, mnémonique ou ISIN, sans tenir compte des accents ni des majuscules ; ISIN exact, puis mnémonique, puis nom ; places de Paris d'abord ; 50 résultats au plus |
@@ -325,7 +325,7 @@ Page **Recherche** : liste locale des actions cotées sur Euronext, consultable 
 
 ### 5.13 Fiche d'une valeur (0.6, en cours)
 
-Ouverte depuis la page Recherche (nom de la valeur) ou depuis une ligne du PEA ou du PEA-PME (lien « fiche »). Des faits et des calculs, jamais de verdict : ni « acheter » ni « surévalué », pas de couleur rouge ou verte sur un ratio. Mention permanente : « €scarcell présente des données et des calculs. Ce n'est pas un conseil en investissement. »
+Ouverte depuis la page Analyse des actions (nom de la valeur) ou depuis une ligne du PEA ou du PEA-PME (lien « fiche »). Des faits et des calculs, jamais de verdict : ni « acheter » ni « surévalué », pas de couleur rouge ou verte sur un ratio. Mention permanente : « €scarcell présente des données et des calculs. Ce n'est pas un conseil en investissement. »
 
 | Partie | Contenu |
 | :--- | :--- |
@@ -342,7 +342,7 @@ Ouverte depuis la page Recherche (nom de la valeur) ou depuis une ligne du PEA o
 
 ### 5.14 Critères personnels et suivi (0.6, en cours)
 
-Page **Suivi**. €scarcell ne fournit **aucun critère** : aucune règle par défaut, aucun critère créé à l'installation ni par une migration. L'utilisateur crée les siens ; l'application les évalue (`escarcell-core::criteres`, tables `criteres` et `surveillance`, migration 17).
+Section **Suivi de mes critères** du Tableau de bord, repliée par défaut (chargée à son ouverture). €scarcell ne fournit **aucun critère** : aucune règle par défaut, aucun critère créé à l'installation ni par une migration. L'utilisateur crée les siens ; l'application les évalue (`escarcell-core::criteres`, tables `criteres` et `surveillance`, migration 17).
 
 | Règle | Fonctionnement |
 | :--- | :--- |
@@ -351,7 +351,7 @@ Page **Suivi**. €scarcell ne fournit **aucun critère** : aucune règle par d�
 | Mesures « portefeuille » | Poids de chaque ligne, nombre de lignes, poids de chaque secteur, poids de chaque pays ; sur le PEA, le PEA-PME ou les deux (`criteres.enveloppe`, ajout à la spécification). Secteur : celui de la fiche, sinon celui du profil du titre ; pays : celui de la ligne |
 | Résultat | Respecté, non respecté ou **non évaluable** : donnée manquante, ratio non significatif, seuil illisible ou mesure inconnue du catalogue. Une donnée manquante n'est jamais comptée comme respectée. Pour le portefeuille : respecté seulement si chaque ligne, secteur ou pays l'est ; un secteur ou un pays inconnu est non évaluable |
 | Unités | Seuils numériques en millionièmes : un pourcentage est saisi en % (5 % → 50 000), un nombre tel quel (PER 15 → 15 000 000) |
-| Tableau de suivi | Valeurs de la liste de surveillance (bouton « Suivre » de la page Recherche) et lignes détenues, une colonne par critère « valeur » actif (✓, ✗, —) ; filtre « tous les critères respectés », tri par nom ou par nombre de critères respectés ; la fiche s'ouvre d'un clic. Sans appel réseau : derniers cours enregistrés (la fiche enregistre le cours qu'elle récupère) et données fondamentales déjà récupérées. Pas d'alerte de prix |
+| Tableau de suivi | Valeurs de la liste de surveillance (bouton « Suivre » de la page Analyse des actions) et lignes détenues, une colonne par critère « valeur » actif (✓, ✗, —) ; filtre « tous les critères respectés », tri par nom ou par nombre de critères respectés ; la fiche s'ouvre d'un clic. Sans appel réseau : derniers cours enregistrés (la fiche enregistre le cours qu'elle récupère) et données fondamentales déjà récupérées. Pas d'alerte de prix |
 | Vocabulaire | « Critère respecté » ou « non respecté » : aucun jugement sur la valeur ni sur le portefeuille |
 
 ---
@@ -379,7 +379,7 @@ Si l'utilisateur l'active dans Paramètres (**désactivé par défaut**, pour qu
 | :--- | :--- | :--- |
 | Yahoo Finance | Page PEA : recherche, cours, dividendes, courbes ; fiche d'une valeur : cours et données fondamentales | Texte recherché, ISIN ou symbole du titre ; jamais de quantité, de PRU ni de montant |
 | GitHub (api.github.com) | Vérification des versions, si activée, ou bouton « Vérifier maintenant » | Liste des versions publiées |
-| Euronext (live.euronext.com) | Bouton « Télécharger la liste » ou « Mettre à jour » de la page Recherche, jamais automatiquement | Demande de la liste des actions (format CSV) ; aucune donnée de l'utilisateur. L'application s'identifie (`escarcell/<version> (+https://github.com/ChatCarbo/Escarcell)`) |
+| Euronext (live.euronext.com) | Bouton « Télécharger la liste » ou « Mettre à jour » de la page Analyse des actions, jamais automatiquement | Demande de la liste des actions (format CSV) ; aucune donnée de l'utilisateur. L'application s'identifie (`escarcell/<version> (+https://github.com/ChatCarbo/Escarcell)`) |
 
 Aucune autre connexion. €scarcell communique donc avec l'extérieur pour lire des données publiques, mais **ne transmet aucune donnée de l'utilisateur**. Les pages Livrets et Tableau de bord fonctionnent hors ligne (le tableau de bord utilise les derniers cours enregistrés).
 

@@ -8,15 +8,13 @@
   import Portefeuille from './pages/Portefeuille.svelte';
   import Parametres from './pages/Parametres.svelte';
   import Recherche from './pages/Recherche.svelte';
-  import Suivi from './pages/Suivi.svelte';
 
   const PAGES = [
     { id: 'tableau', libelle: 'Tableau de bord' },
     { id: 'livrets', libelle: 'Livrets' },
     { id: 'pea', libelle: 'PEA' },
     { id: 'pea_pme', libelle: 'PEA-PME' },
-    { id: 'recherche', libelle: 'Recherche' },
-    { id: 'suivi', libelle: 'Suivi' },
+    { id: 'recherche', libelle: 'Analyse des actions' },
   ];
   let version = $state('');
 
@@ -82,8 +80,6 @@
       {#key page}<Portefeuille enveloppe="PEA_PME" />{/key}
     {:else if page === 'recherche'}
       <Recherche />
-    {:else if page === 'suivi'}
-      <Suivi />
     {:else if page === 'parametres'}
       <Parametres />
     {/if}
