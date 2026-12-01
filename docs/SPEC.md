@@ -58,7 +58,7 @@ Camembert par enveloppe (Livret A, LDDS, LEP, PEA), couleurs fixes. Bloc **« À
 Bloc en haut du tableau de bord, en faits vérifiables, sans note ni conseil : épargne de précaution (objectif : montant fixe ou revenu / dépenses mensuels × 1 à 12 mois), versements du PEA / plafond de 150 000 € (total saisi, sinon versements des opérations), répartition des livrets par taux (déplacements possibles, du moins rémunéré et, à taux égaux, du plus petit plafond), composition ETF / actions, diversification (Diversifié si ≥ 50 % en ETF larges, ou ≥ 10 actions sur ≥ 5 secteurs sans ligne > 20 % ; seuils modifiables ; ETF large d'après le nom, secteur d'après Yahoo, corrections manuelles jamais écrasées), masquage des montants mémorisé.. Versements du PEA : total saisi dans les réglages, sinon versements des opérations importées ; à défaut, la jauge indique que le total est inconnu (les exports de portefeuille ne le donnent pas).
 
 
-### 3.2 Évolution du patrimoine (0.5, lot 3)
+### 3.2 Évolution du patrimoine (0.5)
 
 Courbe sur le tableau de bord, une valeur par **fin de mois** (le dernier point est le jour même), sur 1, 3 ou 5 ans ou depuis le début (`escarcell-core::patrimoine`).
 
@@ -288,7 +288,7 @@ Module `escarcell-core::repartition`. axes enveloppe, classe (Actions / ETF), se
 Module `escarcell-core::retrait_pea`. valeur (titres, liquidités à ajouter), versements nets (réglages de « Mon épargne », sinon opérations, sinon montant investi = quantité × PRU, signalé comme approximation : les plus-values réalisées et les dividendes réinvestis ne sont pas des versements) et date d'ouverture préremplis et modifiables. Part de gain = retrait × (valeur − versements) / valeur, arrondie au centime, nulle si le plan est en perte ; impôt et prélèvements arrondis chacun au centime. Moins de 5 ans (date ≥ ouverture + 5 ans) : clôture (exceptions signalées : création/reprise d'entreprise, licenciement, invalidité, retraite anticipée), 12,8 % d'impôt sur le revenu + prélèvements sociaux, option pour le barème signalée ; 5 ans et plus : prélèvements sociaux seuls, plan ouvert sauf retrait de toute la valeur. Prélèvements sociaux 17,2 % jusqu'au 31/12/2025, 18,6 % depuis le 01/01/2026 (LFSS 2026). Ouverture avant 2018 : taux historiques non gérés, calcul marqué approximatif. Sources : impots.gouv.fr, service-public.gouv.fr F2385, BOFiP BOI-RPPM-RCM-40-50. Rien n'est enregistré.
 
 
-### 5.11 PEA-PME (0.5, lot 1)
+### 5.11 PEA-PME (0.5)
 
 Page **PEA-PME** dans le menu : le même moteur que le PEA (lignes, cours, dividendes nets, calendrier des dividendes, répartition et rééquilibrage, simulation d'un retrait, courbes), sur des lignes séparées (`positions.enveloppe = 'PEA_PME'`, compte de type `PEA_PME`). Les réglages de répartition sont propres à chaque enveloppe (`repartition.*` pour le PEA, `repartition_pea_pme.*` pour le PEA-PME) ; la ventilation des ETF est commune.
 
@@ -507,7 +507,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | **0.4.0** | Nouveau nom **€scarcell** (anciennement Escarcelle) et nouvelle icône ; sauvegarde chiffrée (§7.2) ; copie de sécurité avant chaque import, restauration et migration ; import des exports de portefeuille (Moning, BoursoBank, Fortuneo), des historiques d'opérations et des relevés de livret (§7.3) ; intérêts des livrets cumulés, maximum de l'année et intérêts relevés (§4.5) ; synthèse « Mon épargne » (§3.1) ; calendrier des dividendes (§5.8) ; répartition et rééquilibrage (§5.9) ; simulation d'un retrait du PEA (§5.10) | Publiée |
 | ~~0.4 : calcul de performance (TRI, TWR)~~ | **Supprimé** (26/11/2026) : il demande l'historique daté des versements et des achats, que les exports de portefeuille ne donnent pas. À reprendre avec l'import d'historique des courtiers | Supprimé |
 | ~~0.4 : évolution du patrimoine et frais~~ | **Reporté** (27/11/2026) : sans historique d'achats, seule la courbe des livrets aurait été possible. Fait en 0.5 avec les relevés de valeur du PEA (§3.2). **Analyse technique gelée** : aucun nouvel indicateur | Reporté |
-| 0.5 | Lot 1 : PEA-PME (plafond partagé de 225 000 €, jauge, page dédiée, import ; §5.11). Lot 3 : évolution du patrimoine (§3.2). | Lots 1 et 3 faits |
+| **0.5.0** | PEA-PME (plafond partagé de 225 000 €, jauge, page dédiée, import ; §5.11) ; évolution du patrimoine (§3.2) | Publiée |
 | 0.6 | Recherche d'actions ; graphiques en version légère (ligne horizontale, droite, Fibonacci, rectangle, aimantation OHLC, tracés enregistrés) | Spécifié |
 | 0.7 à 0.9 | Batteries de tests ; PER (TMI, intérêt de défiscaliser, montant à verser) en 0.8 | — |
 | **1.0** | Version Android et tutoriel | — |

@@ -2,7 +2,10 @@
 
 Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaque fonction est dans la [spécification](docs/SPEC.md).
 
-## 0.5.0 — en cours
+## 0.5.0 — 01/12/2026
+
+Notes complètes : [docs/notes-de-version/0.5.0.md](docs/notes-de-version/0.5.0.md).
+
 
 - **Évolution du patrimoine** sur le tableau de bord : une valeur par fin de mois ; livrets reconstitués à partir des opérations ; PEA et PEA-PME d'après une valeur enregistrée à chaque actualisation des cours ou des valeurs passées saisies ; rien n'est inventé pour un mois sans valeur ; export CSV.
 - **PEA-PME** : page dédiée (même moteur que le PEA : lignes, cours, dividendes, calendrier, répartition, retrait), import de l'export du courtier, plafond commun de 225 000 € avec le PEA (versements bruts, retraits sans effet), jauge et capacités restantes dans « Mon épargne », PEA-PME dans le tableau de bord.

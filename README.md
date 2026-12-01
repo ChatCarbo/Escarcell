@@ -137,8 +137,8 @@ Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€sca
 
 | Version | Contenu |
 | :--- | :--- |
-| **0.4** (publiée) | Imports, relevés de livret, synthèse « Mon épargne », calendrier des dividendes, répartition et rééquilibrage, simulation d'un retrait, sauvegarde chiffrée, nouveau nom |
-| 0.5 | PEA-PME (plafond partagé de 225 000 €), évolution du patrimoine |
+| 0.4 (publiée) | Imports, relevés de livret, synthèse « Mon épargne », calendrier des dividendes, répartition et rééquilibrage, simulation d'un retrait, sauvegarde chiffrée, nouveau nom |
+| **0.5** (publiée) | PEA-PME (plafond partagé de 225 000 €), évolution du patrimoine |
 | 0.6 | Recherche d'actions, outils de tracé sur les graphiques |
 | 0.7 à 0.9 | Tests renforcés, PER (intérêt de défiscaliser selon la tranche d'imposition) |
 | 1.0 | Version Android et tutoriel |
