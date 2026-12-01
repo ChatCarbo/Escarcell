@@ -1,9 +1,12 @@
 <script>
+  // Critères personnels et liste de surveillance, sur la page Analyse des actions : aide au choix de nouvelles
+  // valeurs. outilsTrace : la fiche ouverte depuis ici a les outils de tracé.
   import { api } from './api.js';
   import { pct, pctVersMicro, versMicro } from './format.js';
   import FicheValeur from './FicheValeur.svelte';
 
   // Critères personnels et liste de surveillance : €scarcell ne propose aucun critère, il évalue les vôtres.
+  let { rafraichir = 0 } = $props();
   let catalogue = $state([]);
   let criteres = $state([]);
   let suivi = $state(null);
@@ -30,14 +33,11 @@
       erreur = String(e);
     }
   }
-  // Chargé à la première ouverture de la section.
-  let charge = false;
-  function ouvrir(e) {
-    if (e.currentTarget.open && !charge) {
-      charge = true;
-      charger();
-    }
-  }
+  // Rechargé à l'ouverture de la page et à chaque valeur ajoutée à la liste (`rafraichir` change).
+  $effect(() => {
+    rafraichir;
+    charger();
+  });
 
   // Seuil saisi → valeur stockée (millionièmes, oui/non ou texte).
   function seuilStocke(n, texte) {
@@ -128,8 +128,8 @@
   }
 </script>
 
-<details class="carte section-suivi" ontoggle={ouvrir}>
-<summary><h3>Suivi de mes critères</h3> <span class="petit discret">vos critères personnels, la liste de surveillance et votre portefeuille</span></summary>
+<section class="carte section-suivi">
+<h3>Mes critères et ma liste de surveillance</h3>
 
 {#if erreur}<p class="message alerte">{erreur}</p>{/if}
 
@@ -195,8 +195,7 @@
     <h4>Tableau de suivi</h4>
     {#if suivi.lignes.length === 0}
       <p class="discret">
-        Aucune valeur : ajoutez des valeurs à suivre depuis la page Analyse des actions (bouton « Suivre ») ; vos lignes détenues
-        apparaissent ici d'elles-mêmes.
+        Aucune valeur suivie : ajoutez-en avec le bouton « Suivre » des résultats de recherche.
       </p>
     {:else}
       <div class="actions">
@@ -240,8 +239,8 @@
   </div>
 
   {#if suivi.portefeuille.length}
-    <div class="bloc-suivi">
-      <h4>Critères sur le portefeuille</h4>
+    <details class="bloc-suivi">
+      <summary><b>Critères sur mon portefeuille</b> <span class="petit discret">évalués sur vos lignes ; la simulation « Si j'achète… » montre leur état avant et après un achat</span></summary>
       {#each suivi.portefeuille as p (p.critere.id)}
         <div class="critere-portefeuille">
           <p><span class="etat-critere">{SYMBOLE[p.ensemble]}</span> <b>{p.critere.nom}</b> <span class="discret">— {description(p.critere)}</span></p>
@@ -256,12 +255,12 @@
           {/if}
         </div>
       {/each}
-    </div>
+    </details>
   {/if}
 {/if}
 
-</details>
+</section>
 
 {#if fiche}
-  {#key fiche}<FicheValeur isin={fiche} fermer={async () => { fiche = null; suivi = await api.tableauSuivi(); }} />{/key}
+  {#key fiche}<FicheValeur isin={fiche} outilsTrace fermer={async () => { fiche = null; suivi = await api.tableauSuivi(); }} />{/key}
 {/if}

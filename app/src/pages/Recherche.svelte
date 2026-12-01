@@ -3,6 +3,7 @@
   import { open } from '@tauri-apps/plugin-dialog';
   import { api } from '../lib/api.js';
   import FicheValeur from '../lib/FicheValeur.svelte';
+  import SuiviCriteres from '../lib/SuiviCriteres.svelte';
 
   // Référentiel des valeurs cotées sur Euronext : recherche locale (hors ligne), éligibilité indicative.
   let etat = $state(null);
@@ -14,11 +15,13 @@
   let edition = $state(null); // { isin, plan }
   let fiche = $state(null); // ISIN de la fiche ouverte
   let suivies = $state([]); // ISIN ajoutés à la liste de surveillance pendant la visite
+  let versionSuivi = $state(0); // recharge le tableau de suivi après un ajout
 
   async function suivre(v) {
     try {
       await api.ajouterSurveillance(v.isin, v.mic);
       suivies = [...suivies, v.isin];
+      versionSuivi++;
     } catch (e) {
       erreur = String(e);
     }
@@ -58,6 +61,29 @@
   async function relancer() {
     const q = requete;
     if (q.trim()) resultats = await api.rechercherValeurs(q);
+  }
+
+  // Liste Euronext des sociétés déclarées éligibles au PEA-PME (classeur Excel de euronext.com/pea-pme).
+  let messagePme = $state('');
+  async function importerPme() {
+    const chemin = await open({
+      multiple: false,
+      filters: [
+        { name: 'Liste PEA-PME (Excel)', extensions: ['xlsx', 'xls', 'csv'] },
+        { name: 'Tous les fichiers', extensions: ['*'] },
+      ],
+    });
+    if (!chemin) return;
+    erreur = '';
+    messagePme = '';
+    try {
+      const r = await api.importerListePeaPme(chemin);
+      etat = r.etat;
+      messagePme = `Liste PEA-PME importée : ${r.nombre} sociétés, dont ${r.dans_referentiel} dans votre liste des valeurs.`;
+      await relancer();
+    } catch (e) {
+      erreur = String(e);
+    }
   }
 
   async function importer() {
@@ -200,8 +226,9 @@
       <p class="petit discret">
         PEA : « probable » quand le pays de l'ISIN est dans l'Espace économique européen et que la société n'est pas une
         foncière SIIC. Le pays de l'ISIN n'est pas forcément celui du siège social : vérifiez auprès de votre courtier.
-        PEA-PME : « déclarée » signifie déclarée éligible par la société ; la liste des déclarations n'est pas encore lue
-        (statut « inconnue »). Cliquez sur un statut pour le modifier à la main. Les titres cotés dans une autre devise que l'euro ne sont pas gérés par €scarcell, même s'ils peuvent être éligibles au PEA.
+        PEA-PME : « déclarée » signifie déclarée éligible par la société, d'après la liste publiée par Euronext
+        {#if etat.pme_importee_le}(importée le {dateFr(etat.pme_importee_le)}){:else}(pas encore importée : statut « inconnue »){/if}.
+        Cliquez sur un statut pour le modifier à la main. Les titres cotés dans une autre devise que l'euro ne sont pas gérés par €scarcell, même s'ils peuvent être éligibles au PEA.
       </p>
     {:else if requete.trim()}
       <p class="discret">Aucune valeur ne correspond.</p>
@@ -212,7 +239,14 @@
     {etat.nombre} valeurs. Source : Euronext{#if etat.date_fichier}, liste du {dateFr(etat.date_fichier)}{/if}{#if etat.importe_le}, importée le {dateFr(etat.importe_le)}{/if}.
     <button class="lien" onclick={telecharger} disabled={enCours}>{enCours ? 'Téléchargement…' : 'Mettre à jour'}</button>
     <button class="lien" onclick={importer} disabled={enCours}>Importer un fichier…</button>
+    <br />
+    PEA-PME : {#if etat.pme_nombre}{etat.pme_nombre} sociétés déclarées éligibles, liste importée le {dateFr(etat.pme_importee_le)}.{:else}liste des sociétés déclarées éligibles non importée.{/if}
+    Téléchargez-la sur euronext.com/pea-pme (fichier Excel) puis
+    <button class="lien" onclick={importerPme}>importez-la…</button>
   </p>
+  {#if messagePme}<p class="message ok">{messagePme}</p>{/if}
+
+  <SuiviCriteres rafraichir={versionSuivi} />
 {/if}
 
 {#if fiche}

@@ -24,6 +24,9 @@ const SIIC: &str = include_str!("../../../catalogue/siic.toml");
 
 const CLE_DATE_FICHIER: &str = "referentiel.date_fichier";
 const CLE_IMPORTE_LE: &str = "referentiel.importe_le";
+/// Liste Euronext des sociétés déclarées éligibles au PEA-PME : ISIN séparés par des virgules, et date d'import.
+const CLE_PME_LISTE: &str = "pea_pme.isins";
+const CLE_PME_DATE: &str = "pea_pme.importee_le";
 /// Au-delà, une mise à jour est suggérée (jamais lancée automatiquement).
 const JOURS_AVANT_SUGGESTION: i64 = 30;
 
@@ -38,6 +41,16 @@ pub struct EtatReferentielDto {
     pub date_fichier: Option<String>,
     pub importe_le: Option<String>,
     pub a_mettre_a_jour: bool,
+    /// Nombre de sociétés de la liste PEA-PME importée, et date de l'import.
+    pub pme_nombre: Option<usize>,
+    pub pme_importee_le: Option<String>,
+}
+
+fn liste_pme(db: &Store) -> Resultat<Option<Vec<String>>> {
+    Ok(db
+        .parametre(CLE_PME_LISTE)
+        .map_err(err)?
+        .map(|t| t.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect()))
 }
 
 fn etat(db: &Store, jour: Date) -> Resultat<EtatReferentielDto> {
@@ -52,6 +65,8 @@ fn etat(db: &Store, jour: Date) -> Resultat<EtatReferentielDto> {
         date_fichier: db.parametre(CLE_DATE_FICHIER).map_err(err)?,
         importe_le,
         a_mettre_a_jour,
+        pme_nombre: liste_pme(db)?.map(|l| l.len()),
+        pme_importee_le: db.parametre(CLE_PME_DATE).map_err(err)?,
     })
 }
 
@@ -72,7 +87,7 @@ pub struct BilanDto {
     pub etat: EtatReferentielDto,
 }
 
-fn ligne(i: &Instrument, siic: &[String]) -> LigneReferentiel {
+fn ligne(i: &Instrument, siic: &[String], pme: Option<&[String]>) -> LigneReferentiel {
     LigneReferentiel {
         isin: i.isin.clone(),
         mic: i.mic.clone(),
@@ -82,8 +97,8 @@ fn ligne(i: &Instrument, siic: &[String]) -> LigneReferentiel {
         marche: i.marche.clone(),
         devise: i.devise.clone(),
         statut_pea: statut_pea(&i.isin, siic).code().into(),
-        // La liste des sociétés déclarées éligibles au PEA-PME n'est pas encore lue : statut inconnu.
-        statut_pme: statut_pme(&i.isin, None).code().into(),
+        // Statut inconnu tant que la liste PEA-PME d'Euronext n'a pas été importée.
+        statut_pme: statut_pme(&i.isin, pme).code().into(),
         forcage_pea: None,
         forcage_pme: None,
         disparue_le: None,
@@ -109,7 +124,8 @@ fn importer(db: &mut Store, texte: &str, jour: Date, avant: impl FnOnce(&Store) 
     let existants: Vec<(Instrument, bool)> =
         db.referentiel().map_err(err)?.iter().map(|l| (instrument(l), l.disparue_le.is_some())).collect();
     let b = bilan(&existants, &lecture.instruments);
-    let lignes: Vec<LigneReferentiel> = lecture.instruments.iter().map(|i| ligne(i, &siic)).collect();
+    let pme = liste_pme(db)?;
+    let lignes: Vec<LigneReferentiel> = lecture.instruments.iter().map(|i| ligne(i, &siic, pme.as_deref())).collect();
     avant(db)?;
     db.remplacer_referentiel(&lignes, &jour.to_string()).map_err(err)?;
     if let Some(d) = lecture.date {
@@ -147,8 +163,7 @@ const URL_LISTE: &str = "https://live.euronext.com/pd_es/data/stocks/download?mi
 /// Paramètres du formulaire, déjà encodés : `args[fe_type]=csv`, `args[fe_decimal]=.`, `args[fe_date_format]=d/m/Y`.
 const CORPS_LISTE: &str = "args%5Bfe_type%5D=csv&args%5Bfe_decimal%5D=.&args%5Bfe_date_format%5D=d%2Fm%2FY";
 /// L'application s'identifie honnêtement auprès d'Euronext ; elle ne se fait jamais passer pour un navigateur.
-const AGENT_EURONEXT: &str =
-    concat!("escarcell/", env!("CARGO_PKG_VERSION"), " (+https://github.com/ChatCarbo/Escarcell)");
+const AGENT_EURONEXT: &str = crate::cours::USER_AGENT;
 const REFUS: &str = "Euronext a refusé l'accès, réessayez plus tard. Vous pouvez aussi télécharger la liste sur \
                      live.euronext.com et l'importer.";
 
@@ -210,6 +225,51 @@ pub async fn telecharger_referentiel(etat_app: State<'_, Etat>) -> Resultat<Bila
     let mut db = etat_app.db();
     importer(&mut db, &texte, aujourd_hui(), |db| {
         crate::reglages::copie_de_securite(db, &etat_app.chemin_db, "avant-referentiel").map(|_| ())
+    })
+}
+
+// ---------- Liste PEA-PME ----------
+
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct ListePmeDto {
+    /// Sociétés de la liste.
+    pub nombre: usize,
+    /// Valeurs du référentiel marquées « déclarée ».
+    pub dans_referentiel: usize,
+    pub etat: EtatReferentielDto,
+}
+
+fn importer_pme(
+    db: &mut Store,
+    cellules: &[Vec<String>],
+    jour: Date,
+    avant: impl FnOnce(&Store) -> Resultat<()>,
+) -> Resultat<ListePmeDto> {
+    let isins = escarcell_core::referentiel::lire_liste_pea_pme(cellules)?;
+    avant(db)?;
+    db.definir_parametre(CLE_PME_LISTE, &isins.join(",")).map_err(err)?;
+    db.definir_parametre(CLE_PME_DATE, &jour.to_string()).map_err(err)?;
+    db.appliquer_liste_pea_pme(&isins).map_err(err)?;
+    let dans_referentiel = db
+        .referentiel()
+        .map_err(err)?
+        .iter()
+        .filter(|l| l.statut_pme == "declaree")
+        .map(|l| l.isin.clone())
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
+    Ok(ListePmeDto { nombre: isins.len(), dans_referentiel, etat: etat(db, jour)? })
+}
+
+/// Import de la liste Euronext des sociétés qui déclarent leur éligibilité au PEA-PME (classeur Excel
+/// téléchargé sur euronext.com/pea-pme). Les statuts forcés à la main restent prioritaires.
+#[tauri::command]
+pub fn importer_liste_pea_pme(etat_app: State<'_, Etat>, chemin: String) -> Resultat<ListePmeDto> {
+    let tableau = crate::import::lire_tableau(&chemin)?;
+    let cellules: Vec<Vec<String>> = tableau.lignes.into_iter().map(|e| e.champs).collect();
+    let mut db = etat_app.db();
+    importer_pme(&mut db, &cellules, aujourd_hui(), |db| {
+        crate::reglages::copie_de_securite(db, &etat_app.chemin_db, "avant-liste-pea-pme").map(|_| ())
     })
 }
 
@@ -414,6 +474,43 @@ mod tests {
         importer(&mut db, LISTE, jour("2026-12-01"), |_| Ok(())).unwrap();
         assert!(!etat(&db, jour("2026-12-31")).unwrap().a_mettre_a_jour);
         assert!(etat(&db, jour("2027-01-01")).unwrap().a_mettre_a_jour);
+    }
+
+    #[test]
+    fn liste_pea_pme_importee_puis_reprise_a_la_mise_a_jour() {
+        let mut db = Store::en_memoire().unwrap();
+        importer(&mut db, LISTE, jour("2026-12-01"), |_| Ok(())).unwrap();
+        assert_eq!(chercher(&db, "neurones").unwrap()[0].pea_pme.eligible, None);
+        let mut cellules = vec![vec!["Code ISIN".to_string()], vec!["FR0004050250".to_string()]];
+        for i in [
+            "FR0013341781",
+            "FR0000120073",
+            "NL0000235190",
+            "FR0000130809",
+            "FR0000121964",
+            "FR0000064578",
+            "FR0000035081",
+            "FR0010828137",
+            "FR0010241638",
+        ] {
+            cellules.push(vec![i.to_string()]);
+        }
+        let r = importer_pme(&mut db, &cellules, jour("2026-12-02"), |_| Ok(())).unwrap();
+        assert_eq!((r.nombre, r.dans_referentiel), (10, 1));
+        assert_eq!(r.etat.pme_nombre, Some(10));
+        assert_eq!(
+            chercher(&db, "neurones").unwrap()[0].pea_pme,
+            EligibiliteDto { eligible: Some(true), manuel: false }
+        );
+        assert_eq!(chercher(&db, "alpha").unwrap()[0].pea_pme.eligible, Some(false));
+        // Le forçage prime ; une mise à jour du référentiel reprend la liste importée.
+        forcer(&db, "FR0000120271", "pme", Some("oui")).unwrap();
+        importer(&mut db, LISTE, jour("2026-12-03"), |_| Ok(())).unwrap();
+        assert_eq!(chercher(&db, "neurones").unwrap()[0].pea_pme.eligible, Some(true));
+        assert_eq!(chercher(&db, "alpha").unwrap()[0].pea_pme, EligibiliteDto { eligible: Some(true), manuel: true });
+        // Fichier qui n'est pas la liste : rien n'est écrit.
+        assert!(importer_pme(&mut db, &cellules[..3], jour("2026-12-04"), |_| Ok(())).is_err());
+        assert_eq!(etat(&db, jour("2026-12-04")).unwrap().pme_importee_le.as_deref(), Some("2026-12-02"));
     }
 
     #[test]

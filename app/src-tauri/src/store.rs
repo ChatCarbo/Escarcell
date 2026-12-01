@@ -1186,6 +1186,18 @@ impl Store {
         Ok(())
     }
 
+    /// Statut PEA-PME d'après la liste Euronext : « declaree » pour les ISIN de la liste, « non_declaree » pour les
+    /// autres (les statuts forcés, dans une autre colonne, ne sont pas touchés).
+    pub fn appliquer_liste_pea_pme(&mut self, isins: &[String]) -> Result<(), StoreError> {
+        let tx = self.conn.transaction()?;
+        tx.execute("UPDATE instruments SET statut_pme = 'non_declaree'", [])?;
+        for i in isins {
+            tx.execute("UPDATE instruments SET statut_pme = 'declaree' WHERE isin = ?1", [i])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Toutes les valeurs du référentiel, disparues comprises.
     pub fn referentiel(&self) -> Result<Vec<LigneReferentiel>, StoreError> {
         self.lignes_referentiel("", "")

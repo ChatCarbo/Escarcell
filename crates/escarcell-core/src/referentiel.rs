@@ -194,6 +194,24 @@ pub fn lire_siic(texte: &str) -> Result<Vec<String>, String> {
     Ok(isins)
 }
 
+/// Lit la liste Euronext des sociétés qui déclarent leur éligibilité au PEA-PME (classeur ou CSV, déjà
+/// découpé en cellules). Les intitulés de colonnes pouvant changer, on retient toute cellule qui est un ISIN
+/// valide. Moins de 10 ISIN : ce n'est pas la liste attendue, elle est rejetée.
+pub fn lire_liste_pea_pme(cellules: &[Vec<String>]) -> Result<Vec<String>, String> {
+    let mut isins: Vec<String> = Vec::new();
+    for c in cellules.iter().flatten() {
+        let v = c.trim().to_ascii_uppercase();
+        if isin_valide(&v) && !isins.contains(&v) {
+            isins.push(v);
+        }
+    }
+    if isins.len() < 10 {
+        return Err("Ce fichier ne ressemble pas à la liste PEA-PME d'Euronext (moins de 10 codes ISIN).".into());
+    }
+    isins.sort();
+    Ok(isins)
+}
+
 // ---------- Recherche locale ----------
 
 /// Places de Paris d'abord, puis les autres.
@@ -702,6 +720,30 @@ mod tests {
         assert_eq!(lire_siic(t).unwrap(), vec!["FR0010040865", "FR0000121964"]);
         assert!(lire_siic("isin = \"FR0010040866\"").unwrap_err().contains("ligne 1"));
         assert!(lire_siic("").unwrap().is_empty());
+    }
+
+    #[test]
+    fn liste_pea_pme() {
+        let isins = [
+            "FR0004050250",
+            "FR0013341781",
+            "FR0000120271",
+            "FR0000120073",
+            "NL0000235190",
+            "FR0000130809",
+            "FR0010040865",
+            "FR0000121964",
+            "FR0000064578",
+            "FR0000035081",
+        ];
+        let mut l: Vec<Vec<String>> = vec![vec!["Liste des sociétés".into()], vec!["Nom".into(), "Code ISIN".into()]];
+        l.extend(isins.iter().map(|i| vec![format!("Société {i}"), format!(" {} ", i.to_lowercase())]));
+        l.push(vec!["X".into(), "FR0004050250".into()]); // doublon
+        let r = lire_liste_pea_pme(&l).unwrap();
+        assert_eq!(r.len(), 10);
+        assert!(r.contains(&"FR0004050250".to_string()));
+        assert!(lire_liste_pea_pme(&l[..5]).unwrap_err().contains("moins de 10"));
+        assert_eq!(statut_pme("FR0004050250", Some(&r)), StatutPme::Declaree);
     }
 
     #[test]

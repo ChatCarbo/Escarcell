@@ -365,6 +365,32 @@ fn enregistrer_recuperation(
     })
 }
 
+/// Profil récupéré automatiquement (secteur traduit, industrie) : enregistré seulement si l'utilisateur n'a
+/// pas saisi le sien, qui l'emporte toujours.
+fn profil_automatique(
+    db: &Store,
+    isin: &str,
+    secteur: Option<String>,
+    industrie: Option<String>,
+    jour: Date,
+) -> Resultat<()> {
+    if secteur.is_none() && industrie.is_none() {
+        return Ok(());
+    }
+    if db.profil_societe(isin).map_err(err)?.is_some_and(|p| p.source == "manuel") {
+        return Ok(());
+    }
+    let p = ProfilSociete {
+        secteur,
+        industrie,
+        pays_siege: None,
+        site: None,
+        source: "yahoo".into(),
+        maj: jour.to_string(),
+    };
+    db.enregistrer_profil_societe(isin, &p).map_err(err)
+}
+
 /// État des données automatiques affiché sur la fiche.
 #[derive(Serialize, Debug, PartialEq, Eq, Clone)]
 pub struct AutomatiqueDto {
@@ -401,9 +427,12 @@ pub async fn fiche_valeur(etat: State<'_, Etat>, isin: String, actualiser: Optio
         }),
         None => None,
     };
-    let series = match (&symbole, recuperer) {
-        (Some(s), true) => Some(recuperer_series(&etat.http, s, jour).await),
-        _ => None,
+    let (series, profil_yahoo) = match (&symbole, recuperer) {
+        (Some(s), true) => (
+            Some(recuperer_series(&etat.http, s, jour).await),
+            crate::cours::secteur_industrie(&etat.http, s).await.ok().flatten(),
+        ),
+        _ => (None, None),
     };
     let db = etat.db();
     // Cours enregistré : la liste de suivi l'utilise ensuite sans appel réseau.
@@ -411,6 +440,9 @@ pub async fn fiche_valeur(etat: State<'_, Etat>, isin: String, actualiser: Optio
         if c.devise == "EUR" {
             db.enregistrer_cotation(s, c.cours_micro, c.horodatage, &c.source).map_err(err)?;
         }
+    }
+    if let Some((secteur, industrie)) = profil_yahoo {
+        profil_automatique(&db, &isin, secteur, industrie, jour)?;
     }
     let automatique = match (&symbole, series) {
         (None, _) => AutomatiqueDto { statut: "sans_symbole", message: None, derniere_tentative: None },
@@ -704,6 +736,20 @@ mod tests {
         assert_eq!((r.statut, r.message.as_deref()), ("indisponible", Some("refus")));
         assert_eq!(construire(&db, ISIN, None).unwrap().exercices.len(), 1);
         assert!(!a_recuperer(&db, ISIN, j("2027-01-02"), false).unwrap());
+    }
+
+    #[test]
+    fn profil_automatique_sans_ecraser_la_saisie() {
+        let db = base();
+        let j = jour();
+        profil_automatique(&db, ISIN, Some("Technologie".into()), Some("Information Technology Services".into()), j)
+            .unwrap();
+        let p = db.profil_societe(ISIN).unwrap().unwrap();
+        assert_eq!((p.secteur.as_deref(), p.source.as_str()), (Some("Technologie"), "yahoo"));
+        // Saisie manuelle : une récupération ne la remplace pas.
+        profil(&db, ISIN, ProfilSociete { secteur: Some("Services".into()), ..Default::default() }, j).unwrap();
+        profil_automatique(&db, ISIN, Some("Technologie".into()), None, j).unwrap();
+        assert_eq!(db.profil_societe(ISIN).unwrap().unwrap().secteur.as_deref(), Some("Services"));
     }
 
     #[test]

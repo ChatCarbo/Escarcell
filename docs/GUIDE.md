@@ -337,7 +337,7 @@ Seules les actions cotées en euros sont gardées : les titres cotés dans une a
 
 **Éligibilité, à titre indicatif** :
 - **PEA** : « probable » quand le pays de l'ISIN fait partie de l'Espace économique européen et que la société n'est pas une foncière SIIC ; sinon « non ». Le pays de l'ISIN n'est pas forcément celui du siège social : vérifiez auprès de votre courtier.
-- **PEA-PME** : « inconnue » pour l'instant (la liste des sociétés qui se déclarent éligibles n'est pas encore lue).
+- **PEA-PME** : « déclarée » si la société figure sur la liste publiée par Euronext. Téléchargez-la sur **euronext.com/pea-pme** (fichier Excel), puis cliquez sur **importez-la…** en bas de la page. Sans cette liste, le statut est « inconnue ».
 - Cliquez sur un statut pour le corriger à la main (« oui », « non », ou « calcul » pour revenir au calcul). Une correction n'est jamais écrasée par une mise à jour de la liste.
 
 **Mettre à jour la liste** : €scarcell le propose au-delà de 30 jours, sans jamais le faire seul. Cliquez sur **Mettre à jour** en bas de la page. Une valeur qui n'est plus dans la liste reste enregistrée, marquée « absente de la liste ».
@@ -347,7 +347,8 @@ Seules les actions cotées en euros sont gardées : les titres cotés dans une a
 Cliquez sur le nom d'une valeur dans la page **Analyse des actions**, ou sur **fiche** sous une ligne du PEA ou du PEA-PME. La fiche réunit :
 - le cours, l'éligibilité indicative et votre position ;
 - la courbe des cours ;
-- le profil de la société (à saisir) ;
+- le profil de la société : secteur et industrie récupérés sur Yahoo Finance, pays du siège et site à saisir ;
+- de petites courbes du chiffre d'affaires, du bénéfice et du dividende par action ;
 - les **données fondamentales** : €scarcell les récupère sur Yahoo Finance (10 ans au plus, de nouveau après 30 jours ou avec **Actualiser**). Complétez ou corrigez-les depuis le rapport annuel de la société (montants en millions) : vos saisies l'emportent toujours. Le dividende par action est à saisir. €scarcell calcule lui-même les ratios : PER, rendement, taux de distribution, marges, dette nette, gearing, ROE, croissance sur 3 et 5 ans. Survolez un ratio pour sa définition et ses limites. « n. s. » signifie non significatif (par exemple un PER en cas de perte) ;
 - **vos notes** : votre thèse et, si vous le souhaitez, les avantages concurrentiels que vous reconnaissez à la société.
 
@@ -355,13 +356,13 @@ La fiche présente des données et des calculs : ce n'est pas un conseil en inve
 
 ### Suivre des valeurs avec vos critères
 
-La section **Suivi de mes critères** du **Tableau de bord** (repliée par défaut) évalue les règles que **vous** vous fixez. €scarcell n'en propose aucune.
+Sous la recherche de la page **Analyse des actions**, la section **Mes critères et ma liste de surveillance** évalue les règles que **vous** vous fixez, pour vous aider à choisir de nouvelles valeurs. €scarcell n'en propose aucune.
 
 1. Créez un critère : un nom, ce qu'il mesure (par exemple le PER, le rendement, l'éligibilité au PEA, ou pour le portefeuille le poids d'une ligne), une condition et un seuil. Exemple : « PER < 15 », « poids d'une ligne ≤ 10 % » sur le PEA.
-2. Ajoutez des valeurs à suivre depuis la page **Analyse des actions** (bouton **Suivre**). Vos lignes détenues apparaissent d'elles-mêmes.
+2. Ajoutez des valeurs à suivre avec le bouton **Suivre** des résultats de recherche. Une valeur que vous détenez déjà n'y figure que si vous la suivez.
 3. Le tableau affiche, pour chaque valeur et chaque critère : ✓ respecté, ✗ non respecté, — non évaluable (donnée manquante). Survolez une case pour voir la valeur mesurée.
 
-Les critères sur le portefeuille sont détaillés ligne par ligne, secteur par secteur ou pays par pays. Le tableau utilise les derniers cours enregistrés et les données déjà récupérées : ouvrez la fiche d'une valeur pour les actualiser.
+Les critères sur le portefeuille, repliés en bas de la section, sont détaillés ligne par ligne, secteur par secteur ou pays par pays ; la simulation « Si j'achète… » montre leur état avant et après un achat. Le tableau utilise les derniers cours enregistrés et les données déjà récupérées : ouvrez la fiche d'une valeur pour les actualiser.
 
 ### Simuler un achat
 

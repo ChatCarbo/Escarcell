@@ -64,6 +64,7 @@ export const api = {
   etatReferentiel: () => invoke('etat_referentiel'),
   importerReferentiel: (chemin) => invoke('importer_referentiel', { chemin }),
   telechargerReferentiel: () => invoke('telecharger_referentiel'),
+  importerListePeaPme: (chemin) => invoke('importer_liste_pea_pme', { chemin }),
   rechercherValeurs: (requete) => invoke('rechercher_valeurs', { requete }),
   // plan : 'pea' ou 'pme' ; valeur : 'oui', 'non' ou null (retour au calcul)
   forcerEligibilite: (isin, plan, valeur) => invoke('forcer_eligibilite', { isin, plan, valeur }),

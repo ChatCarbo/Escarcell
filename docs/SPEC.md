@@ -328,7 +328,7 @@ Page **Analyse des actions** : liste locale des actions cotées sur Euronext, co
 | Mise à jour | Manuelle ; suggérée au-delà de 30 jours, jamais lancée seule. Copie de sécurité avant ; compte rendu (ajoutées, modifiées, disparues, de retour, lignes ignorées). Une valeur absente est marquée disparue, jamais supprimée |
 | Recherche | Nom, mnémonique ou ISIN, sans tenir compte des accents ni des majuscules ; ISIN exact, puis mnémonique, puis nom ; places de Paris d'abord ; 50 résultats au plus |
 | PEA (indicatif) | « probable » : ISIN valide d'un pays de l'EEE (liste dans `params.rs`) hors liste des SIIC (`catalogue/siic.toml`, maintenue à la main et datée) ; « non » : SIIC ou pays hors EEE ; « inconnue » : ISIN invalide. Mention : le pays de l'ISIN n'est pas forcément celui du siège social |
-| PEA-PME (indicatif) | « déclarée » d'après la liste publique d'Euronext des sociétés qui se déclarent éligibles : pas encore lue, statut « inconnue » |
+| PEA-PME (indicatif) | « déclarée » d'après la liste publique d'Euronext des sociétés qui se déclarent éligibles (classeur Excel de euronext.com/pea-pme, dont le nom change à chaque mise à jour : **importé par l'utilisateur**) ; toute cellule qui est un ISIN valide est retenue (moins de 10 : fichier rejeté) ; « non déclarée » pour les autres valeurs ; « inconnue » tant que la liste n'est pas importée. La liste est gardée et réappliquée à chaque mise à jour du référentiel |
 | Statut forcé | « oui » ou « non » pour toutes les cotations d'un ISIN, affiché « modifié à la main » ; jamais écrasé par une mise à jour ; retour au calcul possible |
 | Lignes détenues | Rapprochées par ISIN : la recherche indique les enveloppes où la valeur est détenue |
 | Historique | **Pas d'historique Euronext** : l'export complet prévu n'existe plus (01/12/2026) et la seule source repérée est chiffrée, ce qu'€scarcell ne contourne pas. Yahoo reste la source des cours et de l'historique. La lecture d'un historique CSV et le calendrier des séances (week-ends, 1er janvier, Vendredi saint, lundi de Pâques, 1er mai, 25 et 26 décembre) restent dans le cœur, non branchés |
@@ -341,8 +341,9 @@ Ouverte depuis la page Analyse des actions (nom de la valeur) ou depuis une lign
 | Partie | Contenu |
 | :--- | :--- |
 | Aperçu | Cours (Yahoo Finance à l'ouverture, sinon dernier cours enregistré ; source et heure affichées), éligibilité indicative PEA et PEA-PME, position détenue (quantité, PRU, plus ou moins-value), courbe des cours |
-| Profil | Secteur, industrie, pays du siège social, site web : saisis à la main (`profils_societes`) |
+| Profil | Secteur (traduit) et industrie d'après la recherche Yahoo, récupérés avec les fondamentaux (même cache de 30 jours) ; pays du siège social et site web à saisir. La saisie manuelle remplace tout le profil et n'est jamais écrasée (`profils_societes`) |
 | Fondamentaux | Par exercice : chiffre d'affaires, EBITDA, résultat opérationnel, résultat net part du groupe, dette brute, trésorerie, capitaux propres, nombre moyen d'actions, dividende par action. Saisie en millions de la devise de publication. Badge de source par exercice (« Saisi », « Yahoo, le … », « Saisi + Yahoo ») |
+| Petites courbes | Chiffre d'affaires, bénéfice par action et dividende par action, du plus ancien au plus récent exercice connu (deux exercices au moins) |
 | Ratios (`escarcell-core::ratios`) | BPA, PER et rendement (au cours actuel, dernier exercice), taux de distribution, marges opérationnelle et nette, dette nette, dette nette / EBITDA, gearing, ROE, croissance annualisée sur 3 et 5 ans (chiffre d'affaires, BPA, dividende), nombre d'exercices de dividende stable ou en hausse. Info-bulle : définition, formule, limite |
 | Résultats | Valeur, « non significatif » (dénominateur nul ou négatif : perte, capitaux propres négatifs, point de départ nul) ou « indisponible » (donnée manquante, cours et comptes dans des devises différentes : pas de conversion) |
 | Sources | Les ratios ne sont jamais repris d'une source externe : seuls les chiffres bruts sont stockés (`fondamentaux`, clé isin + exercice + source). Saisie manuelle prioritaire champ par champ ; une récupération automatique ne la modifie jamais |
@@ -353,16 +354,16 @@ Ouverte depuis la page Analyse des actions (nom de la valeur) ou depuis une lign
 
 ### 5.14 Critères personnels et suivi (0.6, en cours)
 
-Section **Suivi de mes critères** du Tableau de bord, repliée par défaut (chargée à son ouverture). €scarcell ne fournit **aucun critère** : aucune règle par défaut, aucun critère créé à l'installation ni par une migration. L'utilisateur crée les siens ; l'application les évalue (`escarcell-core::criteres`, tables `criteres` et `surveillance`, migration 17).
+Section **Mes critères et ma liste de surveillance** de la page **Analyse des actions** (sous la recherche) : une aide au choix de nouvelles valeurs, pas un jugement sur les lignes détenues. €scarcell ne fournit **aucun critère** : aucune règle par défaut, aucun critère créé à l'installation ni par une migration. L'utilisateur crée les siens ; l'application les évalue (`escarcell-core::criteres`, tables `criteres` et `surveillance`, migration 17).
 
 | Règle | Fonctionnement |
 | :--- | :--- |
 | Critère | Nom libre, mesure du catalogue, opérateur (<, ≤, >, ≥, =, ≠ ; « est » ou « n'est pas » pour un texte ou un oui/non), seuil. Activable, supprimable |
 | Mesures « valeur » | PER, rendement, taux de distribution, marges opérationnelle et nette, dette nette / EBITDA, gearing, ROE, croissance sur 5 ans (chiffre d'affaires, BPA, dividende), exercices de dividende stable ou en hausse, cours, éligibilité PEA et PEA-PME, secteur, pays du siège (profil de la fiche) |
-| Mesures « portefeuille » | Poids de chaque ligne, nombre de lignes, poids de chaque secteur, poids de chaque pays ; sur le PEA, le PEA-PME ou les deux (`criteres.enveloppe`, ajout à la spécification). Secteur : celui de la fiche, sinon celui du profil du titre ; pays : celui de la ligne |
+| Mesures « portefeuille » | Partie repliée en bas de la section ; servent aussi à la simulation « Si j'achète… » (état avant et après). Poids de chaque ligne, nombre de lignes, poids de chaque secteur, poids de chaque pays ; sur le PEA, le PEA-PME ou les deux (`criteres.enveloppe`, ajout à la spécification). Secteur : celui de la fiche, sinon celui du profil du titre ; pays : celui de la ligne |
 | Résultat | Respecté, non respecté ou **non évaluable** : donnée manquante, ratio non significatif, seuil illisible ou mesure inconnue du catalogue. Une donnée manquante n'est jamais comptée comme respectée. Pour le portefeuille : respecté seulement si chaque ligne, secteur ou pays l'est ; un secteur ou un pays inconnu est non évaluable |
 | Unités | Seuils numériques en millionièmes : un pourcentage est saisi en % (5 % → 50 000), un nombre tel quel (PER 15 → 15 000 000) |
-| Tableau de suivi | Valeurs de la liste de surveillance (bouton « Suivre » de la page Analyse des actions) et lignes détenues, une colonne par critère « valeur » actif (✓, ✗, —) ; filtre « tous les critères respectés », tri par nom ou par nombre de critères respectés ; la fiche s'ouvre d'un clic. Sans appel réseau : derniers cours enregistrés (la fiche enregistre le cours qu'elle récupère) et données fondamentales déjà récupérées. Pas d'alerte de prix |
+| Tableau de suivi | Valeurs de la liste de surveillance seulement (bouton « Suivre » des résultats de recherche ; une ligne détenue y figure si elle est suivie, avec son badge), une colonne par critère « valeur » actif (✓, ✗, —) ; filtre « tous les critères respectés », tri par nom ou par nombre de critères respectés ; la fiche s'ouvre d'un clic. Sans appel réseau : derniers cours enregistrés (la fiche enregistre le cours qu'elle récupère) et données fondamentales déjà récupérées. Pas d'alerte de prix |
 | Vocabulaire | « Critère respecté » ou « non respecté » : aucun jugement sur la valeur ni sur le portefeuille |
 
 
@@ -406,7 +407,7 @@ Si l'utilisateur l'active dans Paramètres (**désactivé par défaut**, pour qu
 | GitHub (api.github.com) | Vérification des versions, si activée, ou bouton « Vérifier maintenant » | Liste des versions publiées |
 | Euronext (live.euronext.com) | Bouton « Télécharger la liste » ou « Mettre à jour » de la page Analyse des actions, jamais automatiquement | Demande de la liste des actions (format CSV) ; aucune donnée de l'utilisateur. L'application s'identifie (`escarcell/<version> (+https://github.com/ChatCarbo/Escarcell)`) |
 
-Aucune autre connexion. €scarcell communique donc avec l'extérieur pour lire des données publiques, mais **ne transmet aucune donnée de l'utilisateur**. Les pages Livrets et Tableau de bord fonctionnent hors ligne (le tableau de bord utilise les derniers cours enregistrés).
+Toutes les requêtes portent l'agent `escarcell/<version> (+https://github.com/ChatCarbo/Escarcell)` : €scarcell ne se fait jamais passer pour un navigateur (accepté par Yahoo Finance et Euronext, vérifié le 01/12/2026). Aucune autre connexion. €scarcell communique donc avec l'extérieur pour lire des données publiques, mais **ne transmet aucune donnée de l'utilisateur**. Les pages Livrets et Tableau de bord fonctionnent hors ligne (le tableau de bord utilise les derniers cours enregistrés).
 
 ---
 

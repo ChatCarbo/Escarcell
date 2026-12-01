@@ -357,8 +357,8 @@ label.bloc textarea { width: 100%; font: inherit; }
 .critere-portefeuille p { margin: 8px 0 4px; }
 .critere-portefeuille ul { margin: 0 0 8px; }
 
-.section-suivi summary { cursor: pointer; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.section-suivi summary h3 { display: inline; margin: 0; }
+.section-suivi { margin-top: 16px; }
+.section-suivi summary { cursor: pointer; }
 .bloc-suivi { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--bord); }
 .bloc-suivi h4 { margin: 0 0 8px; }
 
@@ -382,3 +382,10 @@ input.poids-cible { width: 6em; text-align: right; }
 .trace .texte-trace { fill: var(--couleur); font-size: 10px; stroke: none; }
 .trace.selectionne line, .trace.selectionne rect { filter: drop-shadow(0 0 2px var(--couleur)); }
 .apercu-trace { stroke: var(--discret); stroke-dasharray: 4 3; stroke-width: 1.5; }
+
+/* Petites courbes de la fiche (0.6) */
+.mini-courbes { display: flex; flex-wrap: wrap; gap: 16px 28px; margin: 8px 0; }
+.mini-courbe { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.mini-courbe svg { width: 160px; height: 40px; }
+.mini-courbe path { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.mini-courbe circle { fill: var(--accent); }

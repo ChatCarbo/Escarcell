@@ -243,14 +243,13 @@ fn tableau(db: &Store, jour: Date) -> Resultat<SuiviDto> {
     let (valeur, portefeuille): (Vec<Critere>, Vec<Critere>) =
         criteres.into_iter().partition(|c| c.portee == Portee::Valeur.code());
 
+    // Valeurs de la liste de surveillance seulement : le tableau aide à choisir de nouvelles valeurs (une ligne
+    // détenue y figure si elle est suivie, avec son badge).
     let suivies = db.surveillance().map_err(err)?;
-    let positions = db.toutes_positions().map_err(err)?;
-    let mut isins: Vec<String> = suivies.iter().map(|(i, _, _)| i.clone()).collect();
-    for p in positions.iter().filter(|p| p.quantite_micro > 0) {
-        if let Some(i) = &p.isin {
-            if !isins.contains(i) {
-                isins.push(i.clone());
-            }
+    let mut isins: Vec<String> = Vec::new();
+    for (i, _, _) in &suivies {
+        if !isins.contains(i) {
+            isins.push(i.clone());
         }
     }
     let mut lignes = Vec::new();
@@ -299,7 +298,7 @@ fn tableau(db: &Store, jour: Date) -> Resultat<SuiviDto> {
     Ok(SuiviDto { criteres_valeur: valeur, lignes, portefeuille: evaluations })
 }
 
-/// Tableau de suivi : valeurs de la liste de surveillance et lignes détenues, une colonne par critère
+/// Tableau de suivi : valeurs de la liste de surveillance, une colonne par critère
 /// « valeur » actif ; critères « portefeuille » évalués sur chaque ligne, secteur ou pays. Sans appel réseau :
 /// cours enregistrés et données fondamentales déjà récupérées.
 #[tauri::command]
@@ -409,14 +408,18 @@ mod tests {
         assert!(nro.suivie && nro.detenue.is_empty());
         assert_eq!(nro.etats, vec!["respecte", "non_respecte"]);
         assert_eq!(nro.mesures[1].as_deref(), Some("20000000"));
+        // TOTALENERGIES, détenue mais non suivie : absente du tableau ; suivie, elle y figure avec son badge.
+        assert!(!t.lignes.iter().any(|l| l.isin == "FR0000120271"));
+        suivre(&db, "FR0000120271", "XPAR", jour()).unwrap();
+        let t = tableau(&db, jour()).unwrap();
         let tte = t.lignes.iter().find(|l| l.isin == "FR0000120271").unwrap();
-        assert!(!tte.suivie && tte.detenue == vec!["PEA".to_string()]);
+        assert!(tte.suivie && tte.detenue == vec!["PEA".to_string()]);
         assert_eq!(tte.etats, vec!["respecte", "non_evaluable"]);
         // Critère désactivé : plus de colonne.
         let id = db.criteres().unwrap().iter().find(|c| c.mesure == "per").unwrap().id;
         db.activer_critere(id, false).unwrap();
         assert_eq!(tableau(&db, jour()).unwrap().criteres_valeur.len(), 1);
-        // Retrait de la liste : la valeur détenue reste, la valeur seulement suivie disparaît.
+        // Retrait de la liste : la valeur disparaît du tableau.
         db.retirer_surveillance("FR0004050250").unwrap();
         assert_eq!(tableau(&db, jour()).unwrap().lignes.len(), 1);
     }

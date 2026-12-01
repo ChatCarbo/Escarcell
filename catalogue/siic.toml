@@ -3,43 +3,108 @@
 # Liste maintenue à la main, utilisée par €scarcell pour l'éligibilité indicative au PEA (une SIIC est
 # marquée « non »). Seules les lignes `isin = "…"` sont lues ; un ISIN invalide fait rejeter le fichier.
 #
-# Version : 2026-12-01 — BROUILLON, À VÉRIFIER.
-# Source : liste publiée par Meilleurtaux Placement (placement.meilleurtaux.com/scpi/siic/siic-liste.html),
-# consultée le 01/12/2026. Environ 30 SIIC sont cotées à Paris : cette liste est donc incomplète.
-# À compléter et vérifier sur les documents de référence de chaque société (statut SIIC).
+# Version : 2026-12-01 — BROUILLON, À VÉRIFIER (environ 30 SIIC cotées à Paris).
+# Sources :
+#  - [M] liste publiée par Meilleurtaux Placement (placement.meilleurtaux.com/scpi/siic/siic-liste.html),
+#    consultée le 01/12/2026, ISIN compris ;
+#  - [H] liste historique des sociétés ayant opté pour le régime SIIC, avec l'année de l'option (ouvrage
+#    Springer, chapitre « French REITs », consulté le 01/12/2026) ; ISIN relevés dans la liste des actions
+#    d'Euronext du 01/12/2026. Une société a pu quitter le régime depuis : chaque ligne [H] est à vérifier
+#    sur le document d'enregistrement universel de la société (mention « régime SIIC »).
+# Une SIIC absente de cette liste est marquée « probable » à tort : le statut se corrige à la main dans €scarcell.
 
 [[siic]]
-nom = "Gecina"
+nom = "Gecina" # [M]
 isin = "FR0010040865"
 
 [[siic]]
-nom = "Unibail-Rodamco-Westfield"
+nom = "Unibail-Rodamco-Westfield" # [M]
 isin = "FR0013326246"
 
 [[siic]]
-nom = "Klépierre"
+nom = "Klépierre" # [M]
 isin = "FR0000121964"
 
 [[siic]]
-nom = "Covivio"
+nom = "Covivio" # [M]
 isin = "FR0000064578"
 
 [[siic]]
-nom = "Icade"
+nom = "Icade" # [M]
 isin = "FR0000035081"
 
 [[siic]]
-nom = "Altarea"
+nom = "Altarea" # [M]
 isin = "FR0000033219"
 
 [[siic]]
-nom = "Carmila"
+nom = "Carmila" # [M]
 isin = "FR0010828137"
 
 [[siic]]
-nom = "Mercialys"
+nom = "Mercialys" # [M]
 isin = "FR0010241638"
 
 [[siic]]
-nom = "Société de la Tour Eiffel"
+nom = "Société de la Tour Eiffel" # [M] (absente de la liste Euronext du 01/12/2026 : radiée ?)
 isin = "FR0000036816"
+
+[[siic]]
+nom = "Covivio Hotels (ex-Foncière des Murs, option 2005)" # [H]
+isin = "FR0000060303"
+
+[[siic]]
+nom = "Acanthe Développement (option 2005)" # [H]
+isin = "FR0000064602"
+
+[[siic]]
+nom = "Vitura (ex-Cegereal, option 2006)" # [H]
+isin = "FR0010309096"
+
+[[siic]]
+nom = "Immobilière Dassault (option 2006)" # [H]
+isin = "FR0000033243"
+
+[[siic]]
+nom = "Paref (option 2006)" # [H]
+isin = "FR0010263202"
+
+[[siic]]
+nom = "Argan (option 2007)" # [H]
+isin = "FR0010481960"
+
+[[siic]]
+nom = "Bleecker (option 2007)" # [H]
+isin = "FR0000062150"
+
+[[siic]]
+nom = "Atland (ex-Foncière Atland, option 2007)" # [H]
+isin = "FR0013455482"
+
+[[siic]]
+nom = "Foncière Inea (option 2007)" # [H]
+isin = "FR0010341032"
+
+[[siic]]
+nom = "SCBSM (option 2007)" # [H]
+isin = "FR0006239109"
+
+[[siic]]
+nom = "Selectirente (option 2007)" # [H]
+isin = "FR0004175842"
+
+[[siic]]
+nom = "Frey (option 2008)" # [H]
+isin = "FR0010588079"
+
+[[siic]]
+nom = "CFI - Compagnie Foncière Internationale (option 2009)" # [H]
+isin = "FR0000037475"
+
+[[siic]]
+nom = "Patrimoine et Commerce (option 2011)" # [H]
+isin = "FR0011027135"
+
+[[siic]]
+nom = "ADC SIIC (option 2004)" # [H]
+isin = "BE0974269012"

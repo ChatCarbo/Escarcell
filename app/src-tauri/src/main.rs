@@ -109,6 +109,7 @@ fn main() {
             referentiel::telecharger_referentiel,
             referentiel::rechercher_valeurs,
             referentiel::forcer_eligibilite,
+            referentiel::importer_liste_pea_pme,
             fiche::fiche_valeur,
             fiche::enregistrer_exercice,
             fiche::supprimer_exercice,

@@ -4,7 +4,10 @@
 
 use serde::Deserialize;
 
-pub const USER_AGENT: &str = concat!("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Escarcell/", env!("CARGO_PKG_VERSION"));
+/// Agent HTTP de toutes les requêtes : €scarcell s'identifie honnêtement et ne se fait jamais passer pour un
+/// navigateur (accepté par Yahoo Finance, Euronext et GitHub, vérifié le 01/12/2026).
+pub const USER_AGENT: &str =
+    concat!("escarcell/", env!("CARGO_PKG_VERSION"), " (+https://github.com/ChatCarbo/Escarcell)");
 
 pub struct Cotation {
     /// Cours en millionièmes de la devise.
@@ -41,6 +44,9 @@ struct Resultat {
     /// Secteur d'une action (en anglais), quand la source le donne.
     #[serde(default)]
     sector: Option<String>,
+    /// Industrie d'une action (en anglais), quand la source le donne.
+    #[serde(default)]
+    industry: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -306,6 +312,34 @@ pub async fn profil(http: &reqwest::Client, symbole: &str) -> Result<Option<(Str
         let secteur = if etf { None } else { q.sector.as_deref().filter(|s| !s.trim().is_empty()).map(secteur_fr) };
         (if etf { "ETF" } else { "Action" }.to_string(), secteur)
     }))
+}
+
+/// Secteur (traduit) et industrie d'une action d'après la recherche Yahoo, pour le profil de la fiche.
+/// `Ok(None)` si la source ne connaît pas exactement ce symbole ou si c'est un fonds.
+pub async fn secteur_industrie(
+    http: &reqwest::Client,
+    symbole: &str,
+) -> Result<Option<(Option<String>, Option<String>)>, String> {
+    if !symbole_valide(symbole) {
+        return Err(format!("« {symbole} » n'est pas un symbole de cotation valide"));
+    }
+    let r: Recherche = http
+        .get("https://query2.finance.yahoo.com/v1/finance/search")
+        .query(&[("q", symbole), ("quotesCount", "10"), ("newsCount", "0")])
+        .send()
+        .await
+        .map_err(|e| format!("profil injoignable ({e})"))?
+        .error_for_status()
+        .map_err(|e| format!("profil refusé ({e})"))?
+        .json()
+        .await
+        .map_err(|e| format!("profil illisible ({e})"))?;
+    let non_vide = |s: Option<String>| s.filter(|x| !x.trim().is_empty());
+    Ok(r.quotes
+        .into_iter()
+        .find(|q| q.symbol.eq_ignore_ascii_case(symbole))
+        .filter(|q| !matches!(q.quote_type.as_deref(), Some("ETF") | Some("MUTUALFUND")))
+        .map(|q| (non_vide(q.sector).map(|s| secteur_fr(&s)), non_vide(q.industry))))
 }
 
 /// Historique quotidien (`periode` : 1y, 2y, 5y…).

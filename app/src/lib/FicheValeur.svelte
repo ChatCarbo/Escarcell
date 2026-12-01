@@ -172,6 +172,22 @@
     }
   }
 
+  // Petites courbes : du plus ancien au plus récent exercice, points manquants sautés.
+  const COURBES = [
+    { titre: "Chiffre d'affaires", valeur: (e) => e.chiffre_affaires, format: (v, d) => `${millions(v)} M ${d}` },
+    { titre: 'Bénéfice par action', valeur: (e) => e.bpa.valeur, format: (v, d) => unite(v, d) },
+    { titre: 'Dividende par action', valeur: (e) => e.dpa_micro, format: (v, d) => unite(v, d) },
+  ];
+  function courbe(valeur) {
+    const pts = [...f.exercices].reverse().map((e) => ({ annee: e.annee, v: valeur(e), devise: e.devise })).filter((p) => p.v !== null && p.v !== undefined);
+    if (pts.length < 2) return null;
+    const L = 160, Hc = 40, m = 4;
+    const min = Math.min(...pts.map((p) => p.v)), max = Math.max(...pts.map((p) => p.v));
+    const x = (i) => m + (i * (L - 2 * m)) / (pts.length - 1);
+    const y = (v) => (max === min ? Hc / 2 : Hc - m - ((v - min) / (max - min)) * (Hc - 2 * m));
+    return { L, Hc, pts, d: pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(''), x, y };
+  }
+
   function eligibilite(e, plan) {
     if (!e || e.eligible === null) return 'inconnue';
     const t = plan === 'pea' ? (e.eligible ? 'probable' : 'non') : e.eligible ? 'déclarée' : 'non déclarée';
@@ -374,6 +390,22 @@
           <p title={titreRatio(f.per, AIDE.per)}>PER au cours actuel ⓘ : <b>{ratio(f.per, fois)}</b></p>
           <p title={titreRatio(f.rendement, AIDE.rendement)}>Rendement au cours actuel ⓘ : <b>{ratio(f.rendement, (v) => pct(v, 2))}</b></p>
           <p title={AIDE.dividende}>Dividende stable ou en hausse ⓘ : <b>{f.croissance.annees_dividende} exercice{f.croissance.annees_dividende > 1 ? 's' : ''}</b></p>
+        </div>
+        <div class="mini-courbes">
+          {#each COURBES as { titre, valeur, format } (titre)}
+            {@const c = courbe(valeur)}
+            {#if c}
+              {@const dernier = c.pts.at(-1)}
+              <figure class="mini-courbe">
+                <figcaption class="petit">{titre}</figcaption>
+                <svg viewBox="0 0 {c.L} {c.Hc}" role="img" aria-label="{titre} de {c.pts[0].annee} à {dernier.annee}">
+                  <path d={c.d} />
+                  {#each c.pts as p, i (p.annee)}<circle cx={c.x(i)} cy={c.y(p.v)} r="2"><title>{p.annee} : {format(p.v, p.devise)}</title></circle>{/each}
+                </svg>
+                <span class="petit discret">{c.pts[0].annee} → {dernier.annee} : {format(dernier.v, dernier.devise)}</span>
+              </figure>
+            {/if}
+          {/each}
         </div>
         <p title={AIDE.tcac}>
           Croissance annualisée ⓘ — chiffre d'affaires : {ratio(f.croissance.ca_3, (v) => pct(v, 1))} sur 3 ans, {ratio(f.croissance.ca_5, (v) => pct(v, 1))} sur 5 ans ;
