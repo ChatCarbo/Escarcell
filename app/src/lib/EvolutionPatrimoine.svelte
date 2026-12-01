@@ -16,7 +16,7 @@
 
   const PERIODES = [['1a', '1 an'], ['3a', '3 ans'], ['5a', '5 ans'], ['tout', 'Tout']];
   const NOMS = { PEA: 'PEA', PEA_PME: 'PEA-PME' };
-  const L = 720, H = 240, G = 64, D = 12, HAUT = 12, BAS = 28;
+  const L = 1000, H = 300, G = 72, D = 16, HAUT = 12, BAS = 28;
 
   async function charger(fn = () => api.evolutionPatrimoine(periode)) {
     try {
@@ -73,8 +73,10 @@
 
   const etiquettes = $derived.by(() => {
     if (!e || !echelle) return [];
-    const pas = Math.max(1, Math.ceil(e.dates.length / 8));
-    return e.dates.map((d, i) => ({ i, d })).filter(({ i }) => i % pas === 0 || i === e.dates.length - 1);
+    // Graduations régulières comptées depuis le dernier mois : il est toujours affiché, sans chevaucher son voisin.
+    const n = e.dates.length;
+    const pas = Math.max(1, Math.ceil(n / 8));
+    return e.dates.map((d, i) => ({ i, d })).filter(({ i }) => (n - 1 - i) % pas === 0);
   });
 
   function survoler(ev) {
@@ -133,7 +135,7 @@
         <text x={G - 6} y={echelle.y(v) + 4} text-anchor="end" class="axe">{affichage.masquer ? '' : `${Math.round(v / 100).toLocaleString('fr-FR')} €`}</text>
       {/each}
       {#each etiquettes as { i, d } (i)}
-        <text x={echelle.x(i)} y={H - 8} text-anchor="middle" class="axe">{moisCourt(d)}</text>
+        <text x={echelle.x(i)} y={H - 8} text-anchor={i === e.dates.length - 1 && e.dates.length > 1 ? 'end' : i === 0 ? 'start' : 'middle'} class="axe">{moisCourt(d)}</text>
       {/each}
       {#each e.series as s (s.cle)}
         <path d={chemin(s.valeurs)} fill="none" stroke={s.couleur} stroke-width="2" />
