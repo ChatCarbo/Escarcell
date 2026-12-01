@@ -4,6 +4,7 @@
   import { euros, pct, microVersTexte, versCents } from './format.js';
   import { affichage } from './affichage.svelte.js';
   import Graphique from './Graphique.svelte';
+  import { ouvrirLien } from './liens.js';
 
   // Fiche d'une valeur : des faits et des calculs, jamais un conseil.
   // outilsTrace : outils de tracé sur la courbe (fiche ouverte depuis la page Analyse des actions).
@@ -314,7 +315,7 @@
         {#if f.profil}
           <p>
             {[f.profil.secteur, f.profil.industrie, f.profil.pays_siege].filter(Boolean).join(' · ') || '—'}
-            {#if f.profil.site}<br /><a href={f.profil.site} target="_blank" rel="noreferrer">{f.profil.site}</a>{/if}
+            {#if f.profil.site}<br /><a href={f.profil.site} onclick={(e) => ouvrirLien(e, f.profil.site)}>{f.profil.site}</a>{/if}
           </p>
           <p class="petit discret">{f.profil.source === 'manuel' ? 'Saisi' : 'Yahoo'}, le {dateFr(f.profil.maj)}</p>
         {:else}

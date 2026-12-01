@@ -1,2 +1,0 @@
-faaacf6b3db322505e8a0b784d0477c7fc5df2ad59b5fdcfdb6f2ad412a5be4a  Escarcell_0.4.0_x64_en-US.msi
-0a33b59f6593ecaf2b3ed613d7f8525454c44a0165b728a299379a937db45884  Escarcell_0.4.0_x64-setup.exe

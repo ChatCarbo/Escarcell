@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { getVersion } from '@tauri-apps/api/app';
   import { api } from './lib/api.js';
+  import { ouvrirLien } from './lib/liens.js';
   import { affichage } from './lib/affichage.svelte.js';
   import Tableau from './pages/Tableau.svelte';
   import Livrets from './pages/Livrets.svelte';
@@ -66,7 +67,7 @@
     {#if maj && !majFermee}
       <p class="message ok bandeau-maj">
         €scarcell {maj.derniere_version} est disponible (vous avez la {maj.version_actuelle}).
-        <a href={maj.url} target="_blank" rel="noreferrer">Voir la nouvelle version</a>
+        <a href={maj.url} onclick={(e) => ouvrirLien(e, maj.url)}>Voir la nouvelle version</a>
         <button class="discret" onclick={() => (majFermee = true)} aria-label="Fermer">✕</button>
       </p>
     {/if}

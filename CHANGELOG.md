@@ -14,6 +14,7 @@ Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaqu
 - €scarcell s'identifie sous son nom auprès de Yahoo Finance et d'Euronext (plus d'agent de navigateur).
 - Liste des SIIC complétée (24 sociétés, à vérifier).
 - Lignes du PEA et du PEA-PME : signalées « non éligible (indicatif) » d'après le référentiel.
+- Liens (nouvelle version, notes de version, site d'une société) : ouverts dans le navigateur par défaut, et non plus dans la fenêtre d'€scarcell.
 - Base de données : schéma version 19 (référentiel des valeurs, données fondamentales, critères et liste de surveillance, plan de versements, tracés).
 
 ## 0.5.0 — 01/12/2026

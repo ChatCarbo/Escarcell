@@ -1,4 +1,5 @@
 <script>
+  import { ouvrirLien } from '../lib/liens.js';
   import { onMount } from 'svelte';
   import { open, save } from '@tauri-apps/plugin-dialog';
   import { api } from '../lib/api.js';
@@ -331,7 +332,7 @@
   {#if maj}
     {#if maj.disponible}
       <p class="message ok">€scarcell {maj.derniere_version} est disponible (vous avez la {maj.version_actuelle}).
-        Téléchargez-la depuis la page <a href={maj.url} target="_blank" rel="noreferrer">de la version</a>.</p>
+        Téléchargez-la depuis la page <a href={maj.url} onclick={(e) => ouvrirLien(e, maj.url)}>de la version</a>.</p>
     {:else}
       <p class="message">Vous avez la dernière version ({maj.version_actuelle}).</p>
     {/if}
