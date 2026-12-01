@@ -12,6 +12,7 @@ use crate::cours::{
     coter, dividendes, eligibilite_pea, est_isin, historique, pays_par_place, rechercher, rechercher_titres,
     symbole_valide,
 };
+use crate::enveloppe::Enveloppe;
 use crate::store::{Position, Store};
 use crate::Etat;
 use escarcell_core::analyse::{analyser, Tendance, TypeNiveau};
@@ -190,10 +191,14 @@ fn ligne(db: &Store, p: Position, jour: Date) -> Resultat<LigneDto> {
     })
 }
 
-/// Calcul du portefeuille à partir de la base (sans accès réseau).
-pub fn calculer(db: &Store, jour: Date) -> Resultat<PortefeuilleDto> {
-    let lignes =
-        db.positions().map_err(err)?.into_iter().map(|p| ligne(db, p, jour)).collect::<Resultat<Vec<LigneDto>>>()?;
+/// Calcul du portefeuille d'une enveloppe à partir de la base (sans accès réseau).
+pub fn calculer(db: &Store, env: Enveloppe, jour: Date) -> Resultat<PortefeuilleDto> {
+    let lignes = db
+        .positions(env.code())
+        .map_err(err)?
+        .into_iter()
+        .map(|p| ligne(db, p, jour))
+        .collect::<Resultat<Vec<LigneDto>>>()?;
     let somme = |f: fn(&LigneDto) -> i64| lignes.iter().map(f).sum::<i64>();
     let investi = somme(|l: &LigneDto| l.investi_cents);
     let valeur = somme(|l: &LigneDto| l.valeur_cents);
@@ -220,13 +225,13 @@ pub fn calculer(db: &Store, jour: Date) -> Resultat<PortefeuilleDto> {
     })
 }
 
-pub fn portefeuille(etat: &Etat) -> Resultat<PortefeuilleDto> {
-    calculer(&etat.db(), crate::commands::aujourd_hui())
+pub fn portefeuille(etat: &Etat, env: Enveloppe) -> Resultat<PortefeuilleDto> {
+    calculer(&etat.db(), env, crate::commands::aujourd_hui())
 }
 
-/// Valeur, plus-value latente et dividendes nets annuels du PEA, pour le tableau de bord.
-pub fn totaux(etat: &Etat) -> Resultat<(Money, Money, Money)> {
-    let p = portefeuille(etat)?;
+/// Valeur, plus-value latente et dividendes nets annuels d'une enveloppe, pour le tableau de bord.
+pub fn totaux(etat: &Etat, env: Enveloppe) -> Resultat<(Money, Money, Money)> {
+    let p = portefeuille(etat, env)?;
     Ok((Money::from_cents(p.valeur_cents), Money::from_cents(p.pv_cents), Money::from_cents(p.div_net_cents)))
 }
 
@@ -244,8 +249,14 @@ async fn actualiser_dividendes(etat: &Etat, symbole: &str, forcer: bool) -> Resu
 }
 
 #[tauri::command]
-pub fn positions(etat: State<'_, Etat>) -> Resultat<PortefeuilleDto> {
-    portefeuille(&etat)
+pub fn positions(etat: State<'_, Etat>, enveloppe: Option<String>) -> Resultat<PortefeuilleDto> {
+    portefeuille(&etat, Enveloppe::lire(enveloppe.as_deref())?)
+}
+
+/// Enveloppe d'une ligne existante.
+fn enveloppe_de(etat: &Etat, id: i64) -> Resultat<Enveloppe> {
+    let p = etat.db().toutes_positions().map_err(err)?.into_iter().find(|p| p.id == id).ok_or("Ligne introuvable.")?;
+    Enveloppe::lire(Some(&p.enveloppe))
 }
 
 #[derive(Deserialize)]
@@ -261,6 +272,9 @@ pub struct SaisieLigne {
     pub pru_micro: i64,
     #[serde(default)]
     pub pays: Option<String>,
+    /// « PEA » (par défaut) ou « PEA_PME ».
+    #[serde(default)]
+    pub enveloppe: Option<String>,
 }
 
 /// Code pays saisi : deux lettres, en majuscules.
@@ -273,13 +287,15 @@ fn code_pays(p: Option<String>) -> Option<String> {
 #[tauri::command]
 pub async fn ajouter_position(etat: State<'_, Etat>, saisie: SaisieLigne) -> Resultat<PortefeuilleDto> {
     verifier_saisie(saisie.quantite_micro, saisie.pru_micro)?;
+    let env = Enveloppe::lire(saisie.enveloppe.as_deref())?;
     let id = saisie.identifiant.trim().to_uppercase();
     if id.is_empty() {
         return Err("Indiquez un ISIN ou un mnémonique.".into());
     }
     let isin = est_isin(&id).then(|| id.clone());
     if let Some(i) = &isin {
-        if etat.db().positions().map_err(err)?.iter().any(|p| p.journal && p.isin.as_deref() == Some(i.as_str())) {
+        if etat.db().toutes_positions().map_err(err)?.iter().any(|p| p.journal && p.isin.as_deref() == Some(i.as_str()))
+        {
             return Err("Ce titre est suivi par les opérations importées : ajoutez l'achat par un import CSV.".into());
         }
     }
@@ -304,8 +320,9 @@ pub async fn ajouter_position(etat: State<'_, Etat>, saisie: SaisieLigne) -> Res
     if let Some(c) = &cotation {
         if c.devise != "EUR" {
             return Err(format!(
-                "{symbole} est coté en {} : un PEA ne contient que des titres cotés en euros.",
-                c.devise
+                "{symbole} est coté en {} : un {} ne contient que des titres cotés en euros.",
+                c.devise,
+                env.libelle()
             ));
         }
     }
@@ -313,6 +330,7 @@ pub async fn ajouter_position(etat: State<'_, Etat>, saisie: SaisieLigne) -> Res
         let db = etat.db();
         db.ajouter_position(&Position {
             id: 0,
+            enveloppe: env.code().into(),
             isin,
             symbole: symbole.clone(),
             nom,
@@ -327,7 +345,7 @@ pub async fn ajouter_position(etat: State<'_, Etat>, saisie: SaisieLigne) -> Res
         }
     }
     let _ = actualiser_dividendes(&etat, &symbole, false).await;
-    portefeuille(&etat)
+    portefeuille(&etat, env)
 }
 
 #[tauri::command]
@@ -339,9 +357,10 @@ pub fn modifier_position(
     pays: Option<String>,
 ) -> Resultat<PortefeuilleDto> {
     verifier_saisie(quantite_micro, pru_micro)?;
+    let env = enveloppe_de(&etat, id)?;
     {
         let db = etat.db();
-        let p = db.positions().map_err(err)?.into_iter().find(|p| p.id == id).ok_or("Ligne introuvable.")?;
+        let p = db.toutes_positions().map_err(err)?.into_iter().find(|p| p.id == id).ok_or("Ligne introuvable.")?;
         // Ligne calculée par le journal : seul le pays se modifie, la quantité et le PRU viennent des opérations.
         if p.journal && (p.quantite_micro != quantite_micro || p.pru_micro != pru_micro) {
             return Err("Cette ligne est calculée à partir des opérations importées : sa quantité et son PRU \
@@ -350,14 +369,15 @@ pub fn modifier_position(
         }
         db.modifier_position(id, quantite_micro, pru_micro, code_pays(pays).as_deref()).map_err(err)?;
     }
-    portefeuille(&etat)
+    portefeuille(&etat, env)
 }
 
 #[tauri::command]
 pub fn supprimer_position(etat: State<'_, Etat>, id: i64) -> Resultat<PortefeuilleDto> {
+    let env = enveloppe_de(&etat, id)?;
     {
         let mut db = etat.db();
-        let journal = db.positions().map_err(err)?.into_iter().any(|p| p.id == id && p.journal);
+        let journal = db.toutes_positions().map_err(err)?.into_iter().any(|p| p.id == id && p.journal);
         // Ligne du journal : ses achats et ventes sont supprimés avec elle (sinon elle reviendrait au prochain calcul).
         if journal {
             db.supprimer_ligne_journal(id).map_err(err)?;
@@ -365,7 +385,7 @@ pub fn supprimer_position(etat: State<'_, Etat>, id: i64) -> Resultat<Portefeuil
             db.supprimer_position(id).map_err(err)?;
         }
     }
-    portefeuille(&etat)
+    portefeuille(&etat, env)
 }
 
 #[derive(Serialize)]
@@ -374,18 +394,19 @@ pub struct Actualisation {
     pub erreurs: Vec<String>,
 }
 
-/// Met à jour le cours (et, une fois par jour, les dividendes) de chaque ligne.
-/// Les erreurs sont rendues sans bloquer les autres lignes.
+/// Met à jour le cours (et, une fois par jour, les dividendes) de chaque ligne du PEA et du PEA-PME, puis rend le
+/// portefeuille de l'enveloppe affichée. Les erreurs sont rendues sans bloquer les autres lignes.
 #[tauri::command]
-pub async fn actualiser_cours(etat: State<'_, Etat>) -> Resultat<Actualisation> {
-    let mut symboles: Vec<String> = etat.db().positions().map_err(err)?.into_iter().map(|p| p.symbole).collect();
+pub async fn actualiser_cours(etat: State<'_, Etat>, enveloppe: Option<String>) -> Resultat<Actualisation> {
+    let env = Enveloppe::lire(enveloppe.as_deref())?;
+    let mut symboles: Vec<String> = etat.db().toutes_positions().map_err(err)?.into_iter().map(|p| p.symbole).collect();
     symboles.sort();
     symboles.dedup();
     let mut erreurs = Vec::new();
     for s in symboles {
         match coter(&etat.http, &s).await {
             Ok(c) if c.devise != "EUR" => {
-                erreurs.push(format!("{s} : coté en {}, un PEA ne contient que des titres cotés en euros", c.devise))
+                erreurs.push(format!("{s} : coté en {}, un PEA ne contient que des titres cotés en euros", c.devise));
             }
             Ok(c) => {
                 if let Err(e) = etat.db().enregistrer_cotation(&s, c.cours_micro, c.horodatage, c.source) {
@@ -406,17 +427,31 @@ pub async fn actualiser_cours(etat: State<'_, Etat>) -> Resultat<Actualisation> 
             }
         }
     }
-    Ok(Actualisation { portefeuille: portefeuille(&etat)?, erreurs })
+    // Relevé de valeur du jour (évolution du patrimoine), seulement si chaque ligne a un cours.
+    let jour = crate::commands::aujourd_hui().to_string();
+    for e in [Enveloppe::Pea, Enveloppe::PeaPme] {
+        let p = portefeuille(&etat, e)?;
+        if !p.lignes.is_empty() && p.lignes.iter().all(|l| l.cours_micro.is_some()) {
+            let _ = etat.db().enregistrer_valorisation(&jour, e.code(), p.valeur_cents.max(0), "auto");
+        }
+    }
+    Ok(Actualisation { portefeuille: portefeuille(&etat, env)?, erreurs })
 }
 
 /// Saisie manuelle d'un cours, quand Yahoo Finance ne trouve pas le titre.
 #[tauri::command]
-pub fn saisir_cours(etat: State<'_, Etat>, symbole: String, cours_micro: i64) -> Resultat<PortefeuilleDto> {
+pub fn saisir_cours(
+    etat: State<'_, Etat>,
+    symbole: String,
+    cours_micro: i64,
+    enveloppe: Option<String>,
+) -> Resultat<PortefeuilleDto> {
+    let env = Enveloppe::lire(enveloppe.as_deref())?;
     if cours_micro <= 0 || cours_micro > PRIX_MAX_MICRO {
         return Err("Le cours doit être compris entre 0 et 1 000 000 €.".into());
     }
     etat.db().enregistrer_cotation(&symbole, cours_micro, maintenant(), "saisie manuelle").map_err(err)?;
-    portefeuille(&etat)
+    portefeuille(&etat, env)
 }
 
 #[derive(Serialize)]

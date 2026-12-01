@@ -5,6 +5,7 @@
   import { exporterCsv, exporterImage, eurosCsv } from '../lib/export.js';
   import Donut from '../lib/Donut.svelte';
   import MonEpargne from '../lib/MonEpargne.svelte';
+  import EvolutionPatrimoine from '../lib/EvolutionPatrimoine.svelte';
   import { affichage } from '../lib/affichage.svelte.js';
 
   let tdb = $state(null);
@@ -104,6 +105,8 @@
       {/each}
     </section>
   {/if}
+
+  <EvolutionPatrimoine />
 
   <div bind:this={racine}><Donut titre="Répartition par enveloppe" parts={tdb.par_enveloppe} /></div>
 

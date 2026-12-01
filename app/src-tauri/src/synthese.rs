@@ -10,6 +10,7 @@ use escarcell_core::{Money, Rate};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::enveloppe::Enveloppe;
 use crate::store::Store;
 use crate::Etat;
 
@@ -27,6 +28,10 @@ const MONTANT: &str = "precaution.montant_cents";
 const NB_MOIS: &str = "precaution.mois";
 const VERSEMENTS_PEA: &str = "pea.versements_cents";
 const OUVERTURE_PEA: &str = "pea.ouverture";
+const VERSEMENTS_PME: &str = "pea_pme.versements_cents";
+const OUVERTURE_PME: &str = "pea_pme.ouverture";
+/// Plafond des versements du PEA et du PEA-PME ensemble.
+pub const PLAFOND_CUMUL: Money = Money::from_cents(22_500_000);
 const SEUIL_ETF: &str = "diversification.part_etf_large_micro";
 const SEUIL_ACTIONS: &str = "diversification.actions_min";
 const SEUIL_SECTEURS: &str = "diversification.secteurs_min";
@@ -48,6 +53,11 @@ pub struct ReglagesSynthese {
     /// Total des versements sur le PEA, saisi (prioritaire sur le journal des opérations).
     pub pea_versements_cents: Option<i64>,
     pub pea_ouverture: Option<String>,
+    /// Total des versements bruts sur le PEA-PME, saisi.
+    #[serde(default)]
+    pub pea_pme_versements_cents: Option<i64>,
+    #[serde(default)]
+    pub pea_pme_ouverture: Option<String>,
     pub seuil_part_etf_large_micro: i64,
     pub seuil_actions_min: u32,
     pub seuil_secteurs_min: u32,
@@ -62,6 +72,8 @@ pub(crate) fn lire_reglages(db: &Store) -> Resultat<ReglagesSynthese> {
         mois: entier(db, NB_MOIS)?.map(|m| m.clamp(1, 12) as u8).unwrap_or(3),
         pea_versements_cents: entier(db, VERSEMENTS_PEA)?,
         pea_ouverture: db.parametre(OUVERTURE_PEA).map_err(err)?,
+        pea_pme_versements_cents: entier(db, VERSEMENTS_PME)?,
+        pea_pme_ouverture: db.parametre(OUVERTURE_PME).map_err(err)?,
         seuil_part_etf_large_micro: entier(db, SEUIL_ETF)?.unwrap_or(d.part_etf_large.micro()),
         seuil_actions_min: entier(db, SEUIL_ACTIONS)?.map(|v| v as u32).unwrap_or(d.actions_min),
         seuil_secteurs_min: entier(db, SEUIL_SECTEURS)?.map(|v| v as u32).unwrap_or(d.secteurs_min),
@@ -98,6 +110,20 @@ fn ecrire_reglages(db: &Store, r: &ReglagesSynthese, jour: escarcell_core::Date)
             return Err("La date d'ouverture du PEA doit être comprise entre juillet 1992 et aujourd'hui.".into());
         }
     }
+    if let Some(v) = r.pea_pme_versements_cents {
+        if !(0..=PLAFOND_CUMUL.cents()).contains(&v) {
+            return Err("Les versements sur un PEA-PME vont de 0 à 225 000 €.".into());
+        }
+        if r.pea_versements_cents.unwrap_or(0) + v > PLAFOND_CUMUL.cents() {
+            return Err("Les versements du PEA et du PEA-PME ne peuvent pas dépasser 225 000 € au total.".into());
+        }
+    }
+    if let Some(d) = &r.pea_pme_ouverture {
+        let d: escarcell_core::Date = d.parse().map_err(|_| "Date d'ouverture invalide.".to_string())?;
+        if d > jour || d < escarcell_core::Date::new(2014, 3, 5).expect("date") {
+            return Err("La date d'ouverture du PEA-PME doit être comprise entre mars 2014 et aujourd'hui.".into());
+        }
+    }
     let taux_ok = |v: i64| (0..=1_000_000).contains(&v);
     if !taux_ok(r.seuil_part_etf_large_micro) || !taux_ok(r.seuil_poids_max_micro) {
         return Err("Les seuils en pourcentage vont de 0 à 100 %.".into());
@@ -117,6 +143,8 @@ fn ecrire_reglages(db: &Store, r: &ReglagesSynthese, jour: escarcell_core::Date)
     ecrire(NB_MOIS, Some(r.mois.to_string()))?;
     ecrire(VERSEMENTS_PEA, r.pea_versements_cents.map(|v| v.to_string()))?;
     ecrire(OUVERTURE_PEA, r.pea_ouverture.clone())?;
+    ecrire(VERSEMENTS_PME, r.pea_pme_versements_cents.map(|v| v.to_string()))?;
+    ecrire(OUVERTURE_PME, r.pea_pme_ouverture.clone())?;
     ecrire(SEUIL_ETF, Some(r.seuil_part_etf_large_micro.to_string()))?;
     ecrire(SEUIL_ACTIONS, Some(r.seuil_actions_min.to_string()))?;
     ecrire(SEUIL_SECTEURS, Some(r.seuil_secteurs_min.to_string()))?;
@@ -218,6 +246,14 @@ pub struct SyntheseDto {
     pub livrets_detenus: usize,
     pub deplacements: Vec<DeplacementDto>,
     pub pea_valeur_cents: i64,
+    /// PEA-PME : versements bruts (saisis ou des opérations), et s'il est détenu (lignes ou compte).
+    pub pea_pme_versements_cents: Option<i64>,
+    pub pea_pme_versements_source: Option<&'static str>,
+    pub pea_pme_detenu: bool,
+    /// Plafonds : PEA + PEA-PME (225 000 €) et capacités restantes (versements inconnus comptés pour 0).
+    pub plafond_cumul_cents: i64,
+    pub reste_pea_cents: i64,
+    pub reste_pme_cents: i64,
     pub diversification: Option<DiversificationDto>,
     pub titres: Vec<TitreDto>,
     pub reglages: ReglagesSynthese,
@@ -255,12 +291,18 @@ pub fn calculer(
         }
         _ => None,
     };
-    let journal = db.versements_pea().map_err(err)?;
-    let (versements, source) = match (r.pea_versements_cents, journal) {
-        (Some(v), _) => (Some(v), Some("saisie")),
-        (None, j) if j > 0 => (Some(j), Some("operations")),
-        _ => (None, None),
+    let (versements, source) = match crate::enveloppe::versements(db, Enveloppe::Pea)? {
+        Some((v, s)) => (Some(v), Some(s)),
+        None => (None, None),
     };
+    let (versements_pme, source_pme) = match crate::enveloppe::versements(db, Enveloppe::PeaPme)? {
+        Some((v, s)) => (Some(v), Some(s)),
+        None => (None, None),
+    };
+    let plafonds = crate::enveloppe::plafonds(db, crate::commands::aujourd_hui())?;
+    let pme_detenu = versements_pme.is_some()
+        || !db.positions(Enveloppe::PeaPme.code()).map_err(err)?.is_empty()
+        || db.comptes().map_err(err)?.iter().any(|c| c.type_ == Enveloppe::PeaPme.code());
 
     let etats: Vec<EtatLivret> = livrets
         .iter()
@@ -344,6 +386,12 @@ pub fn calculer(
         livrets_detenus: livrets.len(),
         deplacements,
         pea_valeur_cents: valeur_pea.cents(),
+        pea_pme_versements_cents: versements_pme,
+        pea_pme_versements_source: source_pme,
+        pea_pme_detenu: pme_detenu,
+        plafond_cumul_cents: PLAFOND_CUMUL.cents(),
+        reste_pea_cents: plafonds.reste_pea.cents(),
+        reste_pme_cents: plafonds.reste_pme.cents(),
         diversification,
         titres,
         reglages: r,
@@ -365,7 +413,7 @@ pub fn synthese_epargne(etat: State<'_, Etat>) -> Resultat<SyntheseDto> {
             )
         })
         .collect();
-    let pf = crate::portefeuille::portefeuille(&etat)?;
+    let pf = crate::portefeuille::portefeuille(&etat, Enveloppe::Pea)?;
     let lignes: Vec<(String, String, Money)> =
         pf.lignes.iter().map(|l| (l.symbole.clone(), l.nom.clone(), Money::from_cents(l.valeur_cents))).collect();
     calculer(&etat.db(), &livrets, &lignes)
@@ -460,6 +508,20 @@ mod tests {
         assert!(essai(&|r| r.mois = 13).is_err());
         assert!(essai(&|r| r.pea_versements_cents = Some(15_000_001)).is_err());
         assert!(essai(&|r| r.pea_ouverture = Some("2030-01-01".into())).is_err());
+        // PEA-PME : 225 000 € au plus, et PEA + PEA-PME 225 000 € au total.
+        assert!(essai(&|r| r.pea_pme_versements_cents = Some(22_500_001)).is_err());
+        assert!(essai(&|r| {
+            r.pea_versements_cents = Some(15_000_000);
+            r.pea_pme_versements_cents = Some(7_500_001);
+        })
+        .unwrap_err()
+        .contains("225 000"));
+        assert!(essai(&|r| {
+            r.pea_versements_cents = Some(15_000_000);
+            r.pea_pme_versements_cents = Some(7_500_000);
+        })
+        .is_ok());
+        assert!(essai(&|r| r.pea_pme_ouverture = Some("2013-01-01".into())).is_err());
         assert!(essai(&|r| r.seuil_poids_max_micro = 1_000_001).is_err());
         assert!(essai(&|r| r.seuil_secteurs_min = 0).is_err());
         // Supprimer l'objectif efface aussi le montant.
@@ -476,7 +538,7 @@ mod tests {
     #[test]
     fn versements_du_journal() {
         let mut db = Store::en_memoire().unwrap();
-        db.ajouter_dividende("2026-01-02", None, "X", 100, "x").unwrap(); // ouvre le compte PEA
+        db.ajouter_dividende("PEA", "2026-01-02", None, "X", 100, "x").unwrap(); // ouvre le compte PEA
         let pea = db.comptes().unwrap()[0].id;
         db.ajouter_operation(&crate::store::Operation {
             id: 0,

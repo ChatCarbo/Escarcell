@@ -3,7 +3,8 @@
   import { api } from './api.js';
   import { microVersTexte } from './format.js';
 
-  let { chemin, analyse, fini, fermer } = $props();
+  let { chemin, analyse, fini, fermer, enveloppe = 'PEA' } = $props();
+  const nomEnv = $derived(enveloppe === 'PEA_PME' ? 'PEA-PME' : 'PEA');
 
   let supprimerAbsentes = $state(false);
   let enCours = $state(false);
@@ -27,7 +28,7 @@
     enCours = true;
     erreur = null;
     try {
-      const r = await api.importerPositions(chemin, supprimerAbsentes);
+      const r = await api.importerPositions(chemin, supprimerAbsentes, enveloppe);
       fini(r);
     } catch (e) {
       erreur = String(e);
@@ -76,7 +77,7 @@
     <div class="champs absentes-import">
       <label class="case">
         <input type="checkbox" bind:checked={supprimerAbsentes} />
-        <span>Supprimer aussi {analyse.absentes.length > 1 ? `les ${analyse.absentes.length} lignes` : 'la ligne'} du PEA absente{analyse.absentes.length > 1 ? 's' : ''} de ce fichier : {analyse.absentes.join(', ')}</span>
+        <span>Supprimer aussi {analyse.absentes.length > 1 ? `les ${analyse.absentes.length} lignes` : 'la ligne'} du {nomEnv} absente{analyse.absentes.length > 1 ? 's' : ''} de ce fichier : {analyse.absentes.join(', ')}</span>
       </label>
     </div>
   {/if}
@@ -84,7 +85,7 @@
   {#if erreur}<p class="message alerte">{erreur}</p>{/if}
   <div class="actions">
     <button class="principal" onclick={importer} disabled={enCours || aEcrire === 0}>
-      {enCours ? 'Import…' : aEcrire === 0 ? 'PEA déjà à jour' : 'Importer'}
+      {enCours ? 'Import…' : aEcrire === 0 ? `${nomEnv} déjà à jour` : 'Importer'}
     </button>
     <button onclick={fermer}>Annuler</button>
   </div>

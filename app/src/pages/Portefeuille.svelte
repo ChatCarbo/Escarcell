@@ -11,6 +11,10 @@
   import RetraitPea from '../lib/RetraitPea.svelte';
   import Repartition from '../lib/Repartition.svelte';
 
+  // Enveloppe affichée : 'PEA' ou 'PEA_PME' (même moteur, lignes séparées).
+  let { enveloppe = 'PEA' } = $props();
+  const nomEnv = $derived(enveloppe === 'PEA_PME' ? 'PEA-PME' : 'PEA');
+
 
   let pf = $state(null);
   let erreurs = $state([]);
@@ -107,7 +111,7 @@
     if (chargement || !pf?.lignes.length) return;
     chargement = true;
     try {
-      const r = await api.actualiserCours();
+      const r = await api.actualiserCours(enveloppe);
       pf = r.portefeuille;
       erreurs = r.erreurs;
     } catch (e) {
@@ -120,7 +124,7 @@
   async function charger() {
     erreurs = [];
     try {
-      pf = await api.positions();
+      pf = await api.positions(enveloppe);
       evenements = await api.evenements();
     } catch (e) {
       erreurs = [String(e)];
@@ -152,7 +156,7 @@
     erreurs = [];
     messageExport = '';
     lectureImport = true;
-    const r = await essayer(() => api.analyserFichier(chemin));
+    const r = await essayer(() => api.analyserFichier(chemin, enveloppe));
     lectureImport = false;
     if (r) importEnCours = { chemin, genre: r.genre, positions: r.positions };
   }
@@ -176,7 +180,7 @@
     chargement = true;
     try {
       const t = choisi;
-      pf = await api.ajouterPosition({ identifiant: t.isin ?? t.symbole, symbole: t.symbole, nom: t.nom, quantite_micro, pru_micro });
+      pf = await api.ajouterPosition({ identifiant: t.isin ?? t.symbole, symbole: t.symbole, nom: t.nom, quantite_micro, pru_micro, enveloppe });
       saisie = { quantite: '', pru: '' };
       recherche = '';
       detail = t.symbole;
@@ -215,7 +219,7 @@
   async function enregistrerCoursManuel() {
     const c = versMicro(coursManuel.valeur);
     if (!c || c <= 0) return (erreurs = ['Cours invalide.']);
-    const r = await essayer(() => api.saisirCours(coursManuel.symbole, c));
+    const r = await essayer(() => api.saisirCours(coursManuel.symbole, c, enveloppe));
     if (r) {
       pf = r;
       coursManuel = null;
@@ -253,13 +257,13 @@
     lignes.push(['Total', '', '', '', '', '', '', eurosCsv(pf.valeur_cents), eurosCsv(pf.investi_cents), eurosCsv(pf.pv_cents),
       microCsv(pf.pv_micro * 100, 2), '', '', microCsv(pf.div_rendement_micro * 100, 2), eurosCsv(pf.div_brut_cents), '',
       eurosCsv(pf.div_net_cents), '']);
-    const chemin = await essayer(() => exporterCsv('escarcell-pea', entetes, lignes));
+    const chemin = await essayer(() => exporterCsv(enveloppe === 'PEA_PME' ? 'escarcell-pea-pme' : 'escarcell-pea', entetes, lignes));
     if (chemin) messageExport = `Export enregistré : ${chemin}`;
   }
 </script>
 
 <header class="entete">
-  <h1>PEA</h1>
+  <h1>{nomEnv}</h1>
   <div class="boutons">
     <button onclick={choisirImport} disabled={lectureImport}>{lectureImport ? 'Lecture du fichier…' : 'Importer…'}</button>
     <button onclick={exporter} disabled={!pf?.lignes.length}>Exporter en CSV</button>
@@ -272,15 +276,22 @@
   <ImportPortefeuille
     chemin={importEnCours.chemin}
     analyse={importEnCours.positions}
+    {enveloppe}
     fermer={() => (importEnCours = null)}
     fini={(r) => importTermine(`Import terminé : ${r.positions.compteurs.nouvelles} ligne(s) ajoutée(s), ${r.positions.compteurs.mises_a_jour} mise(s) à jour${r.supprimees ? `, ${r.supprimees} supprimée(s)` : ''}. Copie de sécurité : ${r.sauvegarde}`)}
   />
+{:else if importEnCours?.genre === 'operations' && enveloppe === 'PEA_PME'}
+  <p class="message alerte">
+    Ce fichier est un historique d'opérations : son import n'est possible que pour le PEA et les livrets, depuis la
+    page PEA. Pour le PEA-PME, importez l'export du portefeuille (photo des lignes).
+    <button class="discret" onclick={() => (importEnCours = null)}>Fermer</button>
+  </p>
 {:else if importEnCours?.genre === 'operations' || importEnCours?.genre === 'releve'}
   <ImportOperations
     chemin={importEnCours.chemin}
     releve={importEnCours.genre === 'releve'}
     fermer={() => importTermine('')}
-    fini={async () => { pf = await api.positions(); actualiser(); }}
+    fini={async () => { pf = await api.positions(enveloppe); actualiser(); }}
   />
 {/if}
 
@@ -478,11 +489,11 @@
   {/if}
 
   {#if pf.lignes.length}
-    <Repartition {pf} />
+    <Repartition {pf} {enveloppe} />
   {/if}
 
   {#if pf.lignes.length}
-    <CalendrierDividendes {pf} />
-    <RetraitPea />
+    <CalendrierDividendes {pf} {enveloppe} />
+    <RetraitPea {enveloppe} />
   {/if}
 {/if}

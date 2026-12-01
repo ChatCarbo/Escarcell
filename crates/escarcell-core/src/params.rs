@@ -94,6 +94,25 @@ pub mod embarque {
             plafond: Money::from_euros(10_000),
         }
     }
+
+    /// Plafonds de versements du PEA et du PEA-PME (sur les versements bruts cumulés, pas sur la valeur).
+    /// Depuis la loi PACTE (22/05/2019) : PEA 150 000 € ; PEA + PEA-PME 225 000 € au total, le PEA restant
+    /// limité à 150 000 €. Avant : PEA-PME plafonné à 75 000 €, séparément du PEA.
+    /// Sources : service-public.gouv.fr F2385 (vérifié le 20/02/2026), Code monétaire et financier
+    /// art. L221-30 et L221-32-1.
+    pub fn plafonds_pea() -> PlafondsPea {
+        PlafondsPea {
+            pea: Series::new(vec![(Date::ymd(2014, 1, 1), Money::from_euros(150_000))]),
+            cumul: Series::new(vec![(Date::ymd(2019, 5, 24), Money::from_euros(225_000))]),
+        }
+    }
+}
+
+/// Plafonds de versements : PEA seul, et PEA + PEA-PME ensemble.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlafondsPea {
+    pub pea: Series<Money>,
+    pub cumul: Series<Money>,
 }
 
 #[cfg(test)]

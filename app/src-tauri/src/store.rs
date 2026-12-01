@@ -193,6 +193,17 @@ CREATE TABLE interets_releves (
     PRIMARY KEY (compte_id, annee)
 );
 "#,
+    r#"
+-- Version 0.5 : relevés de valeur du PEA et du PEA-PME (évolution du patrimoine). « auto » : enregistré à
+-- l'actualisation des cours ; « saisie » : valeur passée saisie par l'utilisateur, jamais remplacée par « auto ».
+CREATE TABLE valorisations (
+    date         TEXT NOT NULL,
+    enveloppe    TEXT NOT NULL CHECK (enveloppe IN ('PEA', 'PEA_PME')),
+    valeur_cents INTEGER NOT NULL CHECK (valeur_cents >= 0),
+    origine      TEXT NOT NULL CHECK (origine IN ('auto', 'saisie')),
+    PRIMARY KEY (date, enveloppe)
+);
+"#,
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -224,10 +235,17 @@ pub struct Operation {
     pub libelle: Option<String>,
 }
 
-/// Ligne du PEA.
+fn pea() -> String {
+    "PEA".into()
+}
+
+/// Ligne du PEA ou du PEA-PME.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Position {
     pub id: i64,
+    /// « PEA » ou « PEA_PME ».
+    #[serde(default = "pea")]
+    pub enveloppe: String,
     pub isin: Option<String>,
     pub symbole: String,
     pub nom: String,
@@ -406,7 +424,7 @@ impl Store {
         tx.execute_batch(
             "DELETE FROM operations; DELETE FROM imports; DELETE FROM positions; \
              DELETE FROM comptes; DELETE FROM cours; DELETE FROM parametres; \
-             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements;",
+             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations;",
         )?;
         tx.commit()?;
         self.conn.execute_batch("VACUUM;")?;
@@ -516,22 +534,29 @@ impl Store {
         Ok(())
     }
 
-    /// Lignes du PEA. Les colonnes `enveloppe` (toujours « PEA ») et `devise` (toujours « EUR ») sont
-    /// conservées dans la base pour la compatibilité des sauvegardes, mais ne sont plus lues.
-    pub fn positions(&self) -> Result<Vec<Position>, StoreError> {
+    /// Lignes d'une enveloppe (« PEA » ou « PEA_PME »). La colonne `devise` (toujours « EUR ») est conservée
+    /// pour la compatibilité des sauvegardes, mais n'est plus lue.
+    pub fn positions(&self, enveloppe: &str) -> Result<Vec<Position>, StoreError> {
+        Ok(self.toutes_positions()?.into_iter().filter(|p| p.enveloppe == enveloppe).collect())
+    }
+
+    /// Lignes du PEA et du PEA-PME.
+    pub fn toutes_positions(&self) -> Result<Vec<Position>, StoreError> {
         let mut st = self.conn.prepare(
-            "SELECT id, isin, symbole, nom, quantite_micro, pru_micro, pays, journal FROM positions WHERE enveloppe = 'PEA' ORDER BY nom, id",
+            "SELECT id, enveloppe, isin, symbole, nom, quantite_micro, pru_micro, pays, journal FROM positions
+             WHERE enveloppe IN ('PEA', 'PEA_PME') ORDER BY nom, id",
         )?;
         let rows = st.query_map([], |r| {
             Ok(Position {
                 id: r.get(0)?,
-                isin: r.get(1)?,
-                symbole: r.get(2)?,
-                nom: r.get(3)?,
-                quantite_micro: r.get(4)?,
-                pru_micro: r.get(5)?,
-                pays: r.get(6)?,
-                journal: r.get::<_, i64>(7)? != 0,
+                enveloppe: r.get(1)?,
+                isin: r.get(2)?,
+                symbole: r.get(3)?,
+                nom: r.get(4)?,
+                quantite_micro: r.get(5)?,
+                pru_micro: r.get(6)?,
+                pays: r.get(7)?,
+                journal: r.get::<_, i64>(8)? != 0,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -540,8 +565,8 @@ impl Store {
     pub fn ajouter_position(&self, p: &Position) -> Result<i64, StoreError> {
         self.conn.execute(
             "INSERT INTO positions (enveloppe, isin, symbole, nom, quantite_micro, pru_micro, pays, devise, journal)
-             VALUES ('PEA', ?1, ?2, ?3, ?4, ?5, ?6, 'EUR', ?7)",
-            params![p.isin, p.symbole, p.nom, p.quantite_micro, p.pru_micro, p.pays, p.journal as i64],
+             VALUES (?8, ?1, ?2, ?3, ?4, ?5, ?6, 'EUR', ?7)",
+            params![p.isin, p.symbole, p.nom, p.quantite_micro, p.pru_micro, p.pays, p.journal as i64, p.enveloppe],
         )?;
         Ok(self.conn.last_insert_rowid())
     }
@@ -738,8 +763,8 @@ impl Store {
         for (_, p) in ecrites {
             tx.execute(
                 "INSERT INTO positions (enveloppe, isin, symbole, nom, quantite_micro, pru_micro, pays, devise, journal)
-                 VALUES ('PEA', ?1, ?2, ?3, ?4, ?5, ?6, 'EUR', 0)",
-                params![p.isin, p.symbole, p.nom, p.quantite_micro, p.pru_micro, p.pays],
+                 VALUES (?7, ?1, ?2, ?3, ?4, ?5, ?6, 'EUR', 0)",
+                params![p.isin, p.symbole, p.nom, p.quantite_micro, p.pru_micro, p.pays, p.enveloppe],
             )?;
         }
         tx.commit()?;
@@ -801,25 +826,30 @@ impl Store {
 
     /// Total des versements enregistrés dans le PEA (opérations de type versement).
     pub fn versements_pea(&self) -> Result<i64, StoreError> {
+        self.versements_plan("PEA")
+    }
+
+    /// Total des versements bruts enregistrés dans un plan (« PEA » ou « PEA_PME »).
+    pub fn versements_plan(&self, type_compte: &str) -> Result<i64, StoreError> {
         Ok(self.conn.query_row(
             "SELECT COALESCE(SUM(o.montant_cents), 0) FROM operations o JOIN comptes c ON c.id = o.compte_id
-             WHERE c.type = 'PEA' AND o.type = 'VERSEMENT'",
-            [],
+             WHERE c.type = ?1 AND o.type = 'VERSEMENT'",
+            [type_compte],
             |r| r.get(0),
         )?)
     }
 
     // ---------- Dividendes encaissés ----------
 
-    /// Dividendes encaissés dans le PEA, par date.
-    pub fn dividendes_percus(&self) -> Result<Vec<DividendePercu>, StoreError> {
+    /// Dividendes encaissés dans un plan (« PEA » ou « PEA_PME »), par date.
+    pub fn dividendes_percus(&self, type_compte: &str) -> Result<Vec<DividendePercu>, StoreError> {
         let mut st = self.conn.prepare(
             "SELECT o.id, o.date, o.isin, o.symbole, o.montant_cents, o.libelle
              FROM operations o JOIN comptes c ON c.id = o.compte_id
-             WHERE c.type = 'PEA' AND o.type = 'DIVIDENDE' AND o.montant_cents IS NOT NULL
+             WHERE c.type = ?1 AND o.type = 'DIVIDENDE' AND o.montant_cents IS NOT NULL
              ORDER BY o.date, o.id",
         )?;
-        let rows = st.query_map([], |r| {
+        let rows = st.query_map([type_compte], |r| {
             Ok(DividendePercu {
                 id: r.get(0)?,
                 date: r.get(1)?,
@@ -832,9 +862,11 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Enregistre un dividende encaissé (montant net) ; le compte PEA est ouvert s'il n'existe pas.
+    /// Enregistre un dividende encaissé (montant net) dans un plan (« PEA » ou « PEA_PME ») ; le compte est
+    /// ouvert s'il n'existe pas.
     pub fn ajouter_dividende(
         &mut self,
+        type_compte: &str,
         date: &str,
         isin: Option<&str>,
         symbole: &str,
@@ -843,16 +875,19 @@ impl Store {
     ) -> Result<i64, StoreError> {
         let tx = self.conn.transaction()?;
         let compte: Option<i64> = tx
-            .query_row("SELECT id FROM comptes WHERE type = 'PEA' AND cloture IS NULL ORDER BY id LIMIT 1", [], |r| {
-                r.get(0)
-            })
+            .query_row(
+                "SELECT id FROM comptes WHERE type = ?1 AND cloture IS NULL ORDER BY id LIMIT 1",
+                [type_compte],
+                |r| r.get(0),
+            )
             .optional()?;
         let compte = match compte {
             Some(id) => id,
             None => {
+                let nom = if type_compte == "PEA_PME" { "PEA-PME" } else { "PEA" };
                 tx.execute(
-                    "INSERT INTO comptes (nom, type, etablissement, produit, ouverture) VALUES ('PEA', 'PEA', '', NULL, ?1)",
-                    [date],
+                    "INSERT INTO comptes (nom, type, etablissement, produit, ouverture) VALUES (?1, ?2, '', NULL, ?3)",
+                    params![nom, type_compte, date],
                 )?;
                 tx.last_insert_rowid()
             }
@@ -901,6 +936,37 @@ impl Store {
         }
         tx.execute("DELETE FROM positions WHERE id = ?1", [id])?;
         tx.commit()?;
+        Ok(())
+    }
+
+    /// Enregistre la valeur d'une enveloppe à une date. Une valeur « auto » ne remplace jamais une valeur saisie.
+    pub fn enregistrer_valorisation(
+        &self,
+        date: &str,
+        enveloppe: &str,
+        valeur_cents: i64,
+        origine: &str,
+    ) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT INTO valorisations (date, enveloppe, valeur_cents, origine) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(date, enveloppe) DO UPDATE SET valeur_cents = excluded.valeur_cents, origine = excluded.origine
+             WHERE valorisations.origine = 'auto' OR excluded.origine = 'saisie'",
+            params![date, enveloppe, valeur_cents, origine],
+        )?;
+        Ok(())
+    }
+
+    /// Relevés de valeur du PEA et du PEA-PME : (date, enveloppe, valeur en centimes, origine), par date.
+    pub fn valorisations(&self) -> Result<Vec<(String, String, i64, String)>, StoreError> {
+        let mut st = self
+            .conn
+            .prepare("SELECT date, enveloppe, valeur_cents, origine FROM valorisations ORDER BY date, enveloppe")?;
+        let lignes = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        Ok(lignes.collect::<Result<_, _>>()?)
+    }
+
+    pub fn supprimer_valorisation(&self, date: &str, enveloppe: &str) -> Result<(), StoreError> {
+        self.conn.execute("DELETE FROM valorisations WHERE date = ?1 AND enveloppe = ?2", params![date, enveloppe])?;
         Ok(())
     }
 
@@ -998,6 +1064,7 @@ mod tests {
         let pid = s
             .ajouter_position(&Position {
                 id: 0,
+                enveloppe: "PEA".into(),
                 isin: Some("FR001400U5Q4".into()),
                 symbole: "DCAM.PA".into(),
                 nom: "Amundi PEA Monde".into(),
@@ -1008,8 +1075,8 @@ mod tests {
             })
             .unwrap();
         s.modifier_position(pid, 150_000_000, 5_600_000, Some("FR")).unwrap();
-        assert_eq!(s.positions().unwrap()[0].quantite_micro, 150_000_000);
-        assert_eq!(s.positions().unwrap()[0].pays.as_deref(), Some("FR"));
+        assert_eq!(s.positions("PEA").unwrap()[0].quantite_micro, 150_000_000);
+        assert_eq!(s.positions("PEA").unwrap()[0].pays.as_deref(), Some("FR"));
         let mut s = s;
         s.remplacer_dividendes("DCAM.PA", &[("2026-05-20".into(), 1_200_000)]).unwrap();
         assert_eq!(s.dividendes("DCAM.PA").unwrap().len(), 1);
@@ -1083,7 +1150,7 @@ mod tests {
         )
         .unwrap();
         let s = Store::initialiser(conn).unwrap();
-        let lignes = s.positions().unwrap();
+        let lignes = s.positions("PEA").unwrap();
         assert_eq!(lignes.len(), 1);
         assert_eq!(lignes[0].symbole, "MC.PA");
         assert_eq!(s.parametre("retenue.US").unwrap(), None);

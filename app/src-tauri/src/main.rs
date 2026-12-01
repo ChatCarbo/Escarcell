@@ -5,9 +5,11 @@ mod calendrier;
 mod chiffrement;
 mod commands;
 mod cours;
+mod enveloppe;
 mod import;
 mod import_pea;
 mod livrets;
+mod patrimoine;
 mod portefeuille;
 mod reglages;
 mod repartition;
@@ -94,6 +96,9 @@ fn main() {
             import_pea::analyser_fichier,
             calendrier::calendrier_dividendes,
             synthese::synthese_epargne,
+            patrimoine::evolution_patrimoine,
+            patrimoine::ajouter_valorisation,
+            patrimoine::supprimer_valorisation,
             repartition::repartition_pea,
             repartition::definir_reglages_repartition,
             repartition::definir_ventilation,

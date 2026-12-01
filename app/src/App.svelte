@@ -12,6 +12,7 @@
     { id: 'tableau', libelle: 'Tableau de bord' },
     { id: 'livrets', libelle: 'Livrets' },
     { id: 'pea', libelle: 'PEA' },
+    { id: 'pea_pme', libelle: 'PEA-PME' },
   ];
   let version = $state('');
 
@@ -72,7 +73,9 @@
     {:else if page === 'livrets'}
       <Livrets />
     {:else if page === 'pea'}
-      <Portefeuille />
+      {#key page}<Portefeuille enveloppe="PEA" />{/key}
+    {:else if page === 'pea_pme'}
+      {#key page}<Portefeuille enveloppe="PEA_PME" />{/key}
     {:else if page === 'parametres'}
       <Parametres />
     {/if}

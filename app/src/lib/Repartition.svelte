@@ -7,7 +7,7 @@
   import { euros, pct, versCents, pctVersMicro } from './format.js';
 
   // pf : portefeuille ; la répartition est recalculée à chaque mise à jour.
-  let { pf } = $props();
+  let { pf, enveloppe = 'PEA' } = $props();
 
   const PALETTE = ['#10B981', '#38BDF8', '#FBBF24', '#0284C7', '#34D399', '#F97316', '#8B5CF6'];
   const RESERVES = ['Inconnu', 'Non ventilé'];
@@ -39,7 +39,7 @@
   async function charger() {
     const n = ++demande;
     try {
-      const d = await api.repartitionPea();
+      const d = await api.repartitionPea(enveloppe);
       if (n !== demande) return;
       const premier = !r;
       r = d;
@@ -138,7 +138,7 @@
           partsCible.push({ categorie: l.categorie, part_micro: m });
         }
       }
-      await api.definirReglagesRepartition(reglages(partsCible));
+      await api.definirReglagesRepartition(reglages(partsCible), enveloppe);
       messageCible = vider ? 'Cible supprimée.' : 'Cible enregistrée.';
       await charger();
       if (vider) preparerCible();
@@ -155,8 +155,8 @@
     try {
       // Les frais et la tolérance saisis servent au calcul : on les enregistre d'abord.
       const existante = r.reglages.cibles.find((c) => c.axe === axe);
-      await api.definirReglagesRepartition(reglages(existante?.parts ?? null));
-      proposition = await api.proposerReequilibrage(m, avecVentes);
+      await api.definirReglagesRepartition(reglages(existante?.parts ?? null), enveloppe);
+      proposition = await api.proposerReequilibrage(m, avecVentes, enveloppe);
       await charger();
     } catch (e) {
       erreurProposition = String(e?.message ?? e);
@@ -169,7 +169,7 @@
       const autres = r.reglages.masquer_non_classes.filter((a) => a !== axe);
       const existante = r.reglages.cibles.find((c) => c.axe === axe);
       const reg = { ...reglages(existante?.parts ?? null), axe: r.reglages.axe, masquer_non_classes: masquer ? [...autres, axe] : autres };
-      await api.definirReglagesRepartition(reg);
+      await api.definirReglagesRepartition(reg, enveloppe);
       await charger();
     } catch (e) {
       erreur = String(e?.message ?? e);
@@ -394,7 +394,7 @@
               <li class="attention">Aucune ligne détenue pour : {proposition.sans_titre.join(', ')}. Choisissez vous-même un titre et ajoutez-le au PEA.</li>
             {/if}
             {#if proposition.depasse_plafond}
-              <li class="attention">Ce versement ferait dépasser le plafond de 150 000 € de versements du PEA.</li>
+              <li class="attention">Ce versement ferait dépasser le plafond de versements (PEA : 150 000 € ; PEA et PEA-PME ensemble : 225 000 €).</li>
             {/if}
             {#if avecVentes}
               <li>Une vente dans le PEA, sans retrait, n'est pas imposée. En revanche, un retrait avant 5 ans entraîne la clôture du plan.</li>

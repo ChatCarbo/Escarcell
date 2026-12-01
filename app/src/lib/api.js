@@ -13,12 +13,13 @@ export const api = {
   conseilLivret: (typeLivret, sens, date, montantCents) => invoke('conseil_livret', { typeLivret, sens, date, montantCents }),
   repartirLivrets: (sens, montantCents) => invoke('repartir_livrets', { sens, montantCents }),
   // PEA : suivi de lignes
-  positions: () => invoke('positions'),
+  // enveloppe : 'PEA' (par défaut) ou 'PEA_PME'.
+  positions: (enveloppe = 'PEA') => invoke('positions', { enveloppe }),
   ajouterPosition: (saisie) => invoke('ajouter_position', { saisie }),
   modifierPosition: (id, quantiteMicro, pruMicro, pays) => invoke('modifier_position', { id, quantiteMicro, pruMicro, pays }),
   supprimerPosition: (id) => invoke('supprimer_position', { id }),
-  actualiserCours: () => invoke('actualiser_cours'),
-  saisirCours: (symbole, coursMicro) => invoke('saisir_cours', { symbole, coursMicro }),
+  actualiserCours: (enveloppe = 'PEA') => invoke('actualiser_cours', { enveloppe }),
+  saisirCours: (symbole, coursMicro, enveloppe = 'PEA') => invoke('saisir_cours', { symbole, coursMicro, enveloppe }),
   chercherTitres: (requete) => invoke('chercher_titres', { requete }),
   analyseTitre: (symbole, periode, intervalle) => invoke('analyse_titre', { symbole, periode, intervalle }),
   retenues: () => invoke('retenues'),
@@ -48,24 +49,32 @@ export const api = {
   enregistrerCorrespondance: (nom, colonnes) => invoke('enregistrer_correspondance', { nom, colonnes }),
   supprimerCorrespondance: (nom) => invoke('supprimer_correspondance', { nom }),
   enregistrerModele: (chemin) => invoke('enregistrer_modele', { chemin }),
-  calendrierDividendes: (annee) => invoke('calendrier_dividendes', { annee: annee ?? null }),
-  enregistrerDividende: (symbole, date, montantCents) => invoke('enregistrer_dividende', { symbole, date, montantCents }),
+  calendrierDividendes: (annee, enveloppe = 'PEA') => invoke('calendrier_dividendes', { annee: annee ?? null, enveloppe }),
+  enregistrerDividende: (symbole, date, montantCents, enveloppe = 'PEA') =>
+    invoke('enregistrer_dividende', { symbole, date, montantCents, enveloppe }),
   ignorerDividende: (symbole, date) => invoke('ignorer_dividende', { symbole, date }),
   supprimerDividende: (id) => invoke('supprimer_dividende', { id }),
   syntheseEpargne: () => invoke('synthese_epargne'),
-  repartitionPea: () => invoke('repartition_pea'),
-  definirReglagesRepartition: (reglages) => invoke('definir_reglages_repartition', { reglages }),
+  // Évolution du patrimoine : periode '1a', '3a', '5a' ou 'tout'.
+  evolutionPatrimoine: (periode) => invoke('evolution_patrimoine', { periode }),
+  ajouterValorisation: (date, enveloppe, valeurCents, periode) =>
+    invoke('ajouter_valorisation', { date, enveloppe, valeurCents, periode }),
+  supprimerValorisation: (date, enveloppe, periode) => invoke('supprimer_valorisation', { date, enveloppe, periode }),
+  repartitionPea: (enveloppe = 'PEA') => invoke('repartition_pea', { enveloppe }),
+  definirReglagesRepartition: (reglages, enveloppe = 'PEA') => invoke('definir_reglages_repartition', { reglages, enveloppe }),
   definirVentilation: (symbole, axe, parts) => invoke('definir_ventilation', { symbole, axe, parts }),
-  proposerReequilibrage: (montantCents, avecVentes) => invoke('proposer_reequilibrage', { montantCents, avecVentes }),
-  donneesRetraitPea: () => invoke('donnees_retrait_pea'),
+  proposerReequilibrage: (montantCents, avecVentes, enveloppe = 'PEA') =>
+    invoke('proposer_reequilibrage', { montantCents, avecVentes, enveloppe }),
+  donneesRetraitPea: (enveloppe = 'PEA') => invoke('donnees_retrait_pea', { enveloppe }),
   simulerRetraitPea: (demande) => invoke('simuler_retrait_pea', { demande }),
   reglagesSynthese: () => invoke('reglages_synthese'),
   definirReglagesSynthese: (reglages) => invoke('definir_reglages_synthese', { reglages }),
   masquerMontants: () => invoke('masquer_montants'),
   definirMasquage: (masquer) => invoke('definir_masquage', { masquer }),
   corrigerTitre: (symbole, secteur, etfLarge) => invoke('corriger_titre', { symbole, secteur: secteur ?? null, etfLarge: etfLarge ?? null }),
-  analyserFichier: (chemin) => invoke('analyser_fichier', { chemin }),
-  importerPositions: (chemin, supprimerAbsentes) => invoke('importer_positions', { chemin, supprimerAbsentes: !!supprimerAbsentes }),
+  analyserFichier: (chemin, enveloppe = 'PEA') => invoke('analyser_fichier', { chemin, enveloppe }),
+  importerPositions: (chemin, supprimerAbsentes, enveloppe = 'PEA') =>
+    invoke('importer_positions', { chemin, supprimerAbsentes: !!supprimerAbsentes, enveloppe }),
 };
 
 export const TYPES = {
@@ -73,6 +82,7 @@ export const TYPES = {
   LDDS: 'LDDS',
   LEP: 'LEP',
   PEA: 'PEA',
+  PEA_PME: 'PEA-PME',
 };
 
 /** Pays des sociétés (retenue à la source sur les dividendes), dans l'ordre de l'écran Paramètres. */

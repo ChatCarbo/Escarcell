@@ -7,7 +7,7 @@
   let s = $state(null);
   let erreur = $state(null);
   let editionObjectif = $state(null); // { methode, montant, mois }
-  let editionVersements = $state(null); // { versements, ouverture }
+  let editionVersements = $state(null); // { plan: 'pea' | 'pea_pme', versements, ouverture }
   let detail = $state(false);
 
   const METHODES = { montant: 'Montant fixe', revenu: 'Mois de revenu', depenses: 'Mois de dépenses' };
@@ -43,7 +43,12 @@
     const texte = editionVersements.versements.trim();
     const v = texte === '' ? null : versCents(texte);
     if (texte !== '' && (v === null || v < 0)) return (erreur = 'Indiquez un montant en euros.');
-    enregistrer({ pea_versements_cents: v, pea_ouverture: editionVersements.ouverture || null });
+    const o = editionVersements.ouverture || null;
+    enregistrer(
+      editionVersements.plan === 'pea_pme'
+        ? { pea_pme_versements_cents: v, pea_pme_ouverture: o }
+        : { pea_versements_cents: v, pea_ouverture: o },
+    );
   }
 
   async function corriger(t, modif) {
@@ -110,7 +115,7 @@
       <!-- PEA : plafond de versements -->
       <div class="fait">
         <span class="etiquette">PEA</span>
-        {#if editionVersements}
+        {#if editionVersements?.plan === 'pea'}
           <div class="champs edition-objectif">
             <label>Total versé depuis l'ouverture (€)<input inputmode="decimal" bind:value={editionVersements.versements} placeholder="vide : d'après les opérations" /></label>
             <label>Date d'ouverture<input type="date" bind:value={editionVersements.ouverture} /></label>
@@ -124,12 +129,42 @@
           <span>
             <b>{pct(s.pea_part_plafond_micro, 0)}</b> du plafond de versements ({euros(s.pea_plafond_cents)}), soit {euros(s.pea_versements_cents)}
             {s.pea_versements_source === 'saisie' ? '(montant saisi)' : "(d'après les opérations enregistrées)"}.
-            <button class="lien" onclick={() => (editionVersements = { versements: s.reglages.pea_versements_cents === null ? '' : euroTexte(s.reglages.pea_versements_cents), ouverture: s.reglages.pea_ouverture ?? '' })}>Modifier</button>
+            <button class="lien" onclick={() => (editionVersements = { plan: 'pea', versements: s.reglages.pea_versements_cents === null ? '' : euroTexte(s.reglages.pea_versements_cents), ouverture: s.reglages.pea_ouverture ?? '' })}>Modifier</button>
           </span>
         {:else}
-          <span>Total des versements inconnu (les exports de portefeuille ne le donnent pas). <button class="lien" onclick={() => (editionVersements = { versements: '', ouverture: s.reglages.pea_ouverture ?? '' })}>Le renseigner</button></span>
+          <span>Total des versements inconnu (les exports de portefeuille ne le donnent pas). <button class="lien" onclick={() => (editionVersements = { plan: 'pea', versements: '', ouverture: s.reglages.pea_ouverture ?? '' })}>Le renseigner</button></span>
         {/if}
       </div>
+
+      <!-- PEA-PME : versements et plafond commun de 225 000 € -->
+      {#if s.pea_pme_detenu || editionVersements?.plan === 'pea_pme'}
+        <div class="fait">
+          <span class="etiquette">PEA-PME</span>
+          {#if editionVersements?.plan === 'pea_pme'}
+            <div class="champs edition-objectif">
+              <label>Total versé depuis l'ouverture (€)<input inputmode="decimal" bind:value={editionVersements.versements} placeholder="vide : d'après les opérations" /></label>
+              <label>Date d'ouverture<input type="date" bind:value={editionVersements.ouverture} /></label>
+            </div>
+            <div class="actions">
+              <button class="principal" onclick={enregistrerVersements}>Enregistrer</button>
+              <button onclick={() => (editionVersements = null)}>Annuler</button>
+            </div>
+          {:else}
+            {@const total = (s.pea_versements_cents ?? 0) + (s.pea_pme_versements_cents ?? 0)}
+            <div class="jauge" title="Versements PEA + PEA-PME / plafond commun de 225 000 €"><div style:width={largeur((total / s.plafond_cumul_cents) * 1e6)}></div></div>
+            <span>
+              {#if s.pea_pme_versements_cents !== null}
+                {euros(s.pea_pme_versements_cents)} versés {s.pea_pme_versements_source === 'saisie' ? '(montant saisi)' : "(d'après les opérations enregistrées)"} ;
+              {:else}
+                Versements inconnus ;
+              {/if}
+              avec le PEA, <b>{euros(total)}</b> sur le plafond commun de {euros(s.plafond_cumul_cents)}.
+              Encore possible : {euros(s.reste_pme_cents)} sur le PEA-PME, {euros(s.reste_pea_cents)} sur le PEA.
+              <button class="lien" onclick={() => (editionVersements = { plan: 'pea_pme', versements: s.reglages.pea_pme_versements_cents === null ? '' : euroTexte(s.reglages.pea_pme_versements_cents), ouverture: s.reglages.pea_pme_ouverture ?? '' })}>{s.pea_pme_versements_cents === null ? 'Renseigner' : 'Modifier'}</button>
+            </span>
+          {/if}
+        </div>
+      {/if}
 
       <!-- Livrets : répartition par taux -->
       <div class="fait">

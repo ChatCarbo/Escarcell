@@ -36,6 +36,7 @@
 
 ### Tableau de bord
 - **Mon épargne** : épargne de précaution par rapport à votre objectif, versements du PEA par rapport au plafond de 150 000 €, livrets bien ou mal répartis selon leur taux, composition et diversification du PEA. Des faits vérifiables, chacun avec sa règle, pas de conseil.
+- **Évolution du patrimoine** mois par mois (livrets, PEA, PEA-PME), sans aucune valeur inventée.
 - Patrimoine suivi, intérêts estimés de l'année, plus-value latente, dividendes nets des 12 derniers mois, répartition par enveloppe.
 - **À venir** : détachements de dividendes et assemblées générales des 45 prochains jours.
 - **Masquer les montants** en un clic, pour partager une capture d'écran.
@@ -137,7 +138,7 @@ Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€sca
 | Version | Contenu |
 | :--- | :--- |
 | **0.4** (publiée) | Imports, relevés de livret, synthèse « Mon épargne », calendrier des dividendes, répartition et rééquilibrage, simulation d'un retrait, sauvegarde chiffrée, nouveau nom |
-| 0.5 | PEA-PME (plafond partagé de 225 000 €), import des relevés PDF, évolution du patrimoine |
+| 0.5 | PEA-PME (plafond partagé de 225 000 €), évolution du patrimoine |
 | 0.6 | Recherche d'actions, outils de tracé sur les graphiques |
 | 0.7 à 0.9 | Tests renforcés, PER (intérêt de défiscaliser selon la tranche d'imposition) |
 | 1.0 | Version Android et tutoriel |
@@ -156,8 +157,8 @@ docs/                   Documentation
 
 ```sh
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo test                       # cœur de calcul : 159 tests, sans réseau
-cd app/src-tauri && cargo test   # application : 51 tests
+cargo test                       # cœur de calcul : 169 tests, sans réseau
+cd app/src-tauri && cargo test   # application : 55 tests
 cd .. && npm install && npm run tauri dev
 ```
 

@@ -8,6 +8,7 @@ use escarcell_core::{Date, Money};
 use serde::Serialize;
 use tauri::State;
 
+use crate::enveloppe::Enveloppe;
 use crate::store::Operation;
 use crate::Etat;
 
@@ -131,7 +132,7 @@ pub struct TableauDeBord {
     pub livrets_cents: i64,
     pub interets_estimes_cents: i64,
     pub pv_latente_cents: i64,
-    /// Dividendes annuels estimés du PEA, nets de retenues.
+    /// Dividendes annuels estimés du PEA et du PEA-PME, nets de retenues.
     pub dividendes_nets_cents: i64,
     pub par_enveloppe: Vec<Part>,
     pub comptes: Vec<LigneCompte>,
@@ -144,6 +145,7 @@ fn libelle_enveloppe(t: &str) -> &'static str {
         "LDDS" => "LDDS",
         "LEP" => "LEP",
         "PEA" => "PEA",
+        "PEA_PME" => "PEA-PME",
         _ => "Autre",
     }
 }
@@ -154,6 +156,7 @@ fn couleur_enveloppe(t: &str) -> &'static str {
         "LDDS" => "#0284C7",
         "LEP" => "#34D399",
         "PEA" => "#10B981",
+        "PEA_PME" => "#8B5CF6",
         _ => "#94A3B8",
     }
 }
@@ -189,20 +192,24 @@ pub fn tableau_de_bord(etat: State<'_, Etat>) -> Resultat<TableauDeBord> {
         });
     }
 
-    // PEA : suivi de lignes, sans établissement.
-    let (valeur_pea, pv_pea, dividendes_nets) = crate::portefeuille::totaux(&etat)?;
-    if valeur_pea > Money::ZERO {
-        pv_latente += pv_pea;
-        par_env.insert(libelle_enveloppe("PEA"), (valeur_pea, couleur_enveloppe("PEA")));
-        lignes.push(LigneCompte {
-            // Identifiant négatif : il ne peut pas se confondre avec un compte de livret (l'interface s'en sert
-            // comme clé de liste).
-            id: -1,
-            nom: "PEA".into(),
-            type_: "PEA".into(),
-            valeur_cents: valeur_pea.cents(),
-            complement_cents: pv_pea.cents(),
-        });
+    // PEA et PEA-PME : suivi de lignes, sans établissement.
+    let mut dividendes_nets = Money::ZERO;
+    for (env, id) in [(Enveloppe::Pea, -1), (Enveloppe::PeaPme, -2)] {
+        let (valeur, pv, div) = crate::portefeuille::totaux(&etat, env)?;
+        dividendes_nets += div;
+        if valeur > Money::ZERO {
+            pv_latente += pv;
+            par_env.insert(libelle_enveloppe(env.code()), (valeur, couleur_enveloppe(env.code())));
+            lignes.push(LigneCompte {
+                // Identifiant négatif : il ne peut pas se confondre avec un compte de livret (l'interface s'en sert
+                // comme clé de liste).
+                id,
+                nom: env.libelle().into(),
+                type_: env.code().into(),
+                valeur_cents: valeur.cents(),
+                complement_cents: pv.cents(),
+            });
+        }
     }
     let alertes = crate::alertes::calculer(&etat)?;
 

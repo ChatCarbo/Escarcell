@@ -156,7 +156,7 @@ Le message indique que ce montant ne rapporte plus depuis le 1er mars, et que si
 
 ## 5. Suivre son PEA
 
-> €scarcell suit le **PEA**. Le compte-titres et le PEA-PME ne sont plus proposés depuis la version 0.3 ; si vous aviez saisi des lignes dans ces enveloppes avec la 0.2, elles sont supprimées à la première ouverture (faites une sauvegarde avec la 0.2 avant de mettre à jour si vous voulez les garder).
+> €scarcell suit le **PEA** et, depuis la 0.5, le **PEA-PME** (page du même nom, voir plus bas). Le compte-titres n'est pas suivi.
 
 €scarcell ne vous demande pas l'historique de vos achats : vous saisissez simplement ce que vous détenez, comme sur l'écran de votre banque.
 
@@ -210,7 +210,7 @@ Un aperçu indique, titre par titre, ce qui va se passer : **Nouvelle** ligne, *
 - Un titre déjà présent est retrouvé par son ISIN ou son symbole : sa quantité et son PRU sont remplacés, son pays est gardé.
 - Les lignes de votre PEA absentes du fichier ne sont pas touchées, sauf si vous cochez « Supprimer aussi… ».
 - Fortuneo écrit le mnémonique entre parenthèses (« TOTALENERGIES (TTE) ») : il sert à trouver le cours. Une ligne d'actions à prime de fidélité (« AIR LIQUIDE PF28 », ISIN provisoire) est retrouvée d'après son nom ; l'aperçu vous demande de vérifier.
-- Un export de **PEA-PME** est refusé quand son titre l'indique (€scarcell ne suit que le PEA). Ce n'est pas toujours le cas : n'importez que l'export de votre PEA.
+- Un export de **PEA-PME** importé depuis la page PEA est refusé quand son titre l'indique : importez-le depuis la page **PEA-PME**. Ce n'est pas toujours indiqué : vérifiez que vous importez le bon export sur la bonne page.
 - Un titre présent deux fois dans le fichier est regroupé (quantités additionnées, PRU moyen pondéré).
 - Importer deux fois le même fichier ne change rien.
 - Une **copie de sécurité** de vos données est faite avant chaque import, dans le dossier de données : en cas d'erreur, restaurez-la dans **Paramètres → Restaurer une sauvegarde** (fichier `escarcell-avant-import-…db`).
@@ -230,6 +230,23 @@ Bon à savoir :
 - Pour un livret, €scarcell connaît les taux depuis le 1er février 2020 : remplacez les opérations plus anciennes par une ligne `solde`.
 
 ---
+
+### Évolution du patrimoine
+
+Sur le tableau de bord, **Évolution du patrimoine** trace la valeur de votre épargne à la fin de chaque mois (1, 3 ou 5 ans, ou tout).
+
+- **Livrets** : la courbe remonte jusqu'à votre première opération, à partir des versements et retraits enregistrés.
+- **PEA et PEA-PME** : €scarcell ne connaît pas l'historique de vos achats. Il enregistre la valeur du plan à chaque **actualisation des cours** ; la courbe commence donc le jour de votre première actualisation. Pour remonter plus loin, ouvrez **Valeurs du PEA et du PEA-PME** et **ajoutez des valeurs passées**, par exemple la valeur au 31 décembre indiquée sur chaque relevé annuel de votre courtier.
+- Un mois sans valeur reste vide : rien n'est inventé. Le total n'est tracé que lorsque toutes les enveloppes sont connues.
+- La variation affichée compte vos versements : ce n'est pas un rendement.
+
+### Le PEA-PME
+
+La page **PEA-PME** fonctionne exactement comme la page PEA, sur ses propres lignes : import de l'export de votre courtier, cours, dividendes, calendrier, répartition, simulation d'un retrait.
+
+- **Plafond** : les versements du PEA et du PEA-PME ne peuvent pas dépasser **225 000 € au total**, dont 150 000 € au plus sur le PEA. Un PEA rempli à 150 000 € laisse donc 75 000 € au PEA-PME ; un PEA-PME seul peut recevoir 225 000 €.
+- Le plafond porte sur les **versements**, pas sur la valeur : les plus-values ne le consomment pas, et un retrait ne libère pas de place.
+- Dans **Mon épargne** (tableau de bord), renseignez le total versé et la date d'ouverture de chaque plan : la ligne PEA-PME affiche le plafond commun et ce qu'il reste possible de verser sur chaque plan.
 
 ## 6. Dividendes, impôts et assemblées générales
 

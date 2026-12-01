@@ -14,6 +14,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::cours::{coter, rechercher, symbole_valide};
+use crate::enveloppe::Enveloppe;
 use crate::import::{lire_tableau, Tableau};
 use crate::store::{Position, Store};
 use crate::Etat;
@@ -104,7 +105,7 @@ pub struct PlanPositions {
 }
 
 /// Lignes du fichier : (numéro de ligne, lecture).
-fn lire(tableau: &Tableau) -> Resultat<(String, Vec<(usize, LecturePosition)>)> {
+fn lire(tableau: &Tableau, env: Enveloppe) -> Resultat<(String, Vec<(usize, LecturePosition)>)> {
     let Some((i, Genre::Positions(corr))) = reconnaitre(&tableau.lignes) else {
         let premiere = tableau.lignes.first().map(|l| l.champs.join(" | ")).unwrap_or_default();
         return Err(format!(
@@ -113,8 +114,8 @@ fn lire(tableau: &Tableau) -> Resultat<(String, Vec<(usize, LecturePosition)>)> 
             premiere.chars().take(200).collect::<String>()
         ));
     };
-    if export_pea_pme(&tableau.lignes, i) {
-        return Err("Ce fichier est l'export d'un PEA-PME : €scarcell ne suit que le PEA.".into());
+    if env == Enveloppe::Pea && export_pea_pme(&tableau.lignes, i) {
+        return Err("Ce fichier est l'export d'un PEA-PME : importez-le depuis la page PEA-PME.".into());
     }
     let donnees = &tableau.lignes[i + 1..];
     let valeurs = donnees.iter().flat_map(|l| {
@@ -264,6 +265,7 @@ pub fn planifier(
                     pareilles.iter().map(|e| e.id).collect(),
                     Position {
                         id: 0,
+                        enveloppe: "PEA".into(),
                         isin: premiere.isin.clone().or(p.isin.clone()),
                         symbole: premiere.symbole.clone(),
                         nom: premiere.nom.clone(),
@@ -291,6 +293,7 @@ pub fn planifier(
                 }
                 plan.nouvelles.push(Position {
                     id: 0,
+                    enveloppe: "PEA".into(),
                     isin: p.isin.clone(),
                     symbole: s.clone(),
                     nom: p.nom.clone().or(r.nom.clone()).unwrap_or(s),
@@ -423,7 +426,7 @@ enum Prepare {
     Releve,
 }
 
-async fn preparer(etat: &Etat, chemin: &str) -> Resultat<Prepare> {
+async fn preparer(etat: &Etat, chemin: &str, env: Enveloppe) -> Resultat<Prepare> {
     let tableau = lire_tableau(chemin)?;
     match reconnaitre(&tableau.lignes) {
         Some((_, Genre::Operations)) => return Ok(Prepare::Operations),
@@ -431,20 +434,27 @@ async fn preparer(etat: &Etat, chemin: &str) -> Resultat<Prepare> {
         _ => {}
     }
     let fichier = crate::import::nom_fichier(chemin);
-    let (format, lues) = lire(&tableau)?;
-    let existantes = etat.db().positions().map_err(err)?;
+    let (format, lues) = lire(&tableau, env)?;
+    let existantes = etat.db().positions(env.code()).map_err(err)?;
     let resolutions = resoudre(etat, &lues, &existantes).await;
     // Relu après les recherches : une ligne a pu être ajoutée entre-temps.
-    let existantes = etat.db().positions().map_err(err)?;
-    let (dto, plan) = planifier(&fichier, &format, lues, &existantes, &resolutions);
+    let existantes = etat.db().positions(env.code()).map_err(err)?;
+    let (dto, mut plan) = planifier(&fichier, &format, lues, &existantes, &resolutions);
+    for p in plan.nouvelles.iter_mut().chain(plan.mises_a_jour.iter_mut().map(|(_, p)| p)) {
+        p.enveloppe = env.code().into();
+    }
     Ok(Prepare::Positions(Box::new((dto, plan))))
 }
 
 /// Analyse un fichier choisi depuis la page PEA : photo du portefeuille (aperçu des lignes), historique
 /// d'opérations ou relevé de livret (l'interface ouvre alors l'import détaillé).
 #[tauri::command]
-pub async fn analyser_fichier(etat: State<'_, Etat>, chemin: String) -> Resultat<FichierDto> {
-    Ok(match preparer(&etat, &chemin).await? {
+pub async fn analyser_fichier(
+    etat: State<'_, Etat>,
+    chemin: String,
+    enveloppe: Option<String>,
+) -> Resultat<FichierDto> {
+    Ok(match preparer(&etat, &chemin, Enveloppe::lire(enveloppe.as_deref())?).await? {
         Prepare::Positions(p) => FichierDto { genre: "positions", positions: Some(p.0) },
         Prepare::Operations => FichierDto { genre: "operations", positions: None },
         Prepare::Releve => FichierDto { genre: "releve", positions: None },
@@ -465,8 +475,10 @@ pub async fn importer_positions(
     etat: State<'_, Etat>,
     chemin: String,
     supprimer_absentes: bool,
+    enveloppe: Option<String>,
 ) -> Resultat<RapportPositionsDto> {
-    let (dto, mut plan) = match preparer(&etat, &chemin).await? {
+    let env = Enveloppe::lire(enveloppe.as_deref())?;
+    let (dto, mut plan) = match preparer(&etat, &chemin, env).await? {
         Prepare::Positions(p) => *p,
         Prepare::Operations => return Err("Ce fichier est un historique d'opérations.".into()),
         Prepare::Releve => return Err("Ce fichier est un relevé de livret.".into()),
@@ -475,7 +487,7 @@ pub async fn importer_positions(
         plan.absentes.clear();
     }
     if plan.mises_a_jour.is_empty() && plan.nouvelles.is_empty() && plan.absentes.is_empty() {
-        return Err("Rien à importer : le PEA est déjà à jour.".into());
+        return Err(format!("Rien à importer : le {} est déjà à jour.", env.libelle()));
     }
     let mut db = etat.db();
     let copie = crate::reglages::copie_de_securite(&db, &etat.chemin_db, "avant-import")?;
@@ -500,13 +512,14 @@ AM.PA,10.00,156.99,true,Dassault Aviation SA,301.40,,1.6,3014.0,3014.0,1569.86,9
 TTE.PA,50.00,35.07,true,TotalEnergies SE,78.36,,4.62,3918.0,3918.0,1753.35,123.46,182.5,45,FR0000120271,,\n";
 
     fn plan(db: &Store, csv: &str, res: &HashMap<String, Resolution>) -> (PositionsDto, PlanPositions) {
-        let (format, lues) = lire(&tableau_texte(csv.as_bytes())).unwrap();
-        planifier("test.csv", &format, lues, &db.positions().unwrap(), res)
+        let (format, lues) = lire(&tableau_texte(csv.as_bytes()), Enveloppe::Pea).unwrap();
+        planifier("test.csv", &format, lues, &db.positions("PEA").unwrap(), res)
     }
 
     fn ligne(isin: Option<&str>, symbole: &str, q: i64, pru: i64) -> Position {
         Position {
             id: 0,
+            enveloppe: "PEA".into(),
             isin: isin.map(String::from),
             symbole: symbole.into(),
             nom: symbole.into(),
@@ -524,7 +537,7 @@ TTE.PA,50.00,35.07,true,TotalEnergies SE,78.36,,4.62,3918.0,3918.0,1753.35,123.4
         assert_eq!(dto.format, "Moning");
         assert_eq!(dto.compteurs.nouvelles, 4);
         appliquer(&mut db, &p).unwrap();
-        let lignes = db.positions().unwrap();
+        let lignes = db.positions("PEA").unwrap();
         assert_eq!(lignes.len(), 4);
         let ai = lignes.iter().find(|l| l.symbole == "AI.PA").unwrap();
         assert_eq!(
@@ -552,15 +565,15 @@ TTE.PA,50.00,35.07,true,TotalEnergies SE,78.36,,4.62,3918.0,3918.0,1753.35,123.4
         assert_eq!(dto.lignes[0].messages[0], "5 titres, PRU 30 € → 11 titres, PRU 35,83 €");
         assert_eq!(dto.absentes, vec!["MC.PA".to_string()]);
         appliquer(&mut db, &p).unwrap();
-        let nro = db.positions().unwrap().into_iter().find(|l| l.symbole == "NRO.PA").unwrap();
+        let nro = db.positions("PEA").unwrap().into_iter().find(|l| l.symbole == "NRO.PA").unwrap();
         assert_eq!((nro.quantite_micro, nro.pru_micro, nro.pays.as_deref()), (11_000_000, 35_830_000, Some("FR")));
-        assert_eq!(db.positions().unwrap().len(), 2, "la ligne absente du fichier est gardée");
+        assert_eq!(db.positions("PEA").unwrap().len(), 2, "la ligne absente du fichier est gardée");
 
         // Avec suppression des absentes.
         let (_, p) = plan(&db, csv, &HashMap::new());
         assert_eq!(p.absentes.len(), 1);
         appliquer(&mut db, &p).unwrap();
-        assert_eq!(db.positions().unwrap().len(), 1);
+        assert_eq!(db.positions("PEA").unwrap().len(), 1);
     }
 
     #[test]
@@ -588,7 +601,7 @@ TTE.PA,50.00,35.07,true,TotalEnergies SE,78.36,,4.62,3918.0,3918.0,1753.35,123.4
         assert_eq!(dto.lignes[1].statut, StatutPosition::Erreur);
         assert!(dto.lignes[1].messages[0].contains("USD"));
         appliquer(&mut db, &p).unwrap();
-        assert_eq!(db.positions().unwrap()[0].isin.as_deref(), Some("FR0004050250"));
+        assert_eq!(db.positions("PEA").unwrap()[0].isin.as_deref(), Some("FR0004050250"));
     }
 
     #[test]
@@ -631,9 +644,9 @@ TOTALENERGIES (TTE);78,36;;EUR;1.4%;50;35,0666;3918;2164,67;123.46%;20.7282%;FR0
         assert!(p.nouvelles.is_empty());
         assert!(dto.absentes.is_empty());
         appliquer(&mut db, &p).unwrap();
-        let tte = db.positions().unwrap().into_iter().find(|l| l.symbole == "TTE.PA").unwrap();
+        let tte = db.positions("PEA").unwrap().into_iter().find(|l| l.symbole == "TTE.PA").unwrap();
         assert_eq!(tte.pru_micro, 35_066_600);
-        assert_eq!(db.positions().unwrap().len(), 4);
+        assert_eq!(db.positions("PEA").unwrap().len(), 4);
 
         // Sur un PEA vide, le mnémonique donne le symbole sans recherche.
         let vide = Store::en_memoire().unwrap();
@@ -643,13 +656,14 @@ TOTALENERGIES (TTE);78,36;;EUR;1.4%;50;35,0666;3918;2164,67;123.46%;20.7282%;FR0
         assert_eq!(p.nouvelles[3].nom, "TOTALENERGIES");
 
         let pme = fortuneo.replace("(PEA M xxxxxxxxxxx)", "(PEA-PME xxxxxxxxxxx)");
-        assert!(lire(&tableau_texte(pme.as_bytes())).unwrap_err().contains("PEA-PME"));
+        assert!(lire(&tableau_texte(pme.as_bytes()), Enveloppe::Pea).unwrap_err().contains("PEA-PME"));
+        assert!(lire(&tableau_texte(pme.as_bytes()), Enveloppe::PeaPme).is_ok(), "accepté sur la page PEA-PME");
     }
 
     #[test]
     fn historique_d_operations_detecte() {
         let t = tableau_texte(escarcell_core::import_csv::modele().as_bytes());
         assert!(matches!(reconnaitre(&t.lignes), Some((_, Genre::Operations))));
-        assert!(lire(&tableau_texte(b"a;b\n1;2\n")).is_err());
+        assert!(lire(&tableau_texte(b"a;b\n1;2\n"), Enveloppe::Pea).is_err());
     }
 }

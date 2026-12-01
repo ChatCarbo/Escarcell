@@ -6,6 +6,7 @@ use escarcell_core::{Money, Rate};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::enveloppe::Enveloppe;
 use crate::portefeuille::LigneDto;
 use crate::store::Store;
 use crate::Etat;
@@ -29,17 +30,26 @@ const AXES: [(&str, &str); 5] = [
 const AXES_REEQUILIBRAGE: [&str; 4] = ["classe", "secteur", "pays", "ligne"];
 const AXES_VENTILES: [&str; 2] = ["secteur", "pays"];
 
-const AXE: &str = "repartition.axe";
-const TOLERANCE: &str = "repartition.tolerance_micro";
-const FRAIS_FIXES: &str = "repartition.frais_fixes_cents";
-const FRAIS_TAUX: &str = "repartition.frais_micro";
-const MASQUES: &str = "repartition.masquer_non_classes";
+const AXE: &str = "axe";
+const TOLERANCE: &str = "tolerance_micro";
+const FRAIS_FIXES: &str = "frais_fixes_cents";
+const FRAIS_TAUX: &str = "frais_micro";
+const MASQUES: &str = "masquer_non_classes";
+
+/// Clé d'un réglage de répartition : propre à chaque enveloppe (« repartition.* » pour le PEA, pour garder les
+/// réglages de la 0.4 ; « repartition_pea_pme.* » pour le PEA-PME).
+fn cle(env: Enveloppe, nom: &str) -> String {
+    match env {
+        Enveloppe::Pea => format!("repartition.{nom}"),
+        Enveloppe::PeaPme => format!("repartition_pea_pme.{nom}"),
+    }
+}
 const TOLERANCE_DEFAUT: i64 = 50_000;
 /// Catégories hors cible et hors calcul des écarts.
 const NEUTRES: [&str; 2] = [INCONNU, NON_VENTILE];
 
-fn cle_cible(axe: &str) -> String {
-    format!("repartition.cible.{axe}")
+fn cle_cible(env: Enveloppe, axe: &str) -> String {
+    cle(env, &format!("cible.{axe}"))
 }
 
 fn cle_ventilation(axe: &str, symbole: &str) -> String {
@@ -118,11 +128,11 @@ fn entier(db: &Store, cle: &str) -> Resultat<Option<i64>> {
     Ok(db.parametre(cle).map_err(err)?.and_then(|v| v.parse().ok()))
 }
 
-pub(crate) fn lire_reglages(db: &Store) -> Resultat<ReglagesRepartition> {
-    let axe = db.parametre(AXE).map_err(err)?.filter(|a| AXES_REEQUILIBRAGE.contains(&a.as_str()));
+pub(crate) fn lire_reglages(db: &Store, env: Enveloppe) -> Resultat<ReglagesRepartition> {
+    let axe = db.parametre(&cle(env, AXE)).map_err(err)?.filter(|a| AXES_REEQUILIBRAGE.contains(&a.as_str()));
     let mut cibles = Vec::new();
     for a in AXES_REEQUILIBRAGE {
-        if let Some(t) = db.parametre(&cle_cible(a)).map_err(err)? {
+        if let Some(t) = db.parametre(&cle_cible(env, a)).map_err(err)? {
             let parts = lire_parts(&t);
             if !parts.is_empty() {
                 cibles.push(CibleAxeDto { axe: a.to_string(), parts });
@@ -132,11 +142,11 @@ pub(crate) fn lire_reglages(db: &Store) -> Resultat<ReglagesRepartition> {
     Ok(ReglagesRepartition {
         axe: axe.unwrap_or_else(|| "classe".into()),
         cibles,
-        tolerance_micro: entier(db, TOLERANCE)?.unwrap_or(TOLERANCE_DEFAUT),
-        frais_fixes_cents: entier(db, FRAIS_FIXES)?.unwrap_or(0),
-        frais_micro: entier(db, FRAIS_TAUX)?.unwrap_or(0),
+        tolerance_micro: entier(db, &cle(env, TOLERANCE))?.unwrap_or(TOLERANCE_DEFAUT),
+        frais_fixes_cents: entier(db, &cle(env, FRAIS_FIXES))?.unwrap_or(0),
+        frais_micro: entier(db, &cle(env, FRAIS_TAUX))?.unwrap_or(0),
         masquer_non_classes: db
-            .parametre(MASQUES)
+            .parametre(&cle(env, MASQUES))
             .map_err(err)?
             .map(|t| t.split(',').filter(|a| AXES_VENTILES.contains(a)).map(String::from).collect())
             .unwrap_or_default(),
@@ -182,7 +192,7 @@ fn normaliser(parts: &[PartDto], somme_exacte: bool, quoi: &str) -> Resultat<Vec
     Ok(res)
 }
 
-fn ecrire_reglages(db: &Store, r: &ReglagesRepartition) -> Resultat<()> {
+fn ecrire_reglages(db: &Store, env: Enveloppe, r: &ReglagesRepartition) -> Resultat<()> {
     if !AXES_REEQUILIBRAGE.contains(&r.axe.as_str()) {
         return Err("Axe de rééquilibrage inconnu.".into());
     }
@@ -202,26 +212,30 @@ fn ecrire_reglages(db: &Store, r: &ReglagesRepartition) -> Resultat<()> {
         }
         cibles.push((c.axe.clone(), normaliser(&c.parts, true, "Allocation cible")?));
     }
-    db.definir_parametre(AXE, &r.axe).map_err(err)?;
-    db.definir_parametre(TOLERANCE, &r.tolerance_micro.to_string()).map_err(err)?;
-    db.definir_parametre(FRAIS_FIXES, &r.frais_fixes_cents.to_string()).map_err(err)?;
-    db.definir_parametre(FRAIS_TAUX, &r.frais_micro.to_string()).map_err(err)?;
+    db.definir_parametre(&cle(env, AXE), &r.axe).map_err(err)?;
+    db.definir_parametre(&cle(env, TOLERANCE), &r.tolerance_micro.to_string()).map_err(err)?;
+    db.definir_parametre(&cle(env, FRAIS_FIXES), &r.frais_fixes_cents.to_string()).map_err(err)?;
+    db.definir_parametre(&cle(env, FRAIS_TAUX), &r.frais_micro.to_string()).map_err(err)?;
     let masques: Vec<&str> =
         r.masquer_non_classes.iter().map(String::as_str).filter(|a| AXES_VENTILES.contains(a)).collect();
-    db.definir_parametre(MASQUES, &masques.join(",")).map_err(err)?;
+    db.definir_parametre(&cle(env, MASQUES), &masques.join(",")).map_err(err)?;
     for (axe, parts) in cibles {
         if parts.is_empty() {
-            db.supprimer_parametre(&cle_cible(&axe)).map_err(err)?;
+            db.supprimer_parametre(&cle_cible(env, &axe)).map_err(err)?;
         } else {
-            db.definir_parametre(&cle_cible(&axe), &ecrire_parts(&parts)).map_err(err)?;
+            db.definir_parametre(&cle_cible(env, &axe), &ecrire_parts(&parts)).map_err(err)?;
         }
     }
     Ok(())
 }
 
 #[tauri::command]
-pub fn definir_reglages_repartition(etat: State<'_, Etat>, reglages: ReglagesRepartition) -> Resultat<()> {
-    ecrire_reglages(&etat.db(), &reglages)
+pub fn definir_reglages_repartition(
+    etat: State<'_, Etat>,
+    reglages: ReglagesRepartition,
+    enveloppe: Option<String>,
+) -> Resultat<()> {
+    ecrire_reglages(&etat.db(), Enveloppe::lire(enveloppe.as_deref())?, &reglages)
 }
 
 fn ecrire_ventilation(db: &Store, symbole: &str, axe: &str, parts: &[PartDto]) -> Resultat<()> {
@@ -416,18 +430,15 @@ fn ecarts_dto(lignes: &[Ligne], axe: &str, e: Vec<rep::Ecart>) -> Vec<EcartDto> 
         .collect()
 }
 
-/// Calcul à partir des lignes du PEA et du total des livrets.
-pub fn calculer(db: &Store, lignes: &[Ligne], livrets_cents: i64) -> Resultat<RepartitionDto> {
-    let r = lire_reglages(db)?;
-    let total_pea: i64 = lignes.iter().map(|l| l.valeur_cents.max(0)).sum();
+/// Calcul à partir des lignes de l'enveloppe et des valeurs de toutes les enveloppes (livrets, PEA, PEA-PME).
+pub fn calculer(db: &Store, env: Enveloppe, lignes: &[Ligne], enveloppes: &[(&str, i64)]) -> Resultat<RepartitionDto> {
+    let r = lire_reglages(db, env)?;
     let mut axes = Vec::new();
     for (axe, lib) in AXES {
         let cats = if axe == "enveloppe" {
-            let v = vec![
-                ("Livrets".to_string(), Money::from_cents(livrets_cents)),
-                ("PEA".to_string(), Money::from_cents(total_pea)),
-            ];
-            categories(livrets_cents + total_pea, v, lignes, axe)
+            let v: Vec<(String, Money)> =
+                enveloppes.iter().map(|(n, c)| (n.to_string(), Money::from_cents((*c).max(0)))).collect();
+            categories(v.iter().map(|(_, m)| m.cents()).sum(), v, lignes, axe)
         } else {
             let mut v = rep::repartir(&titres(db, lignes, axe)?).map_err(err)?;
             let masquer = r.masquer_non_classes.iter().any(|a| a == axe);
@@ -480,16 +491,24 @@ pub fn calculer(db: &Store, lignes: &[Ligne], livrets_cents: i64) -> Resultat<Re
     Ok(RepartitionDto { axes, etfs, reglages: r, ecarts })
 }
 
-fn lignes_pea(etat: &Etat) -> Resultat<Vec<Ligne>> {
-    Ok(crate::portefeuille::portefeuille(etat)?.lignes.iter().map(Ligne::from).collect())
+fn lignes_de(etat: &Etat, env: Enveloppe) -> Resultat<Vec<Ligne>> {
+    Ok(crate::portefeuille::portefeuille(etat, env)?.lignes.iter().map(Ligne::from).collect())
 }
 
 #[tauri::command]
-pub fn repartition_pea(etat: State<'_, Etat>) -> Resultat<RepartitionDto> {
-    let lignes = lignes_pea(&etat)?;
+pub fn repartition_pea(etat: State<'_, Etat>, enveloppe: Option<String>) -> Resultat<RepartitionDto> {
+    let env = Enveloppe::lire(enveloppe.as_deref())?;
+    let lignes = lignes_de(&etat, env)?;
     let livrets: i64 =
         crate::livrets::tous(&etat)?.iter().filter(|l| l.compte_id.is_some()).map(|l| l.solde_cents).sum();
-    calculer(&etat.db(), &lignes, livrets)
+    let mut enveloppes = vec![("Livrets", livrets)];
+    for e in [Enveloppe::Pea, Enveloppe::PeaPme] {
+        let v = crate::portefeuille::portefeuille(&etat, e)?.valeur_cents;
+        if e == Enveloppe::Pea || v > 0 {
+            enveloppes.push((e.libelle(), v));
+        }
+    }
+    calculer(&etat.db(), env, &lignes, &enveloppes)
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -518,18 +537,20 @@ pub struct PropositionDto {
     pub depasse_plafond: bool,
 }
 
-/// Proposition pour l'axe choisi dans les réglages. `versements` : versements nets connus du PEA.
+/// Proposition pour l'axe choisi dans les réglages de l'enveloppe. `reste` : versements encore possibles sous
+/// les plafonds (PEA 150 000 €, PEA + PEA-PME 225 000 €), si les versements sont connus.
 pub fn proposer(
     db: &Store,
+    env: Enveloppe,
     lignes: &[Ligne],
     montant_cents: i64,
     avec_ventes: bool,
-    versements: Option<i64>,
+    reste: Option<i64>,
 ) -> Resultat<PropositionDto> {
     if !(0..=crate::synthese::PLAFOND_PEA.cents()).contains(&montant_cents) {
         return Err("Montant à investir : de 0 à 150 000 €.".into());
     }
-    let r = lire_reglages(db)?;
+    let r = lire_reglages(db, env)?;
     let cible = cible_de(&r, &r.axe).ok_or("Fixez d'abord une allocation cible sur cet axe.")?;
     let t = titres(db, lignes, &r.axe)?;
     let tol = Rate::from_micro(r.tolerance_micro);
@@ -559,7 +580,7 @@ pub fn proposer(
         sans_titre: p.sans_titre.iter().map(|c| libelle(lignes, &r.axe, c)).collect(),
         ecarts_avant: ecarts_dto(lignes, &r.axe, avant),
         ecarts_apres: ecarts_dto(lignes, &r.axe, apres),
-        depasse_plafond: versements.is_some_and(|v| v + montant_cents > crate::synthese::PLAFOND_PEA.cents()),
+        depasse_plafond: reste.is_some_and(|r| montant_cents > r),
     })
 }
 
@@ -568,15 +589,23 @@ pub fn proposer_reequilibrage(
     etat: State<'_, Etat>,
     montant_cents: i64,
     avec_ventes: bool,
+    enveloppe: Option<String>,
 ) -> Resultat<PropositionDto> {
-    let lignes = lignes_pea(&etat)?;
+    let env = Enveloppe::lire(enveloppe.as_deref())?;
+    let lignes = lignes_de(&etat, env)?;
     let db = etat.db();
-    let s = crate::synthese::lire_reglages(&db)?;
-    let versements = match s.pea_versements_cents {
-        Some(v) => Some(v),
-        None => Some(db.versements_pea().map_err(err)?).filter(|v| *v > 0),
+    // Plafond jugé seulement si les versements de l'enveloppe sont connus.
+    let reste = match crate::enveloppe::versements(&db, env)? {
+        Some(_) => {
+            let p = crate::enveloppe::plafonds(&db, crate::commands::aujourd_hui())?;
+            Some(match env {
+                Enveloppe::Pea => p.reste_pea.cents(),
+                Enveloppe::PeaPme => p.reste_pme.cents(),
+            })
+        }
+        None => None,
     };
-    proposer(&db, &lignes, montant_cents, avec_ventes, versements)
+    proposer(&db, env, &lignes, montant_cents, avec_ventes, reste)
 }
 
 #[cfg(test)]
@@ -598,6 +627,10 @@ mod tests {
         PartDto { categorie: c.into(), part_micro: pct * 10_000 }
     }
 
+    fn total(l: &[Ligne]) -> i64 {
+        l.iter().map(|x| x.valeur_cents).sum()
+    }
+
     fn base() -> (Store, Vec<Ligne>) {
         let db = Store::en_memoire().unwrap();
         let l = vec![
@@ -615,7 +648,7 @@ mod tests {
     #[test]
     fn axes_inconnu_et_ventilation() {
         let (db, l) = base();
-        let r = calculer(&db, &l, 1_000_000).unwrap();
+        let r = calculer(&db, Enveloppe::Pea, &l, &[("Livrets", 1_000_000), ("PEA", total(&l))]).unwrap();
         let classe = axe(&r, "classe");
         assert_eq!(classe.categories[0].cle, "ETF");
         assert_eq!(classe.categories[0].valeur_cents, 500_000);
@@ -632,23 +665,25 @@ mod tests {
 
         // Ventilation de l'ETF : 70 % États-Unis, 15 % Europe ; le reste non ventilé.
         ecrire_ventilation(&db, "CW8.PA", "pays", &[part("États-Unis", 70), part("Europe", 15)]).unwrap();
-        let r = calculer(&db, &l, 0).unwrap();
+        let r = calculer(&db, Enveloppe::Pea, &l, &[("Livrets", 0), ("PEA", total(&l))]).unwrap();
         let p = axe(&r, "pays");
         let v = |c: &str| p.categories.iter().find(|x| x.cle == c).map(|x| x.valeur_cents);
         assert_eq!((v("États-Unis"), v("Europe"), v(NON_VENTILE)), (Some(350_000), Some(75_000), Some(75_000)));
         assert_eq!(r.etfs[0].pays.len(), 2);
         // « Non ventilé » masqué sur l'axe pays : parts calculées sur le reste.
-        let mut reg = lire_reglages(&db).unwrap();
+        let mut reg = lire_reglages(&db, Enveloppe::Pea).unwrap();
         reg.masquer_non_classes = vec!["pays".into(), "classe".into()];
-        ecrire_reglages(&db, &reg).unwrap();
-        assert_eq!(lire_reglages(&db).unwrap().masquer_non_classes, vec!["pays".to_string()]);
-        let r = calculer(&db, &l, 0).unwrap();
+        ecrire_reglages(&db, Enveloppe::Pea, &reg).unwrap();
+        assert_eq!(lire_reglages(&db, Enveloppe::Pea).unwrap().masquer_non_classes, vec!["pays".to_string()]);
+        let r = calculer(&db, Enveloppe::Pea, &l, &[("Livrets", 0), ("PEA", total(&l))]).unwrap();
         let p = axe(&r, "pays");
         assert!(p.categories.iter().all(|c| !nom_reserve(&c.cle)));
         assert!((999_990..=1_000_000).contains(&p.categories.iter().map(|c| c.part_micro).sum::<i64>()));
         // Ventilation vidée : supprimée.
         ecrire_ventilation(&db, "CW8.PA", "pays", &[]).unwrap();
-        assert!(calculer(&db, &l, 0).unwrap().etfs[0].pays.is_empty());
+        assert!(calculer(&db, Enveloppe::Pea, &l, &[("Livrets", 0), ("PEA", total(&l))]).unwrap().etfs[0]
+            .pays
+            .is_empty());
     }
 
     #[test]
@@ -659,18 +694,18 @@ mod tests {
             .contains("dépasse"));
         assert!(ecrire_ventilation(&db, "CW8.PA", "pays", &[part("Inconnu", 10)]).unwrap_err().contains("réservé"));
         assert!(ecrire_ventilation(&db, "CW8.PA", "classe", &[part("A", 10)]).is_err());
-        let mut r = lire_reglages(&db).unwrap();
+        let mut r = lire_reglages(&db, Enveloppe::Pea).unwrap();
         assert_eq!((r.axe.as_str(), r.tolerance_micro), ("classe", 50_000));
         r.cibles = vec![CibleAxeDto { axe: "classe".into(), parts: vec![part("ETF", 80), part("Actions", 10)] }];
-        assert!(ecrire_reglages(&db, &r).unwrap_err().contains("100 %"));
+        assert!(ecrire_reglages(&db, Enveloppe::Pea, &r).unwrap_err().contains("100 %"));
         r.cibles[0].parts = vec![part("ETF", 50), part("etf", 50)];
-        assert!(ecrire_reglages(&db, &r).unwrap_err().contains("deux fois"));
+        assert!(ecrire_reglages(&db, Enveloppe::Pea, &r).unwrap_err().contains("deux fois"));
         r.cibles[0].parts = vec![part(" ETF ", 80), part("Actions", 20)];
         r.frais_micro = 200_000;
-        assert!(ecrire_reglages(&db, &r).is_err());
+        assert!(ecrire_reglages(&db, Enveloppe::Pea, &r).is_err());
         r.frais_micro = 5_000;
-        ecrire_reglages(&db, &r).unwrap();
-        let lu = lire_reglages(&db).unwrap();
+        ecrire_reglages(&db, Enveloppe::Pea, &r).unwrap();
+        let lu = lire_reglages(&db, Enveloppe::Pea).unwrap();
         assert_eq!(lu.cibles[0].parts, vec![part("ETF", 80), part("Actions", 20)]);
         assert_eq!(lu.frais_micro, 5_000);
     }
@@ -678,18 +713,18 @@ mod tests {
     #[test]
     fn proposition_sur_la_classe() {
         let (db, l) = base();
-        assert!(proposer(&db, &l, 100_000, false, None).unwrap_err().contains("cible"));
-        let mut r = lire_reglages(&db).unwrap();
+        assert!(proposer(&db, Enveloppe::Pea, &l, 100_000, false, None).unwrap_err().contains("cible"));
+        let mut r = lire_reglages(&db, Enveloppe::Pea).unwrap();
         r.cibles = vec![CibleAxeDto { axe: "classe".into(), parts: vec![part("ETF", 50), part("Actions", 50)] }];
-        ecrire_reglages(&db, &r).unwrap();
+        ecrire_reglages(&db, Enveloppe::Pea, &r).unwrap();
         // 5 000 € d'ETF, 4 700 € d'actions, 300 € à investir : la cible demande 5 000 € d'actions.
-        let p = proposer(&db, &l, 30_000, false, Some(14_990_000)).unwrap();
+        let p = proposer(&db, Enveloppe::Pea, &l, 30_000, false, Some(10_000)).unwrap();
         assert!(p.ordres.iter().all(|o| o.symbole != "CW8.PA" && o.quantite > 0));
         assert_eq!(p.achats_cents + p.frais_cents + p.reste_cents, 30_000);
         assert!(p.depasse_plafond);
         assert!(!p.ecarts_avant[0].hors_tolerance);
         let ecart = |v: &[EcartDto]| v.iter().map(|e| e.ecart_micro.abs()).sum::<i64>();
         assert!(ecart(&p.ecarts_apres) <= ecart(&p.ecarts_avant));
-        assert!(proposer(&db, &l, -1, false, None).is_err());
+        assert!(proposer(&db, Enveloppe::Pea, &l, -1, false, None).is_err());
     }
 }

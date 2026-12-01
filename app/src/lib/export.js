@@ -79,7 +79,6 @@ export async function exporterImage(nom, titre, svgs, piedDePage = '') {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error("Impossible de créer l'image : canvas indisponible.");
   ctx.scale(echelle, echelle);
-  ctx.scale(echelle, echelle);
   const racine = getComputedStyle(document.documentElement);
   ctx.fillStyle = racine.getPropertyValue('--surface').trim() || '#ffffff';
   ctx.fillRect(0, 0, largeur + 2 * marge, hauteur + 2 * marge);

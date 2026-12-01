@@ -4,6 +4,7 @@ use escarcell_core::Date;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::enveloppe::Enveloppe;
 use crate::store::Evenement;
 use crate::Etat;
 
@@ -40,8 +41,13 @@ pub fn calculer(etat: &Etat) -> Resultat<Vec<AlerteDto>> {
     let mut res = Vec::new();
     let mut noms = std::collections::HashMap::new();
 
-    let p = crate::portefeuille::portefeuille(etat)?;
-    for l in p.lignes {
+    let mut lignes = Vec::new();
+    for env in [Enveloppe::Pea, Enveloppe::PeaPme] {
+        lignes.extend(crate::portefeuille::portefeuille(etat, env)?.lignes.into_iter().map(|l| (env, l)));
+    }
+    let mut env_par_symbole = std::collections::HashMap::new();
+    for (env, l) in lignes {
+        env_par_symbole.insert(l.symbole.clone(), env);
         noms.insert(l.symbole.clone(), l.nom.clone());
         let Some(d) = l.div_prochain_estime.as_deref().and_then(|d| d.parse::<Date>().ok()) else { continue };
         if d < jour || d > limite {
@@ -52,7 +58,7 @@ pub fn calculer(etat: &Etat) -> Resultat<Vec<AlerteDto>> {
             date: d.to_string(),
             type_: "dividende".into(),
             titre: l.nom,
-            enveloppe: "PEA".into(),
+            enveloppe: env.libelle().into(),
             message: format!(
                 "Détachement du dividende estimé vers le {} (dernier versement : {} € par action). Date déduite de l'an dernier, à confirmer auprès de la société.",
                 date_fr(d),
@@ -73,7 +79,7 @@ pub fn calculer(etat: &Etat) -> Resultat<Vec<AlerteDto>> {
             date: d.to_string(),
             type_: if e.type_ == "AG" { "ag" } else { "autre" }.into(),
             titre: nom,
-            enveloppe: "PEA".into(),
+            enveloppe: env_par_symbole.get(&e.symbole).map_or("PEA", |e| e.libelle()).into(),
             message: match e.note.as_deref().filter(|n| !n.trim().is_empty()) {
                 Some(n) => format!("{quoi} le {} : {n}", date_fr(d)),
                 None => format!("{quoi} le {}.", date_fr(d)),

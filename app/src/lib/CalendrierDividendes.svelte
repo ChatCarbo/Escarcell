@@ -6,7 +6,7 @@
 
   // pf : portefeuille (lignes, rendements). Le calendrier est recalculé à chaque mise à jour du portefeuille
   // (ligne modifiée, cours et dividendes actualisés).
-  let { pf } = $props();
+  let { pf, enveloppe = 'PEA' } = $props();
 
   let cal = $state(null);
   let erreur = $state(null);
@@ -28,7 +28,7 @@
   async function charger() {
     const n = ++demande;
     try {
-      const c = await api.calendrierDividendes(annee);
+      const c = await api.calendrierDividendes(annee, enveloppe);
       if (n !== demande) return;
       cal = c;
       annee = c.annee;
@@ -59,7 +59,7 @@
     const texte = saisies[cle(a)];
     const cents = texte === undefined ? a.net_cents : versCents(texte);
     if (!cents || cents <= 0) return (erreur = 'Indiquez le montant net reçu, en euros.');
-    action(() => api.enregistrerDividende(a.symbole, a.date, cents));
+    action(() => api.enregistrerDividende(a.symbole, a.date, cents, enveloppe));
   }
 
   function supprimer(id) {

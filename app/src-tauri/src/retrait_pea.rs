@@ -5,6 +5,7 @@ use escarcell_core::{Date, Money};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::enveloppe::Enveloppe;
 use crate::Etat;
 
 type Resultat<T> = Result<T, String>;
@@ -69,19 +70,18 @@ fn date(s: &str, quoi: &str) -> Resultat<Date> {
 }
 
 #[tauri::command]
-pub fn donnees_retrait_pea(etat: State<'_, Etat>) -> Resultat<DonneesPeaDto> {
-    let pf = crate::portefeuille::portefeuille(&etat)?;
+pub fn donnees_retrait_pea(etat: State<'_, Etat>, enveloppe: Option<String>) -> Resultat<DonneesPeaDto> {
+    let env = Enveloppe::lire(enveloppe.as_deref())?;
+    let pf = crate::portefeuille::portefeuille(&etat, env)?;
     let db = etat.db();
-    let r = crate::synthese::lire_reglages(&db)?;
-    let journal = db.versements_pea().map_err(|e| e.to_string())?;
-    let (versements_cents, versements_source) = match (r.pea_versements_cents, journal) {
-        (Some(v), _) => (Some(v), Some("saisie".to_string())),
-        (None, j) if j > 0 => (Some(j), Some("operations".to_string())),
+    let (versements_cents, versements_source) = match crate::enveloppe::versements(&db, env)? {
+        Some((v, s)) => (Some(v), Some(s.to_string())),
         // Faute de mieux : le montant investi (quantité × PRU des lignes), à corriger par l'utilisateur.
-        _ if pf.investi_cents > 0 => (Some(pf.investi_cents), Some("investi".to_string())),
-        _ => (None, None),
+        None if pf.investi_cents > 0 => (Some(pf.investi_cents), Some("investi".to_string())),
+        None => (None, None),
     };
-    Ok(DonneesPeaDto { valeur_cents: pf.valeur_cents, versements_cents, versements_source, ouverture: r.pea_ouverture })
+    let ouverture = db.parametre(&format!("{}.ouverture", env.prefixe())).map_err(|e| e.to_string())?;
+    Ok(DonneesPeaDto { valeur_cents: pf.valeur_cents, versements_cents, versements_source, ouverture })
 }
 
 /// Calcul pur, sans base : testable.

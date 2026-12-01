@@ -645,7 +645,7 @@ fn analyser_tableau(
     }
 
     // 4. PEA : ventes supérieures à la quantité détenue, lignes saisies à la main remplacées par le calcul.
-    let positions = db.positions().map_err(err)?;
+    let positions = db.positions("PEA").map_err(err)?;
     let compte_pea = comptes.iter().find(|c| c.type_ == "PEA");
     let ops_pea = existantes.get("PEA").cloned().unwrap_or_default();
     let mut journal: Vec<MouvementTitre> = ops_pea.iter().filter_map(mouvement_titre).collect();
@@ -1027,7 +1027,7 @@ mod tests {
         assert_eq!(a.plan.comptes.iter().find(|c| c.type_ == "PEA").unwrap().ouverture, "2025-01-02");
         db.importer(&a.plan).unwrap();
 
-        let lignes = db.positions().unwrap();
+        let lignes = db.positions("PEA").unwrap();
         assert_eq!(lignes.len(), 1);
         // Coût : 4 512,34 + 1,99 + 500 + 1,99 = 5 016,32 € pour 110 titres ; il en reste 90 au même PRU.
         assert_eq!(lignes[0].quantite_micro, 90_000_000);
@@ -1118,6 +1118,7 @@ mod tests {
         let mut db = Store::en_memoire().unwrap();
         db.ajouter_position(&Position {
             id: 0,
+            enveloppe: "PEA".into(),
             isin: Some("FR0000120271".into()),
             symbole: "TTE.PA".into(),
             nom: "TotalEnergies".into(),
@@ -1133,7 +1134,7 @@ mod tests {
         assert!(a.dto.lignes[0].messages[0].contains("saisie à la main"));
         assert!(a.nouveaux_isins.is_empty());
         db.importer(&a.plan).unwrap();
-        let p = &db.positions().unwrap()[0];
+        let p = &db.positions("PEA").unwrap()[0];
         assert_eq!((p.quantite_micro, p.pru_micro, p.journal), (10_000_000, 55_000_000, true));
         assert_eq!((p.symbole.as_str(), p.pays.as_deref()), ("TTE.PA", Some("FR")));
     }
@@ -1192,7 +1193,7 @@ mod tests {
         let la = db.comptes().unwrap().into_iter().find(|c| c.type_ == "LIVRET_A").unwrap();
         assert_eq!(db.interets_releves(la.id).unwrap().get(&2025), Some(&Money::from_cents(24_017)));
         // PEA : 100 × 45,1234 € + 1,99 € de frais, puis 20 vendus : PRU (4 512,34 + 1,99) / 100 = 45,1433 €.
-        let p = &db.positions().unwrap()[0];
+        let p = &db.positions("PEA").unwrap()[0];
         assert_eq!((p.quantite_micro, p.pru_micro), (80_000_000, 45_143_300));
         // Livret A : même solde que le solde de départ et le versement saisis à la main.
         let manuel = Store::en_memoire().unwrap();

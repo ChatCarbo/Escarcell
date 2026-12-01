@@ -12,6 +12,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::commands::aujourd_hui;
+use crate::enveloppe::Enveloppe;
 use crate::portefeuille::{pays_ligne, retenue};
 use crate::store::{DividendePercu, Position, Store};
 use crate::Etat;
@@ -104,9 +105,10 @@ fn element(p: &Position, date: Date, par_action: Price, statut: &'static str, ta
 }
 
 /// Calendrier à la date `jour`, avec la répartition par mois de l'année `annee`.
-pub fn calculer(db: &Store, jour: Date, annee: Option<i32>) -> Resultat<CalendrierDto> {
-    let positions: Vec<Position> = db.positions().map_err(err)?.into_iter().filter(|p| p.quantite_micro > 0).collect();
-    let percus = db.dividendes_percus().map_err(err)?;
+pub fn calculer(db: &Store, env: Enveloppe, jour: Date, annee: Option<i32>) -> Resultat<CalendrierDto> {
+    let positions: Vec<Position> =
+        db.positions(env.code()).map_err(err)?.into_iter().filter(|p| p.quantite_micro > 0).collect();
+    let percus = db.dividendes_percus(env.code()).map_err(err)?;
     let ignores: BTreeSet<(String, String)> = db.dividendes_ignores().map_err(err)?.into_iter().collect();
     let horizon = jour.plus_annees(1);
     let (mut a_venir, mut a_rapprocher) = (Vec::new(), Vec::new());
@@ -209,17 +211,35 @@ pub fn calculer(db: &Store, jour: Date, annee: Option<i32>) -> Resultat<Calendri
 }
 
 #[tauri::command]
-pub fn calendrier_dividendes(etat: State<'_, Etat>, annee: Option<i32>) -> Resultat<CalendrierDto> {
-    calculer(&etat.db(), aujourd_hui(), annee)
+pub fn calendrier_dividendes(
+    etat: State<'_, Etat>,
+    annee: Option<i32>,
+    enveloppe: Option<String>,
+) -> Resultat<CalendrierDto> {
+    calculer(&etat.db(), Enveloppe::lire(enveloppe.as_deref())?, aujourd_hui(), annee)
 }
 
-/// Enregistre un dividende encaissé sur une ligne du PEA (montant net crédité, modifiable).
+/// Enregistre un dividende encaissé sur une ligne du PEA ou du PEA-PME (montant net crédité, modifiable).
 #[tauri::command]
-pub fn enregistrer_dividende(etat: State<'_, Etat>, symbole: String, date: String, montant_cents: i64) -> Resultat<()> {
-    enregistrer(&mut etat.db(), &symbole, &date, montant_cents, aujourd_hui())
+pub fn enregistrer_dividende(
+    etat: State<'_, Etat>,
+    symbole: String,
+    date: String,
+    montant_cents: i64,
+    enveloppe: Option<String>,
+) -> Resultat<()> {
+    let env = Enveloppe::lire(enveloppe.as_deref())?;
+    enregistrer(&mut etat.db(), env, &symbole, &date, montant_cents, aujourd_hui())
 }
 
-fn enregistrer(db: &mut Store, symbole: &str, date: &str, montant_cents: i64, jour: Date) -> Resultat<()> {
+fn enregistrer(
+    db: &mut Store,
+    env: Enveloppe,
+    symbole: &str,
+    date: &str,
+    montant_cents: i64,
+    jour: Date,
+) -> Resultat<()> {
     let d: Date = date.parse().map_err(|_| "Date invalide.".to_string())?;
     if d > jour {
         return Err("Un dividende encaissé ne peut pas être daté dans le futur.".into());
@@ -227,9 +247,14 @@ fn enregistrer(db: &mut Store, symbole: &str, date: &str, montant_cents: i64, jo
     if montant_cents <= 0 || montant_cents > MONTANT_MAX.cents() {
         return Err("Le montant doit être positif (10 000 000 € au plus).".into());
     }
-    let p =
-        db.positions().map_err(err)?.into_iter().find(|p| p.symbole == symbole).ok_or("Ligne du PEA introuvable.")?;
-    db.ajouter_dividende(&d.to_string(), p.isin.as_deref(), &p.symbole, montant_cents, &p.nom).map_err(err)?;
+    let p = db
+        .positions(env.code())
+        .map_err(err)?
+        .into_iter()
+        .find(|p| p.symbole == symbole)
+        .ok_or_else(|| format!("Ligne du {} introuvable.", env.libelle()))?;
+    db.ajouter_dividende(env.code(), &d.to_string(), p.isin.as_deref(), &p.symbole, montant_cents, &p.nom)
+        .map_err(err)?;
     Ok(())
 }
 
@@ -257,6 +282,7 @@ mod tests {
         let db = Store::en_memoire().unwrap();
         db.ajouter_position(&Position {
             id: 0,
+            enveloppe: "PEA".into(),
             isin: Some("FR0000120271".into()),
             symbole: "TTE.PA".into(),
             nom: "TotalEnergies".into(),
@@ -287,7 +313,7 @@ mod tests {
     fn a_venir_rapprochement_puis_enregistrement() {
         let mut db = base();
         historique_tte(&mut db);
-        let c = calculer(&db, jour(), None).unwrap();
+        let c = calculer(&db, Enveloppe::Pea, jour(), None).unwrap();
         // Quatre acomptes estimés à 0,90 € × 50 = 45 € (société française : pas de retenue).
         assert_eq!(c.a_venir.len(), 4);
         assert!(c.a_venir.iter().all(|a| a.statut == "estime" && a.net_cents == 4_500));
@@ -300,8 +326,8 @@ mod tests {
         // Détachés en 2026 (mars, juin, septembre) : perçus, même sans opération enregistrée.
         assert_eq!((c.mois[2].percu_cents, c.mois[5].percu_cents, c.mois[8].percu_cents), (4_250, 4_250, 4_500));
 
-        enregistrer(&mut db, "TTE.PA", "2026-10-02", 4_500, jour()).unwrap();
-        let c = calculer(&db, jour(), None).unwrap();
+        enregistrer(&mut db, Enveloppe::Pea, "TTE.PA", "2026-10-02", 4_500, jour()).unwrap();
+        let c = calculer(&db, Enveloppe::Pea, jour(), None).unwrap();
         assert!(c.a_rapprocher.is_empty());
         assert_eq!(c.percus.len(), 1);
         assert_eq!(c.percus[0].nom, "TotalEnergies");
@@ -310,9 +336,9 @@ mod tests {
 
         db.supprimer_dividende(c.percus[0].id).unwrap();
         db.ignorer_dividende("TTE.PA", "2026-09-30").unwrap();
-        let c = calculer(&db, jour(), None).unwrap();
+        let c = calculer(&db, Enveloppe::Pea, jour(), None).unwrap();
         assert!(c.a_rapprocher.is_empty() && c.percus.is_empty());
-        let c = calculer(&db, jour(), Some(2027)).unwrap();
+        let c = calculer(&db, Enveloppe::Pea, jour(), Some(2027)).unwrap();
         assert_eq!(c.mois[2].estime_cents, 4_500);
         // 2025 : acompte détaché le 31/12/2025, dans les 12 derniers mois.
         assert_eq!(c.annees, vec![2025, 2026, 2027]);
@@ -321,14 +347,14 @@ mod tests {
     #[test]
     fn controles_d_enregistrement() {
         let mut db = base();
-        assert!(enregistrer(&mut db, "TTE.PA", "2026-12-01", 100, jour()).is_err());
-        assert!(enregistrer(&mut db, "TTE.PA", "2026-10-01", 0, jour()).is_err());
-        assert!(enregistrer(&mut db, "AI.PA", "2026-10-01", 100, jour()).is_err());
-        assert!(enregistrer(&mut db, "TTE.PA", "01/10/2026", 100, jour()).is_err());
-        enregistrer(&mut db, "TTE.PA", "2026-10-01", 100, jour()).unwrap();
+        assert!(enregistrer(&mut db, Enveloppe::Pea, "TTE.PA", "2026-12-01", 100, jour()).is_err());
+        assert!(enregistrer(&mut db, Enveloppe::Pea, "TTE.PA", "2026-10-01", 0, jour()).is_err());
+        assert!(enregistrer(&mut db, Enveloppe::Pea, "AI.PA", "2026-10-01", 100, jour()).is_err());
+        assert!(enregistrer(&mut db, Enveloppe::Pea, "TTE.PA", "01/10/2026", 100, jour()).is_err());
+        enregistrer(&mut db, Enveloppe::Pea, "TTE.PA", "2026-10-01", 100, jour()).unwrap();
         // Le compte PEA est ouvert au besoin ; le dividende ne touche pas aux lignes.
         assert_eq!(db.comptes().unwrap().iter().filter(|c| c.type_ == "PEA").count(), 1);
-        assert_eq!(db.positions().unwrap()[0].quantite_micro, 50_000_000);
+        assert_eq!(db.positions("PEA").unwrap()[0].quantite_micro, 50_000_000);
     }
 
     #[test]
@@ -336,6 +362,7 @@ mod tests {
         let mut db = Store::en_memoire().unwrap();
         db.ajouter_position(&Position {
             id: 0,
+            enveloppe: "PEA".into(),
             isin: Some("NL0000235190".into()),
             symbole: "AIR.PA".into(),
             nom: "Airbus".into(),
@@ -346,7 +373,7 @@ mod tests {
         })
         .unwrap();
         db.remplacer_dividendes("AIR.PA", &[("2026-04-20".into(), 2_000_000)]).unwrap();
-        let c = calculer(&db, jour(), None).unwrap();
+        let c = calculer(&db, Enveloppe::Pea, jour(), None).unwrap();
         // 10 × 2 € = 20 € brut, retenue néerlandaise 15 % : 17 € net.
         assert_eq!((c.a_venir[0].brut_cents, c.a_venir[0].retenue_cents, c.a_venir[0].net_cents), (2_000, 300, 1_700));
     }

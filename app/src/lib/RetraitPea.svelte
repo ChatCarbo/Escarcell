@@ -3,6 +3,8 @@
   import { api } from './api.js';
   import { euros, pct, versCents, aujourdHui } from './format.js';
 
+  let { enveloppe = 'PEA' } = $props();
+
   let ouvert = $state(false);
   let montant = $state('');
   let tout = $state(false);
@@ -22,7 +24,7 @@
     ouvert = !ouvert;
     if (!ouvert) return;
     try {
-      const d = await api.donneesRetraitPea();
+      const d = await api.donneesRetraitPea(enveloppe);
       valeur = texte(d.valeur_cents);
       versements = texte(d.versements_cents);
       source = d.versements_source;
