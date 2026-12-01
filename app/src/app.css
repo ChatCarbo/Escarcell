@@ -323,3 +323,10 @@ table.decomposition tr.total td { font-weight: 600; border-top: 2px solid var(--
 .evolution .legende i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .valeurs-passees { margin-top: 12px; }
 .valeurs-passees summary { cursor: pointer; font-weight: 600; }
+
+/* Recherche (0.6) */
+.recherche-valeurs { display: flex; flex-direction: column; gap: 4px; max-width: 480px; }
+.tableau-recherche { margin-top: 12px; }
+.tableau-recherche tr.disparue td { color: var(--discret); }
+.choix-eligibilite { display: inline-flex; gap: 8px; }
+.pied-referentiel { margin-top: 8px; }

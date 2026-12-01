@@ -116,19 +116,70 @@ pub mod embarque {
         ]
     }
 
-    /// Places d'Euronext : code MIC, libellé et suffixe du symbole Yahoo. À compléter au fil des besoins ;
-    /// un MIC absent de la liste est accepté, sans symbole Yahoo.
+    /// Places d'Euronext : code MIC, nom du marché tel qu'il figure dans la liste des actions d'Euronext,
+    /// libellé et suffixe du symbole Yahoo. Les marchés absents (Euronext Global Equity Market, EuroTLX,
+    /// Trading After Hours : cotations secondaires de titres déjà cotés ailleurs) ne sont pas repris.
+    /// MTAA et EXGM (Milan) sont confirmés par les adresses de live.euronext.com ; les MIC des marchés Growth
+    /// et Access hors Paris sont à vérifier à la première requête d'historique.
     pub fn places_euronext() -> &'static [PlaceEuronext] {
         &[
-            PlaceEuronext { mic: "XPAR", libelle: "Euronext Paris", suffixe_yahoo: ".PA" },
-            PlaceEuronext { mic: "ALXP", libelle: "Euronext Growth Paris", suffixe_yahoo: ".PA" },
-            PlaceEuronext { mic: "XMLI", libelle: "Euronext Access Paris", suffixe_yahoo: ".PA" },
-            PlaceEuronext { mic: "XAMS", libelle: "Euronext Amsterdam", suffixe_yahoo: ".AS" },
-            PlaceEuronext { mic: "XBRU", libelle: "Euronext Bruxelles", suffixe_yahoo: ".BR" },
-            PlaceEuronext { mic: "XLIS", libelle: "Euronext Lisbonne", suffixe_yahoo: ".LS" },
-            PlaceEuronext { mic: "XMIL", libelle: "Euronext Milan", suffixe_yahoo: ".MI" },
-            PlaceEuronext { mic: "XOSL", libelle: "Euronext Oslo", suffixe_yahoo: ".OL" },
-            PlaceEuronext { mic: "XMSM", libelle: "Euronext Dublin", suffixe_yahoo: ".IR" },
+            PlaceEuronext { mic: "XPAR", marche: "Euronext Paris", libelle: "Paris", suffixe_yahoo: ".PA" },
+            PlaceEuronext {
+                mic: "ALXP",
+                marche: "Euronext Growth Paris",
+                libelle: "Paris Growth",
+                suffixe_yahoo: ".PA",
+            },
+            PlaceEuronext {
+                mic: "XMLI",
+                marche: "Euronext Access Paris",
+                libelle: "Paris Access",
+                suffixe_yahoo: ".PA",
+            },
+            PlaceEuronext { mic: "XAMS", marche: "Euronext Amsterdam", libelle: "Amsterdam", suffixe_yahoo: ".AS" },
+            PlaceEuronext { mic: "XBRU", marche: "Euronext Brussels", libelle: "Bruxelles", suffixe_yahoo: ".BR" },
+            PlaceEuronext {
+                mic: "ALXB",
+                marche: "Euronext Growth Brussels",
+                libelle: "Bruxelles Growth",
+                suffixe_yahoo: ".BR",
+            },
+            PlaceEuronext {
+                mic: "MLXB",
+                marche: "Euronext Access Brussels",
+                libelle: "Bruxelles Access",
+                suffixe_yahoo: ".BR",
+            },
+            PlaceEuronext { mic: "XLIS", marche: "Euronext Lisbon", libelle: "Lisbonne", suffixe_yahoo: ".LS" },
+            PlaceEuronext {
+                mic: "ALXL",
+                marche: "Euronext Growth Lisbon",
+                libelle: "Lisbonne Growth",
+                suffixe_yahoo: ".LS",
+            },
+            PlaceEuronext {
+                mic: "ENXL",
+                marche: "Euronext Access Lisbon",
+                libelle: "Lisbonne Access",
+                suffixe_yahoo: ".LS",
+            },
+            PlaceEuronext { mic: "MTAA", marche: "Euronext Milan", libelle: "Milan", suffixe_yahoo: ".MI" },
+            PlaceEuronext {
+                mic: "EXGM",
+                marche: "Euronext Growth Milan",
+                libelle: "Milan Growth",
+                suffixe_yahoo: ".MI",
+            },
+            PlaceEuronext { mic: "XMSM", marche: "Euronext Dublin", libelle: "Dublin", suffixe_yahoo: ".IR" },
+            PlaceEuronext {
+                mic: "XESM",
+                marche: "Euronext Growth Dublin",
+                libelle: "Dublin Growth",
+                suffixe_yahoo: ".IR",
+            },
+            PlaceEuronext { mic: "XOSL", marche: "Oslo Børs", libelle: "Oslo", suffixe_yahoo: ".OL" },
+            PlaceEuronext { mic: "MERK", marche: "Euronext Growth Oslo", libelle: "Oslo Growth", suffixe_yahoo: ".OL" },
+            PlaceEuronext { mic: "XOAS", marche: "Euronext Expand Oslo", libelle: "Oslo Expand", suffixe_yahoo: ".OL" },
         ]
     }
 
@@ -142,6 +193,8 @@ pub mod embarque {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlaceEuronext {
     pub mic: &'static str,
+    /// Nom du marché dans la liste des actions d'Euronext.
+    pub marche: &'static str,
     pub libelle: &'static str,
     pub suffixe_yahoo: &'static str,
 }

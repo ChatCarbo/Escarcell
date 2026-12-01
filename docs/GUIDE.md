@@ -324,6 +324,24 @@ Il liste, pour les 45 prochains jours, les **détachements de dividendes estimé
 
 ---
 
+### Rechercher une valeur
+
+La page **Recherche** cherche dans une liste des actions cotées sur Euronext enregistrée sur votre ordinateur : elle fonctionne hors ligne.
+
+1. Sur la page **Recherche**, cliquez sur **Télécharger la liste** : €scarcell la demande à Euronext (aucune donnée personnelle n'est transmise).
+2. Tapez un nom, un mnémonique ou un ISIN : les résultats s'affichent au fil de la frappe.
+
+Sans connexion, ou si Euronext refuse l'accès : sur **live.euronext.com**, ouvrez **Actions → Toutes les actions**, téléchargez la liste au format **CSV**, puis cliquez sur **Importer un fichier…**.
+
+Seules les actions cotées en euros sont gardées. Une valeur cotée sur plusieurs places (Paris et Bruxelles, par exemple) apparaît une fois par place.
+
+**Éligibilité, à titre indicatif** :
+- **PEA** : « probable » quand le pays de l'ISIN fait partie de l'Espace économique européen et que la société n'est pas une foncière SIIC ; sinon « non ». Le pays de l'ISIN n'est pas forcément celui du siège social : vérifiez auprès de votre courtier.
+- **PEA-PME** : « inconnue » pour l'instant (la liste des sociétés qui se déclarent éligibles n'est pas encore lue).
+- Cliquez sur un statut pour le corriger à la main (« oui », « non », ou « calcul » pour revenir au calcul). Une correction n'est jamais écrasée par une mise à jour de la liste.
+
+**Mettre à jour la liste** : €scarcell le propose au-delà de 30 jours, sans jamais le faire seul. Cliquez sur **Mettre à jour** en bas de la page. Une valeur qui n'est plus dans la liste reste enregistrée, marquée « absente de la liste ».
+
 ## 7. Lire la courbe et l'analyse technique
 
 Cliquez sur le **nom d'une ligne** (ou sur un résultat de recherche) pour ouvrir sa courbe.

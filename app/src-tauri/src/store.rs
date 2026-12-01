@@ -204,7 +204,47 @@ CREATE TABLE valorisations (
     PRIMARY KEY (date, enveloppe)
 );
 "#,
+    r#"
+-- Version 0.6 : référentiel des valeurs cotées sur Euronext (liste locale, éligibilité indicative). Une
+-- valeur absente du dernier référentiel est marquée disparue, jamais supprimée. Les statuts forcés par
+-- l'utilisateur priment et ne sont jamais écrasés par une mise à jour.
+CREATE TABLE instruments (
+    isin          TEXT NOT NULL,
+    mic           TEXT NOT NULL,
+    mnemonique    TEXT NOT NULL,
+    symbole_yahoo TEXT,
+    nom           TEXT NOT NULL,
+    marche        TEXT NOT NULL,
+    devise        TEXT NOT NULL,
+    statut_pea    TEXT NOT NULL DEFAULT 'inconnu' CHECK (statut_pea IN ('probable', 'non', 'inconnu')),
+    statut_pme    TEXT NOT NULL DEFAULT 'inconnu' CHECK (statut_pme IN ('declaree', 'non_declaree', 'inconnu')),
+    forcage_pea   TEXT CHECK (forcage_pea IN ('oui', 'non')),
+    forcage_pme   TEXT CHECK (forcage_pme IN ('oui', 'non')),
+    disparue_le   TEXT,
+    maj           TEXT NOT NULL,
+    PRIMARY KEY (isin, mic)
+);
+CREATE INDEX instruments_par_mnemonique ON instruments(mnemonique);
+CREATE INDEX instruments_par_nom ON instruments(nom);
+"#,
 ];
+
+/// Valeur du référentiel Euronext, telle qu'enregistrée.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LigneReferentiel {
+    pub isin: String,
+    pub mic: String,
+    pub mnemonique: String,
+    pub symbole_yahoo: Option<String>,
+    pub nom: String,
+    pub marche: String,
+    pub devise: String,
+    pub statut_pea: String,
+    pub statut_pme: String,
+    pub forcage_pea: Option<String>,
+    pub forcage_pme: Option<String>,
+    pub disparue_le: Option<String>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Compte {
@@ -424,7 +464,7 @@ impl Store {
         tx.execute_batch(
             "DELETE FROM operations; DELETE FROM imports; DELETE FROM positions; \
              DELETE FROM comptes; DELETE FROM cours; DELETE FROM parametres; \
-             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations;",
+             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations; DELETE FROM instruments;",
         )?;
         tx.commit()?;
         self.conn.execute_batch("VACUUM;")?;
@@ -963,6 +1003,71 @@ impl Store {
             .prepare("SELECT date, enveloppe, valeur_cents, origine FROM valorisations ORDER BY date, enveloppe")?;
         let lignes = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
         Ok(lignes.collect::<Result<_, _>>()?)
+    }
+
+    /// Remplace le référentiel par une nouvelle liste : valeurs ajoutées ou mises à jour (les statuts forcés
+    /// sont gardés), valeurs absentes marquées disparues (jamais supprimées), le tout en une transaction.
+    pub fn remplacer_referentiel(&mut self, lignes: &[LigneReferentiel], jour: &str) -> Result<(), StoreError> {
+        let tx = self.conn.transaction()?;
+        tx.execute("CREATE TEMP TABLE IF NOT EXISTS presents (isin TEXT, mic TEXT, PRIMARY KEY (isin, mic))", [])?;
+        tx.execute("DELETE FROM presents", [])?;
+        for l in lignes {
+            tx.execute(
+                "INSERT INTO instruments (isin, mic, mnemonique, symbole_yahoo, nom, marche, devise, statut_pea, statut_pme, maj)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                 ON CONFLICT(isin, mic) DO UPDATE SET mnemonique = excluded.mnemonique,
+                   symbole_yahoo = excluded.symbole_yahoo, nom = excluded.nom, marche = excluded.marche,
+                   devise = excluded.devise, statut_pea = excluded.statut_pea, statut_pme = excluded.statut_pme,
+                   disparue_le = NULL, maj = excluded.maj",
+                params![l.isin, l.mic, l.mnemonique, l.symbole_yahoo, l.nom, l.marche, l.devise, l.statut_pea, l.statut_pme, jour],
+            )?;
+            tx.execute("INSERT OR IGNORE INTO presents (isin, mic) VALUES (?1, ?2)", params![l.isin, l.mic])?;
+        }
+        tx.execute(
+            "UPDATE instruments SET disparue_le = ?1
+             WHERE disparue_le IS NULL
+               AND NOT EXISTS (SELECT 1 FROM presents p WHERE p.isin = instruments.isin AND p.mic = instruments.mic)",
+            [jour],
+        )?;
+        tx.execute("DELETE FROM presents", [])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Toutes les valeurs du référentiel, disparues comprises.
+    pub fn referentiel(&self) -> Result<Vec<LigneReferentiel>, StoreError> {
+        let mut st = self.conn.prepare(
+            "SELECT isin, mic, mnemonique, symbole_yahoo, nom, marche, devise, statut_pea, statut_pme, forcage_pea,
+                    forcage_pme, disparue_le
+             FROM instruments ORDER BY nom, mic",
+        )?;
+        let lignes = st.query_map([], |r| {
+            Ok(LigneReferentiel {
+                isin: r.get(0)?,
+                mic: r.get(1)?,
+                mnemonique: r.get(2)?,
+                symbole_yahoo: r.get(3)?,
+                nom: r.get(4)?,
+                marche: r.get(5)?,
+                devise: r.get(6)?,
+                statut_pea: r.get(7)?,
+                statut_pme: r.get(8)?,
+                forcage_pea: r.get(9)?,
+                forcage_pme: r.get(10)?,
+                disparue_le: r.get(11)?,
+            })
+        })?;
+        Ok(lignes.collect::<Result<_, _>>()?)
+    }
+
+    /// Statut forcé par l'utilisateur pour toutes les cotations d'un ISIN (`plan` : « pea » ou « pme » ;
+    /// `None` rend la main au calcul).
+    pub fn forcer_eligibilite(&self, isin: &str, plan: &str, forcage: Option<&str>) -> Result<usize, StoreError> {
+        let sql = match plan {
+            "pea" => "UPDATE instruments SET forcage_pea = ?2 WHERE isin = ?1",
+            _ => "UPDATE instruments SET forcage_pme = ?2 WHERE isin = ?1",
+        };
+        Ok(self.conn.execute(sql, params![isin, forcage])?)
     }
 
     pub fn supprimer_valorisation(&self, date: &str, enveloppe: &str) -> Result<(), StoreError> {

@@ -6,6 +6,7 @@ use crate::date::Date;
 use crate::identifiants::isin_valide;
 use crate::import_csv::normaliser;
 use crate::params::{embarque, PlaceEuronext};
+use crate::price::Price;
 
 /// Valeur du référentiel. Un même ISIN peut être coté sur plusieurs places : la clé est (ISIN, MIC).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -341,6 +342,231 @@ pub fn debut_historique(dernier_connu: Option<Date>, plus_ancien_achat: Option<D
     }
 }
 
+// ---------- Lecture des fichiers d'Euronext ----------
+
+/// Résultat de la lecture de la liste des actions d'Euronext.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LectureReferentiel {
+    pub instruments: Vec<Instrument>,
+    /// Date du fichier (ligne « 01 Dec 2026 » sous l'en-tête), si elle est lisible.
+    pub date: Option<Date>,
+    /// Lignes ignorées : ISIN invalide.
+    pub isin_invalides: usize,
+    /// Lignes ignorées : cotation dans une autre devise que l'euro (un PEA ne contient que des titres
+    /// cotés en euros).
+    pub hors_euro: usize,
+    /// Lignes ignorées : marché non repris (cotations secondaires : Euronext Global Equity Market,
+    /// EuroTLX, Trading After Hours…).
+    pub hors_perimetre: usize,
+}
+
+const COLONNES_REFERENTIEL: [&str; 5] = ["Name", "ISIN", "Symbol", "Market", "Currency"];
+
+fn place_du_marche(nom: &str) -> Option<&'static PlaceEuronext> {
+    embarque::places_euronext().iter().find(|p| p.marche.eq_ignore_ascii_case(nom.trim()))
+}
+
+/// Marchés d'une ligne : « Euronext Paris, Brussels » désigne Euronext Paris et Euronext Brussels ;
+/// « Euronext Growth Paris, Brussels », Euronext Growth Paris et Euronext Growth Brussels.
+fn marches(champ: &str) -> Vec<String> {
+    let mut parts = champ.split(',').map(str::trim).filter(|p| !p.is_empty());
+    let Some(premier) = parts.next() else { return Vec::new() };
+    let prefixe = premier.rsplit_once(' ').map_or("", |(debut, _)| debut);
+    let mut res = vec![premier.to_string()];
+    for p in parts {
+        if p.contains(' ') || prefixe.is_empty() {
+            res.push(p.to_string());
+        } else {
+            res.push(format!("{prefixe} {p}"));
+        }
+    }
+    res
+}
+
+/// Date « 01 Dec 2026 ».
+fn date_anglaise(s: &str) -> Option<Date> {
+    let mut it = s.split_whitespace();
+    let (j, m, a) = (it.next()?, it.next()?, it.next()?);
+    let mois = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+        .iter()
+        .position(|x| m.to_ascii_lowercase().starts_with(x))? as u8
+        + 1;
+    Date::new(a.parse().ok()?, mois, j.parse().ok()?).ok()
+}
+
+/// Lit la liste des actions exportée par Euronext (CSV séparé par `;`, en-tête `Name;ISIN;Symbol;Market;
+/// Currency;…`, puis trois lignes de titre). Seuls le nom, l'ISIN, le mnémonique, le marché et la devise
+/// sont lus ; les cours du fichier ne sont pas utilisés. Un en-tête inattendu fait rejeter tout le fichier.
+/// Une ligne cotée sur plusieurs places donne une valeur par place ; une même (ISIN, MIC) n'est gardée
+/// qu'une fois.
+pub fn lire_referentiel_csv(texte: &str) -> Result<LectureReferentiel, String> {
+    let texte = texte.strip_prefix('\u{feff}').unwrap_or(texte);
+    let enr = crate::import_csv::lire_csv(texte, ';');
+    let Some(entete) = enr.first() else { return Err("Le fichier est vide.".into()) };
+    let pos: Vec<usize> = COLONNES_REFERENTIEL
+        .iter()
+        .map(|c| entete.champs.iter().position(|e| e.trim().eq_ignore_ascii_case(c)))
+        .collect::<Option<_>>()
+        .ok_or_else(|| {
+            format!(
+                "Ce fichier n'est pas la liste des actions d'Euronext : colonnes {} attendues en première ligne. \
+                 Le référentiel actuel est conservé.",
+                COLONNES_REFERENTIEL.join(", ")
+            )
+        })?;
+    let mut lecture = LectureReferentiel::default();
+    let minimum = pos.iter().max().copied().unwrap_or(0) + 1;
+    for e in &enr[1..] {
+        if e.champs.len() < minimum {
+            // Lignes de titre : « European Equities », date, avertissement.
+            if lecture.date.is_none() {
+                lecture.date = e.champs.first().and_then(|c| date_anglaise(c));
+            }
+            continue;
+        }
+        let champ = |i: usize| e.champs[pos[i]].trim();
+        let isin = champ(1).to_ascii_uppercase();
+        if !isin_valide(&isin) {
+            lecture.isin_invalides += 1;
+            continue;
+        }
+        if !champ(4).eq_ignore_ascii_case("EUR") {
+            lecture.hors_euro += 1;
+            continue;
+        }
+        let places: Vec<&PlaceEuronext> = marches(champ(3)).iter().filter_map(|m| place_du_marche(m)).collect();
+        if places.is_empty() {
+            lecture.hors_perimetre += 1;
+            continue;
+        }
+        for p in places {
+            if lecture.instruments.iter().any(|i| i.isin == isin && i.mic == p.mic) {
+                continue;
+            }
+            lecture.instruments.push(Instrument {
+                isin: isin.clone(),
+                mic: p.mic.to_string(),
+                ticker: champ(2).to_string(),
+                nom: champ(0).to_string(),
+                marche: p.marche.to_string(),
+                devise: "EUR".into(),
+            });
+        }
+    }
+    if lecture.instruments.is_empty() {
+        return Err(
+            "Aucune action cotée en euros n'a été trouvée dans ce fichier. Le référentiel actuel est conservé.".into(),
+        );
+    }
+    Ok(lecture)
+}
+
+/// Séance de l'historique des cours. Prix en millionièmes, lus sans passer par un nombre à virgule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Seance {
+    pub date: Date,
+    pub ouverture: Option<Price>,
+    pub haut: Option<Price>,
+    pub bas: Option<Price>,
+    pub cloture: Price,
+    pub volume: Option<i64>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ColHisto {
+    Date,
+    Ouverture,
+    Haut,
+    Bas,
+    Cloture,
+    Dernier,
+    Volume,
+}
+
+fn colonne_historique(entete: &str) -> Option<ColHisto> {
+    Some(match normaliser(entete).as_str() {
+        "date" => ColHisto::Date,
+        "open" | "ouverture" => ColHisto::Ouverture,
+        "high" | "haut" | "plus_haut" => ColHisto::Haut,
+        "low" | "bas" | "plus_bas" => ColHisto::Bas,
+        "close" | "clot" | "cloture" => ColHisto::Cloture,
+        "last" | "dernier" => ColHisto::Dernier,
+        "volume" | "vol" | "number_of_shares" | "nombre_de_titres" => ColHisto::Volume,
+        _ => return None,
+    })
+}
+
+/// Séparateur décimal d'une valeur : point (CSV d'Euronext demandé avec `decimal_separator=.`), ou virgule
+/// pour une valeur qui n'a qu'une virgule (cellule de classeur convertie en texte par l'application).
+fn decimale(v: &str) -> crate::import_csv::Decimale {
+    if v.contains(',') && !v.contains('.') {
+        crate::import_csv::Decimale::Virgule
+    } else {
+        crate::import_csv::Decimale::Point
+    }
+}
+
+/// Lit un historique de cours d'Euronext, déjà découpé en cellules (CSV de téléchargement complet :
+/// `Date;Open;High;Low;Last;Close;Number of Shares;Turnover`, ou tableau de la page d'une valeur :
+/// `Date, Ouverture, Haut, Bas, Clot., Vol.`). Les lignes de titre avant l'en-tête sont ignorées. Dates
+/// `JJ/MM/AAAA`, point décimal (virgule acceptée pour une cellule de classeur). Sans en-tête reconnu (date et clôture), toute la réponse est rejetée ;
+/// une ligne illisible aussi, pour ne jamais enregistrer un historique faux. Rendu trié par date, sans doublon.
+pub fn lire_historique(cellules: &[Vec<String>]) -> Result<Vec<Seance>, String> {
+    let rejet = |m: String| format!("Historique Euronext rejeté : {m}");
+    let (debut, cols) = cellules
+        .iter()
+        .enumerate()
+        .take(20)
+        .find_map(|(n, l)| {
+            let cols: Vec<Option<ColHisto>> = l.iter().map(|c| colonne_historique(c)).collect();
+            let a = |c: ColHisto| cols.contains(&Some(c));
+            (a(ColHisto::Date) && (a(ColHisto::Cloture) || a(ColHisto::Dernier))).then_some((n + 1, cols))
+        })
+        .ok_or_else(|| rejet("en-tête inattendu (colonnes Date et Close attendues).".into()))?;
+    let idx = |c: ColHisto| cols.iter().position(|x| *x == Some(c));
+    let i_cloture = idx(ColHisto::Cloture).or(idx(ColHisto::Dernier)).unwrap_or(0);
+    let prix = |l: &Vec<String>, i: Option<usize>, n: usize| -> Result<Option<Price>, String> {
+        let Some(i) = i else { return Ok(None) };
+        let brut = l.get(i).map_or("", |s| s.trim());
+        match crate::import_csv::lire_nombre(brut, decimale(brut), 6) {
+            Ok(Some(v)) if v > 0 => Ok(Some(Price::from_micro(v))),
+            Ok(_) => Ok(None),
+            Err(e) => Err(rejet(format!("ligne {n} : {e}."))),
+        }
+    };
+    let mut res: Vec<Seance> = Vec::new();
+    for (k, l) in cellules.iter().enumerate().skip(debut) {
+        let n = k + 1;
+        let date_txt = idx(ColHisto::Date).and_then(|i| l.get(i)).map_or("", |s| s.trim());
+        if date_txt.is_empty() && l.iter().all(|c| c.trim().is_empty()) {
+            continue;
+        }
+        let date = crate::import_csv::lire_date(date_txt)
+            .ok_or_else(|| rejet(format!("ligne {n} : date « {date_txt} » illisible.")))?;
+        let cloture = prix(l, Some(i_cloture), n)?
+            .ok_or_else(|| rejet(format!("ligne {n} : cours de clôture manquant ou nul.")))?;
+        let volume = match idx(ColHisto::Volume).and_then(|i| l.get(i)).map(|s| s.trim()) {
+            None | Some("") => None,
+            Some(v) => Some(
+                crate::import_csv::lire_nombre(v, decimale(v), 0)
+                    .map_err(|e| rejet(format!("ligne {n} : {e}.")))?
+                    .unwrap_or(0),
+            ),
+        };
+        res.push(Seance {
+            date,
+            ouverture: prix(l, idx(ColHisto::Ouverture), n)?,
+            haut: prix(l, idx(ColHisto::Haut), n)?,
+            bas: prix(l, idx(ColHisto::Bas), n)?,
+            cloture,
+            volume,
+        });
+    }
+    res.sort_by_key(|s| s.date);
+    res.dedup_by_key(|s| s.date);
+    Ok(res)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -358,6 +584,85 @@ mod tests {
             marche: String::new(),
             devise: "EUR".into(),
         }
+    }
+
+    // Fichier d'exemple écrit à la main, au format de la liste d'Euronext (aucune donnée réelle reprise).
+    const LISTE: &str = "\u{feff}Name;ISIN;Symbol;Market;Currency;\"Open Price\";\"High Price\";\"low Price\";\"last Price\";\"last Trade MIC Time\";\"Time Zone\";Volume;Turnover;\"Closing Price\";\"Closing Price DateTime\"\n\"European Equities\"\n\"01 Dec 2026\"\n\"All datapoints provided as of end of last active trading day.\"\nALPHA;FR0000120271;ALP;\"Euronext Paris, Brussels\";EUR;1;1;1;1;\"01/12/2026 17:35\";CET;1;1;1;01/12/2026\nALPHA;FR0000120271;2ALP;\"Trading After Hours\";EUR;1;1;1;1;x;CET;1;1;1;01/12/2026\nBETA;FR0004050250;ALBET;\"Euronext Growth Paris\";EUR;1;1;1;1;x;CET;1;1;1;01/12/2026\nGAMMA;NO0010955917;GAM;\"Oslo Børs\";NOK;1;1;1;1;x;CET;1;1;1;01/12/2026\nDELTA;FR0000120272;DEL;\"Euronext Paris\";EUR;1;1;1;1;x;CET;1;1;1;01/12/2026\nEPSILON;IT0005395071;EPS;\"Euronext Milan\";EUR;1;1;1;1;x;CET;1;1;1;01/12/2026\nALPHA;FR0000120271;ALP;\"Euronext Paris\";EUR;1;1;1;1;x;CET;1;1;1;01/12/2026\n";
+
+    #[test]
+    fn lecture_de_la_liste() {
+        let l = lire_referentiel_csv(LISTE).unwrap();
+        let cles: Vec<String> = l.instruments.iter().map(|i| format!("{} {} {}", i.ticker, i.mic, i.isin)).collect();
+        // Une ligne cotée à Paris et à Bruxelles donne deux valeurs ; pas de doublon (ISIN, MIC).
+        assert_eq!(
+            cles,
+            vec!["ALP XPAR FR0000120271", "ALP XBRU FR0000120271", "ALBET ALXP FR0004050250", "EPS MTAA IT0005395071"]
+        );
+        assert_eq!(l.date, Some(d("2026-12-01")));
+        assert_eq!((l.isin_invalides, l.hors_euro, l.hors_perimetre), (1, 1, 1));
+        assert_eq!(l.instruments[2].symbole_yahoo().as_deref(), Some("ALBET.PA"));
+        assert_eq!(l.instruments[3].symbole_yahoo().as_deref(), Some("EPS.MI"));
+    }
+
+    #[test]
+    fn liste_rejetee() {
+        assert!(lire_referentiel_csv("Nom;ISIN;Symbole\nA;FR0000120271;A\n").unwrap_err().contains("conservé"));
+        assert!(lire_referentiel_csv("").is_err());
+        let sans_euro = "Name;ISIN;Symbol;Market;Currency\nG;NO0010955917;G;Oslo Børs;NOK\n";
+        assert!(lire_referentiel_csv(sans_euro).is_err());
+    }
+
+    #[test]
+    fn marches_multiples() {
+        assert_eq!(
+            marches("Euronext Paris, Amsterdam, Brussels"),
+            vec!["Euronext Paris", "Euronext Amsterdam", "Euronext Brussels"]
+        );
+        assert_eq!(
+            marches("Euronext Growth Paris, Brussels"),
+            vec!["Euronext Growth Paris", "Euronext Growth Brussels"]
+        );
+        assert_eq!(marches("Oslo Børs"), vec!["Oslo Børs"]);
+        assert!(marches("").is_empty());
+    }
+
+    fn cellules(t: &str, sep: char) -> Vec<Vec<String>> {
+        t.lines().map(|l| l.split(sep).map(str::to_string).collect()).collect()
+    }
+
+    #[test]
+    fn historique_csv_complet() {
+        let t = "\"Historical Data\"\nFR0004050250\n\nDate;Open;High;Low;Last;Close;Number of Shares;Turnover\n02/12/2026;39.85;40.05;39.5;39.75;39.7512;3678;146000.5\n01/12/2026;40.4;40.85;39.55;39.85;39.85;6322;251000\n";
+        let h = lire_historique(&cellules(t, ';')).unwrap();
+        assert_eq!(h.len(), 2);
+        assert_eq!(h[0].date, d("2026-12-01")); // trié par date
+                                                // Prix à 4 décimales lus sans perte ; la clôture est préférée au dernier cours.
+        assert_eq!(h[1].cloture, Price::from_micro(39_751_200));
+        assert_eq!(h[1].ouverture, Some(Price::from_micro(39_850_000)));
+        assert_eq!(h[1].volume, Some(3678));
+    }
+
+    #[test]
+    fn historique_tableau_de_la_page() {
+        // Tableau de la page d'une valeur, en français (feuille Excel convertie en texte par l'application).
+        let t = "X Historical price,,,,,\nDate,Ouverture,Haut,Bas,Clot.,Vol.\n01/12/2026,39.85,40.05,39.5,39.75,3678\n30/11/2026,40.4,40.85,39.55,39.85,6322\n,,,,,\n";
+        let h = lire_historique(&cellules(t, ',')).unwrap();
+        assert_eq!(h.iter().map(|s| s.date).collect::<Vec<_>>(), vec![d("2026-11-30"), d("2026-12-01")]);
+        assert_eq!(h[1].bas, Some(Price::from_micro(39_500_000)));
+        // Cellules d'un classeur converties en texte avec une virgule décimale.
+        let t = "Date;Ouverture;Haut;Bas;Clot.;Vol.\n01/12/2026;39,85;40,05;39,5;39,75;3678\n";
+        assert_eq!(lire_historique(&cellules(t, ';')).unwrap()[0].cloture, Price::from_micro(39_750_000));
+    }
+
+    #[test]
+    fn historique_rejete() {
+        assert!(lire_historique(&cellules("Jour;Prix\n01/12/2026;3\n", ';')).unwrap_err().contains("en-tête"));
+        assert!(lire_historique(&cellules("Date;Close\n2026-13-45;3\n", ';')).unwrap_err().contains("ligne 2"));
+        assert!(lire_historique(&cellules("Date;Close\n01/12/2026;abc\n", ';')).is_err());
+        assert!(lire_historique(&cellules("Date;Close\n01/12/2026;0\n", ';')).unwrap_err().contains("clôture"));
+        // Clôture seule (historique incomplet) acceptée, sans OHLC.
+        let h = lire_historique(&cellules("Date;Last\n01/12/2026;3.5\n", ';')).unwrap();
+        assert_eq!((h[0].cloture, h[0].ouverture), (Price::from_micro(3_500_000), None));
     }
 
     #[test]

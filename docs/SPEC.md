@@ -304,6 +304,24 @@ Page **PEA-PME** dans le menu : le même moteur que le PEA (lignes, cours, divid
 | Retrait | Mêmes règles fiscales que le PEA (prélèvements sociaux, impôt sur le revenu avant 5 ans, clôture) |
 | Hors périmètre | Titres non cotés ; vérification de l'éligibilité PME/ETI d'un titre |
 
+### 5.12 Référentiel des valeurs Euronext (0.6, en cours)
+
+Page **Recherche** : liste locale des actions cotées sur Euronext, consultable hors ligne (`escarcell-core::referentiel`, table `instruments`, migration 15).
+
+| Règle | Fonctionnement |
+| :--- | :--- |
+| Source | Liste des actions de live.euronext.com (CSV `;`, en-tête `Name;ISIN;Symbol;Market;Currency;…` puis trois lignes de titre dont la date). **Téléchargée à la demande** (POST vers `pd_es/data/stocks/download?mics=dm_all_stock`, adresse vérifiée le 01/12/2026), ou **importée** depuis un fichier téléchargé sur le site. Seuls le nom, l'ISIN, le mnémonique, le marché et la devise sont lus ; les cours du fichier ne le sont pas |
+| Réseau | Une requête, avec un agent `escarcell/<version>` (jamais celui d'un navigateur). 403 ou 429 : arrêt et message « Euronext a refusé l'accès, réessayez plus tard », sans nouvel essai ; erreur 5xx ou réseau : un seul nouvel essai 5 secondes plus tard |
+| Contrôle | En-tête inattendu : tout le fichier est rejeté et le référentiel actuel conservé. Lignes ignorées et comptées : ISIN invalide (clé de Luhn), cotation hors euro (un PEA ne contient que des titres cotés en euros), marché secondaire (Euronext Global Equity Market, EuroTLX, Trading After Hours) |
+| Identification | (ISIN, MIC). Le MIC est déduit du nom du marché (table de `params.rs`) ; « Euronext Paris, Brussels » donne une valeur par place. Symbole Yahoo = mnémonique + suffixe de la place |
+| Mise à jour | Manuelle ; suggérée au-delà de 30 jours, jamais lancée seule. Copie de sécurité avant ; compte rendu (ajoutées, modifiées, disparues, de retour, lignes ignorées). Une valeur absente est marquée disparue, jamais supprimée |
+| Recherche | Nom, mnémonique ou ISIN, sans tenir compte des accents ni des majuscules ; ISIN exact, puis mnémonique, puis nom ; places de Paris d'abord ; 50 résultats au plus |
+| PEA (indicatif) | « probable » : ISIN valide d'un pays de l'EEE (liste dans `params.rs`) hors liste des SIIC (`catalogue/siic.toml`, maintenue à la main et datée) ; « non » : SIIC ou pays hors EEE ; « inconnue » : ISIN invalide. Mention : le pays de l'ISIN n'est pas forcément celui du siège social |
+| PEA-PME (indicatif) | « déclarée » d'après la liste publique d'Euronext des sociétés qui se déclarent éligibles : pas encore lue, statut « inconnue » |
+| Statut forcé | « oui » ou « non » pour toutes les cotations d'un ISIN, affiché « modifié à la main » ; jamais écrasé par une mise à jour ; retour au calcul possible |
+| Lignes détenues | Rapprochées par ISIN : la recherche indique les enveloppes où la valeur est détenue |
+| Historique | **Pas d'historique Euronext** : l'export complet prévu n'existe plus (01/12/2026) et la seule source repérée est chiffrée, ce qu'€scarcell ne contourne pas. Yahoo reste la source des cours et de l'historique. La lecture d'un historique CSV et le calendrier des séances (week-ends, 1er janvier, Vendredi saint, lundi de Pâques, 1er mai, 25 et 26 décembre) restent dans le cœur, non branchés |
+
 ---
 
 ## 6. Alertes et nouvelles versions
@@ -329,6 +347,7 @@ Si l'utilisateur l'active dans Paramètres (**désactivé par défaut**, pour qu
 | :--- | :--- | :--- |
 | Yahoo Finance | Page PEA : recherche, cours, dividendes, courbes | Texte recherché, ISIN ou symbole du titre ; jamais de quantité, de PRU ni de montant |
 | GitHub (api.github.com) | Vérification des versions, si activée, ou bouton « Vérifier maintenant » | Liste des versions publiées |
+| Euronext (live.euronext.com) | Bouton « Télécharger la liste » ou « Mettre à jour » de la page Recherche, jamais automatiquement | Demande de la liste des actions (format CSV) ; aucune donnée de l'utilisateur. L'application s'identifie (`escarcell/<version> (+https://github.com/ChatCarbo/Escarcell)`) |
 
 Aucune autre connexion. €scarcell communique donc avec l'extérieur pour lire des données publiques, mais **ne transmet aucune donnée de l'utilisateur**. Les pages Livrets et Tableau de bord fonctionnent hors ligne (le tableau de bord utilise les derniers cours enregistrés).
 
@@ -438,7 +457,7 @@ Les conversions depuis la saisie (« 1 234,56 ») se font une seule fois, à l'e
 
 ### 8.3 Stockage
 
-Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). Migrations de la 0.4 : 8 (imports, journal des lignes), 9 (genre d'import), 10 (fin de l'annulation des imports), 11 (dividendes ignorés, symbole des opérations), 12 (profils des titres), 13 (intérêts relevés). Migration de la 0.5 : 14 (relevés de valeur). Chaque migration d'une base existante est précédée d'une copie complète (§7.4). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
+Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). Migrations de la 0.4 : 8 (imports, journal des lignes), 9 (genre d'import), 10 (fin de l'annulation des imports), 11 (dividendes ignorés, symbole des opérations), 12 (profils des titres), 13 (intérêts relevés). Migration de la 0.5 : 14 (relevés de valeur). Migration de la 0.6 : 15 (référentiel des valeurs Euronext). Chaque migration d'une base existante est précédée d'une copie complète (§7.4). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
 
 | Table | Contenu |
 | :--- | :--- |
@@ -510,7 +529,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | ~~0.4 : calcul de performance (TRI, TWR)~~ | **Supprimé** (26/11/2026) : il demande l'historique daté des versements et des achats, que les exports de portefeuille ne donnent pas. À reprendre avec l'import d'historique des courtiers | Supprimé |
 | ~~0.4 : évolution du patrimoine et frais~~ | **Reporté** (27/11/2026) : sans historique d'achats, seule la courbe des livrets aurait été possible. Fait en 0.5 avec les relevés de valeur du PEA (§3.2). **Analyse technique gelée** : aucun nouvel indicateur | Reporté |
 | **0.5.0** | PEA-PME (plafond partagé de 225 000 €, jauge, page dédiée, import ; §5.11) ; évolution du patrimoine (§3.2) | Publiée |
-| 0.6 | Dans l'ordre : référentiel des valeurs Euronext (recherche locale, éligibilité indicative, historique en secours de Yahoo) ; fiche action et fondamentaux ; critères personnels, liste de surveillance, simulation d'achat et plan de versements ; graphiques en version légère (tracés, aimantation OHLC, PRU superposé), en dernier | En cours : cœur du référentiel fait |
+| 0.6 | Dans l'ordre : référentiel des valeurs Euronext (recherche locale, éligibilité indicative) ; fiche action et fondamentaux ; critères personnels, liste de surveillance, simulation d'achat et plan de versements ; graphiques en version légère (tracés, aimantation OHLC, PRU superposé), en dernier | En cours : référentiel importé depuis le fichier d'Euronext, recherche et éligibilité faits |
 | 0.7 à 0.9 | Batteries de tests ; PER (TMI, intérêt de défiscaliser, montant à verser) en 0.8 | — |
 | **1.0** | Version Android et tutoriel | — |
 | V2 | Fichier JSON signé des paramètres réglementaires, assurance-vie, graphiques complets | — |

@@ -111,7 +111,7 @@ pub fn champs_import() -> Vec<ChampDto> {
     Champ::TOUS.iter().map(|c| ChampDto { nom: c.nom(), obligatoire: c.obligatoire() }).collect()
 }
 
-fn lire_fichier(chemin: &str) -> Resultat<Vec<u8>> {
+pub(crate) fn lire_fichier(chemin: &str) -> Resultat<Vec<u8>> {
     let meta = std::fs::metadata(chemin).map_err(|e| format!("Fichier illisible : {e}"))?;
     if meta.len() > TAILLE_MAX {
         return Err("Le fichier dépasse 20 Mo.".into());

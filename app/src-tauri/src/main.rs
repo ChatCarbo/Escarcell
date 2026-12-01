@@ -11,6 +11,7 @@ mod import_pea;
 mod livrets;
 mod patrimoine;
 mod portefeuille;
+mod referentiel;
 mod reglages;
 mod repartition;
 mod retrait_pea;
@@ -99,6 +100,11 @@ fn main() {
             patrimoine::evolution_patrimoine,
             patrimoine::ajouter_valorisation,
             patrimoine::supprimer_valorisation,
+            referentiel::etat_referentiel,
+            referentiel::importer_referentiel,
+            referentiel::telecharger_referentiel,
+            referentiel::rechercher_valeurs,
+            referentiel::forcer_eligibilite,
             repartition::repartition_pea,
             repartition::definir_reglages_repartition,
             repartition::definir_ventilation,

@@ -60,6 +60,13 @@ export const api = {
   ajouterValorisation: (date, enveloppe, valeurCents, periode) =>
     invoke('ajouter_valorisation', { date, enveloppe, valeurCents, periode }),
   supprimerValorisation: (date, enveloppe, periode) => invoke('supprimer_valorisation', { date, enveloppe, periode }),
+  // Référentiel des valeurs Euronext (0.6)
+  etatReferentiel: () => invoke('etat_referentiel'),
+  importerReferentiel: (chemin) => invoke('importer_referentiel', { chemin }),
+  telechargerReferentiel: () => invoke('telecharger_referentiel'),
+  rechercherValeurs: (requete) => invoke('rechercher_valeurs', { requete }),
+  // plan : 'pea' ou 'pme' ; valeur : 'oui', 'non' ou null (retour au calcul)
+  forcerEligibilite: (isin, plan, valeur) => invoke('forcer_eligibilite', { isin, plan, valeur }),
   repartitionPea: (enveloppe = 'PEA') => invoke('repartition_pea', { enveloppe }),
   definirReglagesRepartition: (reglages, enveloppe = 'PEA') => invoke('definir_reglages_repartition', { reglages, enveloppe }),
   definirVentilation: (symbole, axe, parts) => invoke('definir_ventilation', { symbole, axe, parts }),
