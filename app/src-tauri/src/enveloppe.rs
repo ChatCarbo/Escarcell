@@ -2,7 +2,7 @@
 //! calendrier, répartition, retrait) ; seuls le plafond de versements et l'univers des titres diffèrent.
 
 use escarcell_core::params::embarque;
-use escarcell_core::plafonds_pea::{etat_plafonds, EtatPlafonds, Plan};
+use escarcell_core::plafonds_pea::{etat_plafonds, EtatPlafonds};
 use escarcell_core::{Date, Money};
 
 use crate::store::Store;
@@ -37,13 +37,6 @@ impl Enveloppe {
             "PEA" => Ok(Enveloppe::Pea),
             "PEA_PME" => Ok(Enveloppe::PeaPme),
             autre => Err(format!("Enveloppe inconnue : {autre}.")),
-        }
-    }
-
-    pub fn plan(self) -> Plan {
-        match self {
-            Enveloppe::Pea => Plan::Pea,
-            Enveloppe::PeaPme => Plan::PeaPme,
         }
     }
 
