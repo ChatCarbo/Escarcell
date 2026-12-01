@@ -2,8 +2,11 @@
   import { api } from './api.js';
   import { exporterImage, nomFichier } from './export.js';
 
-  /** pru : prix de revient en millionièmes d'euro, pour tracer la ligne d'achat (facultatif) */
-  let { symbole, nom, pru = null } = $props();
+  /** pru : prix de revient en millionièmes d'euro, pour tracer la ligne d'achat (facultatif) ;
+   *  cle : ISIN de préférence (sinon symbole), clé des tracés enregistrés ;
+   *  outilsTrace : outils de tracé affichés (page Analyse des actions seulement). */
+  let { symbole, nom, pru = null, cle = null, outilsTrace = false } = $props();
+  const cleTraces = $derived(cle || symbole);
   const monnaie = '€';
   let racine = $state(null);
   let messageExport = $state('');
@@ -167,8 +170,146 @@
     }
     return visibles;
   });
+  // ---------- Outils de tracé (0.6) : la géométrie est calculée par le cœur Rust ----------
+  const OUTILS = [
+    ['curseur', 'Curseur', 'Échap'],
+    ['hline', 'Ligne horizontale', 'H'],
+    ['trendline', 'Droite', 'T'],
+    ['fib', 'Fibonacci', 'F'],
+    ['rect', 'Rectangle', 'R'],
+  ];
+  const COULEURS = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0f172a'];
+  let outil = $state('curseur');
+  let aimant = $state(true);
+  let tracesVisibles = $state(true);
+  let afficherPru = $state(true);
+  let traces = $state([]);
+  let tropCourtes = $state(0);
+  let premierPoint = $state(null); // { ts, prix_micro, i }
+  let pointeur = $state(null); // { x, y } pendant la pose
+  let selection = $state(null);
+  let messageTrace = $state('');
+
+  const tsBougies = $derived(a ? a.points.map((p) => p.t) : []);
+  const uniteTrace = $derived(intervalle === '1wk' ? 'weekly' : 'daily');
+
+  async function chargerTraces() {
+    if (!a || !cleTraces) return;
+    try {
+      const r = await api.tracesGraphique(cleTraces, tsBougies);
+      traces = r.traces;
+      tropCourtes = r.trop_courtes;
+    } catch (e) {
+      messageTrace = String(e);
+    }
+  }
+  $effect(() => {
+    if (outilsTrace && a && cleTraces) chargerTraces();
+  });
+
+  function choisirOutil(o) {
+    outil = o;
+    premierPoint = null;
+    selection = null;
+    messageTrace = '';
+  }
+
+  // Coordonnées du graphique → (index de bougie, prix).
+  function position(ev) {
+    const r = (ev.currentTarget.ownerSVGElement ?? ev.currentTarget).getBoundingClientRect();
+    const x = ((ev.clientX - r.left) / r.width) * W;
+    const y = ((ev.clientY - r.top) / r.height) * (H + 20);
+    const i = Math.max(0, Math.min(a.points.length - 1, Math.round(x / echelle.pas)));
+    const prix = echelle.min + ((H - y) / H) * (echelle.max - echelle.min);
+    return { x, y, i, prix };
+  }
+
+  async function pointDe(i, prix) {
+    const b = a.points[i];
+    let prixMicro = Math.round(prix * 1e6);
+    if (aimant) {
+      const micro = (v) => (v === null || v === undefined ? null : Math.round(v * 1e6));
+      const r = await api.aimanter(micro(b.ouverture), micro(b.haut), micro(b.bas), micro(b.cloture), prixMicro);
+      prixMicro = r.prix_micro;
+    }
+    return { ts: b.t, prix_micro: Math.max(prixMicro, 1), i };
+  }
+
+  async function clicGraphique(ev) {
+    if (!a || !echelle || outil === 'curseur') return;
+    const { i, prix } = position(ev);
+    const pt = await pointDe(i, prix);
+    if (outil === 'hline') return enregistrerTrace([pt]);
+    if (!premierPoint) {
+      premierPoint = pt;
+      return;
+    }
+    await enregistrerTrace([premierPoint, pt]);
+  }
+
+  // Entrée : pose un point sur la séance survolée, à son cours de clôture.
+  async function clavierPose(ev) {
+    if (ev.key !== 'Enter' || survol === null) return;
+    ev.preventDefault();
+    const pt = await pointDe(survol, a.points[survol].cloture);
+    if (outil === 'hline') return enregistrerTrace([pt]);
+    if (!premierPoint) {
+      premierPoint = pt;
+      return;
+    }
+    await enregistrerTrace([premierPoint, pt]);
+  }
+
+  async function enregistrerTrace(points) {
+    messageTrace = '';
+    try {
+      await api.ajouterTrace(cleTraces, outil, uniteTrace, points.map(({ ts, prix_micro }) => ({ ts, prix_micro })), tsBougies, COULEURS[0], 2);
+      await chargerTraces();
+    } catch (e) {
+      messageTrace = String(e);
+    }
+    premierPoint = null;
+    pointeur = null;
+    outil = 'curseur'; // après la pose, retour au curseur
+  }
+
+  async function supprimerSelection() {
+    if (selection === null) return;
+    try {
+      await api.supprimerTrace(selection);
+      selection = null;
+      await chargerTraces();
+    } catch (e) {
+      messageTrace = String(e);
+    }
+  }
+
+  async function styler(couleur, epaisseur) {
+    try {
+      await api.modifierStyleTrace(selection, couleur, epaisseur);
+      await chargerTraces();
+    } catch (e) {
+      messageTrace = String(e);
+    }
+  }
+  const traceSelectionnee = $derived(traces.find((t) => t.id === selection));
+
+  function clavier(ev) {
+    if (!outilsTrace || !a || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'escape') return choisirOutil('curseur');
+    if ((ev.key === 'Delete' || ev.key === 'Backspace') && selection !== null) return supprimerSelection();
+    const o = { h: 'hline', t: 'trendline', f: 'fib', r: 'rect' }[k];
+    if (o) choisirOutil(o);
+    if (k === 'm') aimant = !aimant;
+  }
+
+  const yPrix = (micro) => echelle.y(micro / 1e6);
+  const pctFib = (r) => `${(r / 1e4).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+
 </script>
 
+<svelte:window onkeydown={clavier} />
 <section class="carte graphique" bind:this={racine}>
   <div class="graphique-tete">
     <div>
@@ -197,14 +338,39 @@
     <label class="case"><input type="checkbox" bind:checked={couches.moyennes} /> Moyennes 20/50/200 {unite}</label>
     <label class="case"><input type="checkbox" bind:checked={couches.bollinger} /> Bandes de Bollinger</label>
     <label class="case"><input type="checkbox" bind:checked={couches.niveaux} /> Supports et résistances</label>
+    {#if pru}<label class="case"><input type="checkbox" bind:checked={afficherPru} /> Mon PRU</label>{/if}
   </div>
+
+  {#if outilsTrace}
+  <div class="outils-trace">
+    <div class="segments">
+      {#each OUTILS as [o, l, k] (o)}<button type="button" class:actif={outil === o} title="{l} ({k})" onclick={() => choisirOutil(o)}>{l}</button>{/each}
+    </div>
+    <label class="case" title="Raccourci : M"><input type="checkbox" bind:checked={aimant} /> Aimant OHLC</label>
+    <label class="case"><input type="checkbox" bind:checked={tracesVisibles} /> Afficher les tracés</label>
+    {#if traceSelectionnee}
+      <span class="style-trace">
+        {#each COULEURS as c (c)}<button type="button" class="pastille-couleur" class:actif={traceSelectionnee.couleur === c} style:background={c} aria-label="Couleur {c}" onclick={() => styler(c, traceSelectionnee.epaisseur)}></button>{/each}
+        <select value={traceSelectionnee.epaisseur} onchange={(e) => styler(traceSelectionnee.couleur, Number(e.currentTarget.value))}>
+          {#each [1, 2, 3, 4] as w (w)}<option value={w}>{w} px</option>{/each}
+        </select>
+        <button type="button" class="lien" onclick={supprimerSelection}>Supprimer (Suppr)</button>
+      </span>
+    {/if}
+  </div>
+  {/if}
+  {#if outilsTrace && outil !== 'curseur'}
+    <p class="discret petit">{outil === 'hline' ? 'Cliquez sur le graphique pour poser la ligne.' : premierPoint ? 'Cliquez pour poser le second point (Échap pour annuler).' : 'Cliquez pour poser le premier point.'}</p>
+  {/if}
+  {#if messageTrace}<p class="message attention">{messageTrace}</p>{/if}
 
   {#if messageExport}<p class="discret petit">{messageExport}</p>{/if}
   {#if erreur}<p class="erreur">{erreur}</p>{/if}
   {#if chargement && !a}<p class="discret">Chargement de l'historique…</p>{/if}
 
   {#if a && echelle}
-    <svg viewBox="0 0 {W} {H + 20}" class="courbe" onmousemove={bouger} onmouseleave={() => (survol = null)} role="img" aria-label="Cours de {nom}">
+    <svg viewBox="0 0 {W} {H + 20}" class="courbe" onmousemove={bouger} onmouseleave={() => { survol = null; pointeur = null; }} role="img" aria-label="Cours de {nom}">
+      <defs><clipPath id="zone-{cleTraces}"><rect x="0" y="0" width={W - D} height={H} /></clipPath></defs>
       {#each graduations as g}
         <line x1="0" x2={W - D} y1={echelle.y(g)} y2={echelle.y(g)} class="grille" />
         <text x={W - D + 6} y={echelle.y(g) + 4} class="axe">{fmtPrix(g)}</text>
@@ -218,7 +384,7 @@
           <text x="4" y={n.yTexte} class="niveau-texte {n.type}">{n.type === 'support' ? 'Support' : 'Résistance'} {fmtPrix(n.prix)} ({n.touches}×)</text>
         {/each}
       {/if}
-      {#if pruVal}
+      {#if pruVal && afficherPru}
         <line x1="0" x2={W - D} y1={echelle.y(pruVal)} y2={echelle.y(pruVal)} class="ligne-pru" />
         <text x={W - D - 4} y={echelle.y(pruVal) - 4} class="niveau-texte pru" text-anchor="end">Mon PRU {fmtPrix(pruVal)}</text>
       {/if}
@@ -258,6 +424,46 @@
         </g>
       {/each}
 
+      {#if outilsTrace && tracesVisibles}
+        <g clip-path="url(#zone-{cleTraces})">
+          {#each traces as t (t.id)}
+            {@const g = t.geometrie}
+            {@const sel = selection === t.id}
+            <g class="trace" class:selectionne={sel} style:--couleur={t.couleur} style:--epaisseur="{t.epaisseur + (sel ? 1 : 0)}px"
+              onclick={(e) => { if (outil === 'curseur') { e.stopPropagation(); selection = sel ? null : t.id; } }} role="presentation">
+              {#if g.genre === 'horizontale'}
+                <line x1="0" x2={W - D} y1={yPrix(g.prix)} y2={yPrix(g.prix)} />
+                <line x1="0" x2={W - D} y1={yPrix(g.prix)} y2={yPrix(g.prix)} class="zone-clic" />
+                <text x={W - D - 4} y={yPrix(g.prix) - 4} text-anchor="end" class="texte-trace">{fmtPrix(g.prix / 1e6)}</text>
+              {:else if g.genre === 'droite'}
+                <line x1={echelle.x(0)} y1={yPrix(g.prix_debut)} x2={echelle.x(g.fin)} y2={yPrix(g.prix_fin)} />
+                <line x1={echelle.x(0)} y1={yPrix(g.prix_debut)} x2={echelle.x(g.fin)} y2={yPrix(g.prix_fin)} class="zone-clic" />
+              {:else if t.outil === 'rect'}
+                <rect x={echelle.x(g.i1) - echelle.pas / 2} width={echelle.x(g.i2) - echelle.x(g.i1) + echelle.pas}
+                  y={yPrix(g.haut)} height={Math.max(yPrix(g.bas) - yPrix(g.haut), 1)} class="rectangle" />
+              {:else}
+                {#each g.niveaux as [r, prix] (r)}
+                  <line x1={echelle.x(g.i1) - echelle.pas / 2} x2={W - D} y1={yPrix(prix)} y2={yPrix(prix)} class="niveau-fib" />
+                  <text x={W - D - 4} y={yPrix(prix) - 3} text-anchor="end" class="texte-trace">{pctFib(r)} · {fmtPrix(prix / 1e6)}</text>
+                {/each}
+                <rect x={echelle.x(g.i1) - echelle.pas / 2} width={Math.max(W - D - echelle.x(g.i1) + echelle.pas / 2, 1)}
+                  y={yPrix(g.haut)} height={Math.max(yPrix(g.bas) - yPrix(g.haut), 1)} class="zone-fib" />
+              {/if}
+            </g>
+          {/each}
+          {#if premierPoint && pointeur}
+            <line x1={echelle.x(premierPoint.i)} y1={yPrix(premierPoint.prix_micro)} x2={pointeur.x} y2={pointeur.y} class="apercu-trace" />
+          {/if}
+        </g>
+      {/if}
+
+      {#if outilsTrace && outil !== 'curseur'}
+        <!-- Zone de pose d'un point : clic, ou Entrée sur la séance survolée. -->
+        <rect x="0" y="0" width={W - D} height={H} class="zone-pose" role="button" tabindex="0"
+          aria-label="Poser un point du tracé" onclick={clicGraphique} onkeydown={clavierPose}
+          onmousemove={(ev) => { const p = position(ev); pointeur = { x: p.x, y: p.y }; survol = p.i; }} />
+      {/if}
+
       {#if survol !== null}
         {@const p = a.points[survol]}
         <line x1={echelle.x(survol)} x2={echelle.x(survol)} y1="0" y2={H} class="curseur" />
@@ -272,6 +478,9 @@
         </g>
       {/if}
     </svg>
+    {#if outilsTrace && tropCourtes > 0}
+      <p class="discret petit">{tropCourtes} tracé{tropCourtes > 1 ? 's' : ''} trop court{tropCourtes > 1 ? 's' : ''} pour cette unité de temps (visible{tropCourtes > 1 ? 's' : ''} en journalier).</p>
+    {/if}
     {#if couches.moyennes}
       <div class="frise-legende">
         <span><i class="leg mm20"></i>moyenne 20 {unite}</span><span><i class="leg mm50"></i>50 {unite}</span><span><i class="leg mm200"></i>200 {unite}</span>

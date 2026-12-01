@@ -19,6 +19,7 @@ mod retrait_pea;
 mod store;
 mod suivi;
 mod synthese;
+mod traces;
 mod versements;
 
 use std::sync::{Mutex, MutexGuard};
@@ -125,6 +126,11 @@ fn main() {
             versements::plan_versements,
             versements::enregistrer_cibles_versement,
             versements::enregistrer_plan_versement,
+            traces::traces_graphique,
+            traces::ajouter_trace,
+            traces::modifier_style_trace,
+            traces::supprimer_trace,
+            traces::aimanter,
             repartition::repartition_pea,
             repartition::definir_reglages_repartition,
             repartition::definir_ventilation,

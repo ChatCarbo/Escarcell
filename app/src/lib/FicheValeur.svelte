@@ -6,7 +6,8 @@
   import Graphique from './Graphique.svelte';
 
   // Fiche d'une valeur : des faits et des calculs, jamais un conseil.
-  let { isin, fermer } = $props();
+  // outilsTrace : outils de tracé sur la courbe (fiche ouverte depuis la page Analyse des actions).
+  let { isin, fermer, outilsTrace = false } = $props();
 
   let f = $state(null);
   let erreur = $state('');
@@ -227,7 +228,7 @@
     </div>
 
     {#if f.symbole}
-      {#key f.symbole}<Graphique symbole={f.symbole} nom={f.nom} pru={f.positions[0]?.pru_micro ?? null} />{/key}
+      {#key f.symbole}<Graphique symbole={f.symbole} nom={f.nom} pru={f.positions[0]?.pru_micro ?? null} cle={f.isin} {outilsTrace} />{/key}
     {/if}
 
     <!-- Simulation d'un achat -->

@@ -423,6 +423,10 @@ Une **synthèse** résume l'ensemble : plutôt à la hausse, plutôt à la baiss
 
 ---
 
+### Tracer sur la courbe
+
+Dans la fiche d'une valeur ouverte depuis la page **Analyse des actions**, au-dessus de la courbe, choisissez un outil : **Ligne horizontale** (un clic), **Droite**, **Fibonacci** ou **Rectangle** (deux clics). Raccourcis : H, T, F, R ; Échap pour annuler. Avec l'**Aimant OHLC** (M), chaque point se cale sur l'ouverture, le plus haut, le plus bas ou la clôture la plus proche. Cliquez sur un tracé pour changer sa couleur ou son épaisseur, ou le supprimer (Suppr). Les tracés sont enregistrés et retrouvés à la prochaine ouverture, en journalier comme en hebdomadaire. Une droite dont les deux points tombent dans la même semaine n'est pas dessinée en hebdomadaire : elle réapparaît en journalier.
+
 ## 8. Paramètres : sauvegarde, retenues, nouvelles versions
 
 Tout se passe dans **Paramètres**, en haut à droite de la fenêtre.

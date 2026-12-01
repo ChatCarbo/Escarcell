@@ -306,7 +306,35 @@ CREATE TABLE plans_versement (
     maj             TEXT NOT NULL
 );
 "#,
+    r#"
+-- Version 0.6 : tracés sur les graphiques (ligne horizontale, droite, Fibonacci, rectangle). Clé : ISIN de
+-- préférence (un mnémonique peut changer), sinon symbole. Points en coordonnées métier (horodatage, prix en
+-- texte exact) ; aucune suppression en cascade.
+CREATE TABLE traces (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    cle       TEXT NOT NULL,
+    outil     TEXT NOT NULL CHECK (outil IN ('hline', 'trendline', 'fib', 'rect')),
+    unite     TEXT NOT NULL CHECK (unite IN ('daily', 'weekly', 'monthly')),
+    points    TEXT NOT NULL,
+    style     TEXT NOT NULL,
+    visible   INTEGER NOT NULL DEFAULT 1,
+    cree_le   TEXT NOT NULL,
+    maj       TEXT NOT NULL
+);
+CREATE INDEX traces_par_cle ON traces(cle);
+"#,
 ];
+
+/// Tracé enregistré sur un graphique.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TraceEnregistre {
+    pub id: i64,
+    pub outil: String,
+    pub unite: String,
+    pub points: String,
+    pub style: String,
+    pub visible: bool,
+}
 
 /// Paramètres du plan de versements d'une enveloppe.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -588,7 +616,7 @@ impl Store {
         tx.execute_batch(
             "DELETE FROM operations; DELETE FROM imports; DELETE FROM positions; \
              DELETE FROM comptes; DELETE FROM cours; DELETE FROM parametres; \
-             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations; DELETE FROM instruments; DELETE FROM fondamentaux; DELETE FROM profils_societes; DELETE FROM notes_recherche; DELETE FROM criteres; DELETE FROM surveillance; DELETE FROM cibles_versement; DELETE FROM plans_versement;",
+             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations; DELETE FROM instruments; DELETE FROM fondamentaux; DELETE FROM profils_societes; DELETE FROM notes_recherche; DELETE FROM criteres; DELETE FROM surveillance; DELETE FROM cibles_versement; DELETE FROM plans_versement; DELETE FROM traces;",
         )?;
         tx.commit()?;
         self.conn.execute_batch("VACUUM;")?;
@@ -1435,6 +1463,48 @@ impl Store {
             params![enveloppe, p.montant_cents, p.frequence, p.ordre_min_cents, p.tolerance_micro, jour],
         )?;
         Ok(())
+    }
+
+    /// Tracés d'un titre : (id, outil, unité d'origine, points, style, visible).
+    pub fn traces(&self, cle: &str) -> Result<Vec<TraceEnregistre>, StoreError> {
+        let mut st = self
+            .conn
+            .prepare("SELECT id, outil, unite, points, style, visible FROM traces WHERE cle = ?1 ORDER BY id")?;
+        let lignes = st.query_map([cle], |r| {
+            Ok(TraceEnregistre {
+                id: r.get(0)?,
+                outil: r.get(1)?,
+                unite: r.get(2)?,
+                points: r.get(3)?,
+                style: r.get(4)?,
+                visible: r.get::<_, i64>(5)? != 0,
+            })
+        })?;
+        Ok(lignes.collect::<Result<_, _>>()?)
+    }
+
+    pub fn ajouter_trace(
+        &self,
+        cle: &str,
+        outil: &str,
+        unite: &str,
+        points: &str,
+        style: &str,
+        jour: &str,
+    ) -> Result<i64, StoreError> {
+        self.conn.execute(
+            "INSERT INTO traces (cle, outil, unite, points, style, visible, cree_le, maj) VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6, ?6)",
+            params![cle, outil, unite, points, style, jour],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn modifier_style_trace(&self, id: i64, style: &str, jour: &str) -> Result<usize, StoreError> {
+        Ok(self.conn.execute("UPDATE traces SET style = ?2, maj = ?3 WHERE id = ?1", params![id, style, jour])?)
+    }
+
+    pub fn supprimer_trace(&self, id: i64) -> Result<usize, StoreError> {
+        Ok(self.conn.execute("DELETE FROM traces WHERE id = ?1", [id])?)
     }
 
     pub fn supprimer_valorisation(&self, date: &str, enveloppe: &str) -> Result<(), StoreError> {

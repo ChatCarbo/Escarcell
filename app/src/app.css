@@ -367,3 +367,18 @@ label.bloc textarea { width: 100%; font: inherit; }
 .plan-versements summary h3 { display: inline; margin: 0; }
 input.poids-cible { width: 6em; text-align: right; }
 .liste-ajout { list-style: none; padding: 0; margin: 4px 0; }
+
+/* Tracés (0.6) */
+.outils-trace { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 6px 0; }
+.style-trace { display: inline-flex; gap: 6px; align-items: center; }
+.pastille-couleur { width: 16px; height: 16px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; }
+.pastille-couleur.actif { border-color: var(--texte); }
+.zone-pose { fill: transparent; cursor: crosshair; outline: none; }
+.trace line, .trace rect { stroke: var(--couleur); stroke-width: var(--epaisseur); fill: none; }
+.trace .zone-clic { stroke: transparent; stroke-width: 10px; cursor: pointer; }
+.trace .rectangle { fill: color-mix(in srgb, var(--couleur) 15%, transparent); cursor: pointer; }
+.trace .zone-fib { fill: color-mix(in srgb, var(--couleur) 6%, transparent); stroke: none; cursor: pointer; }
+.trace .niveau-fib { stroke-dasharray: 4 3; stroke-width: 1px; }
+.trace .texte-trace { fill: var(--couleur); font-size: 10px; stroke: none; }
+.trace.selectionne line, .trace.selectionne rect { filter: drop-shadow(0 0 2px var(--couleur)); }
+.apercu-trace { stroke: var(--discret); stroke-dasharray: 4 3; stroke-width: 1.5; }

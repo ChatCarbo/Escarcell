@@ -88,6 +88,13 @@ export const api = {
   planVersements: (enveloppe) => invoke('plan_versements', { enveloppe }),
   enregistrerCiblesVersement: (enveloppe, cibles) => invoke('enregistrer_cibles_versement', { enveloppe, cibles }),
   enregistrerPlanVersement: (enveloppe, plan) => invoke('enregistrer_plan_versement', { enveloppe, plan }),
+  // Tracés sur les graphiques (0.6)
+  tracesGraphique: (cle, tsBougies) => invoke('traces_graphique', { cle, tsBougies }),
+  ajouterTrace: (cle, outil, unite, points, tsBougies, couleur, epaisseur) =>
+    invoke('ajouter_trace', { cle, outil, unite, points, tsBougies, couleur, epaisseur }),
+  modifierStyleTrace: (id, couleur, epaisseur) => invoke('modifier_style_trace', { id, couleur, epaisseur }),
+  supprimerTrace: (id) => invoke('supprimer_trace', { id }),
+  aimanter: (ouverture, haut, bas, cloture, curseur) => invoke('aimanter', { ouverture, haut, bas, cloture, curseur }),
   repartitionPea: (enveloppe = 'PEA') => invoke('repartition_pea', { enveloppe }),
   definirReglagesRepartition: (reglages, enveloppe = 'PEA') => invoke('definir_reglages_repartition', { reglages, enveloppe }),
   definirVentilation: (symbole, axe, parts) => invoke('definir_ventilation', { symbole, axe, parts }),

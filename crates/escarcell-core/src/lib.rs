@@ -18,6 +18,7 @@
 //! - [`releve_livret`] : relevés de livret exportés par les banques ;
 //! - [`repartition`] : répartition du PEA par axe et rééquilibrage vers une cible ;
 //! - [`retrait_pea`] : simulation de l'impôt d'un retrait du PEA ;
+//! - [`traces`] : outils de tracé des graphiques (droites, Fibonacci, rectangles, aimantation OHLC) ;
 //! - [`versements`] : simulation d'un achat et plan de versements vers une répartition cible, sans vente ;
 //! - [`synthese`] : synthèse « Mon épargne » (objectif de précaution, livrets, diversification) ;
 //! - [`import_csv`] : lecture et contrôle des fichiers CSV d'opérations ;
@@ -54,6 +55,7 @@ pub mod releve_livret;
 pub mod repartition;
 pub mod retrait_pea;
 pub mod synthese;
+pub mod traces;
 pub mod versements;
 
 pub use date::Date;

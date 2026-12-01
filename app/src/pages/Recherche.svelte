@@ -216,5 +216,5 @@
 {/if}
 
 {#if fiche}
-  {#key fiche}<FicheValeur isin={fiche} fermer={() => { fiche = null; relancer(); }} />{/key}
+  {#key fiche}<FicheValeur isin={fiche} outilsTrace fermer={() => { fiche = null; relancer(); }} />{/key}
 {/if}
