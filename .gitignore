@@ -20,3 +20,6 @@ Thumbs.db
 *.escarcelle
 *.db-wal
 *.db-shm
+
+# Empreintes générées à la publication
+SHA256SUMS.txt

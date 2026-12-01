@@ -2,7 +2,10 @@
 
 Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaque fonction est dans la [spécification](docs/SPEC.md).
 
-## 0.6.0 — en cours
+## 0.6.0 — 02/12/2026
+
+Notes complètes : [docs/notes-de-version/0.6.0.md](docs/notes-de-version/0.6.0.md).
+
 
 - **Analyse des actions** : nouvelle page, liste locale des actions cotées en euros sur Euronext (téléchargée à la demande sur live.euronext.com, ou importée depuis le fichier du site), recherche hors ligne par nom, mnémonique ou ISIN, éligibilité indicative au PEA (pays de l'EEE, hors foncières SIIC) et au PEA-PME, statut modifiable à la main, valeurs détenues signalées.
 - **Fiche d'une valeur** (depuis la recherche ou une ligne du PEA) : cours, éligibilité, position détenue, courbe, profil de la société, données fondamentales par exercice (récupérées sur Yahoo Finance tous les 30 jours au plus, corrigeables à la main) et ratios calculés par €scarcell (PER, rendement, marges, endettement, ROE, croissance), notes personnelles. Des faits, pas de conseil.

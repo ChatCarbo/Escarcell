@@ -1,6 +1,6 @@
 # Publier une version
 
-Procédure pour Windows (PowerShell), à partir d'un dépôt à jour sur `main`. Exemple : version 0.5.0 (remplacez le numéro partout pour une autre version).
+Procédure pour Windows (PowerShell), à partir d'un dépôt à jour sur `main`. Exemple : version 0.6.0 (remplacez le numéro partout pour une autre version).
 
 ## 0. Une seule fois : l'outil `gh`
 
@@ -39,7 +39,7 @@ cd ..\..
 ```powershell
 git status
 git add -A
-git commit -m "Version 0.5.0"
+git commit -m "Version 0.6.0"
 git push
 gh run watch          # attend la fin de la CI ; tout doit être vert
 ```
@@ -55,7 +55,7 @@ cd ..
 La construction prend plusieurs minutes et se termine par « Finished … bundles at: » suivi des chemins des installateurs. Ils sont retrouvés automatiquement, quel que soit leur dossier :
 
 ```powershell
-$fichiers = Get-ChildItem -Path . -Recurse -Include "*0.5.0*setup.exe", "*0.5.0*.msi" -ErrorAction SilentlyContinue |
+$fichiers = Get-ChildItem -Path . -Recurse -Include "*0.6.0*setup.exe", "*0.6.0*.msi" -ErrorAction SilentlyContinue |
   Where-Object { $_.FullName -match '\\bundle\\' } | Select-Object -ExpandProperty FullName
 $fichiers
 ```
@@ -77,18 +77,18 @@ Get-Content SHA256SUMS.txt
 ## 6. Étiquette et version GitHub (en brouillon)
 
 ```powershell
-git tag -a v0.5.0 -m "€scarcell 0.5.0"
-git push origin v0.5.0
-gh release create v0.5.0 $fichiers SHA256SUMS.txt `
-  --title "€scarcell 0.5.0" `
-  --notes-file docs\notes-de-version\0.5.0.md `
+git tag -a v0.6.0 -m "€scarcell 0.6.0"
+git push origin v0.6.0
+gh release create v0.6.0 $fichiers SHA256SUMS.txt `
+  --title "€scarcell 0.6.0" `
+  --notes-file docs\notes-de-version\0.6.0.md `
   --draft
 ```
 
 Relisez le brouillon sur GitHub (onglet *Releases*), puis publiez-le :
 
 ```powershell
-gh release edit v0.5.0 --draft=false --latest
+gh release edit v0.6.0 --draft=false --latest
 Remove-Item SHA256SUMS.txt
 ```
 
@@ -105,9 +105,9 @@ Remove-Item SHA256SUMS.txt
 
 - **Étiquette posée sur le mauvais commit** (avant la publication) :
   ```powershell
-  gh release delete v0.5.0 --yes
-  git tag -d v0.5.0
-  git push origin :refs/tags/v0.5.0
+  gh release delete v0.6.0 --yes
+  git tag -d v0.6.0
+  git push origin :refs/tags/v0.6.0
   ```
   puis reprendre à l'étape 6.
-- **Une version publiée a un défaut** : ne pas la remplacer ; corriger et publier 0.5.1.
+- **Une version publiée a un défaut** : ne pas la remplacer ; corriger et publier 0.6.1.

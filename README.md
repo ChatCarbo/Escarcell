@@ -5,7 +5,7 @@
 <h1 align="center">€scarcell</h1>
 
 <p align="center">
-  <strong>Logiciel libre, gratuit et local pour suivre ses livrets réglementés et son PEA.</strong><br>
+  <strong>Logiciel libre, gratuit et local pour suivre ses livrets réglementés, son PEA et son PEA-PME.</strong><br>
   Vos données restent sur votre ordinateur : pas de compte, pas de serveur, pas de connexion à votre banque.
 </p>
 
@@ -29,6 +29,7 @@
 - *Que vaut mon PEA, que me rapportent mes dividendes, et quand vais-je les toucher ?*
 - *Mon épargne est-elle bien répartie, et où placer mon prochain versement ?*
 - *Combien d'impôt paierais-je si je retirais de l'argent de mon PEA ?*
+- *Cette action est-elle éligible au PEA, et respecte-t-elle mes propres critères ?*
 
 > **Nouveau nom.** €scarcell s'appelait *Escarcelle* avant la 0.4. Vos données sont reprises automatiquement (voir [Ancien nom](#ancien-nom--escarcelle)).
 
@@ -55,6 +56,13 @@
 - **Répartition et rééquilibrage** par classe d'actifs, secteur, pays ou ligne ; allocation cible avec tolérance ; répartition de votre prochain versement en nombre entier de titres, frais compris (ventes en option).
 - **Simulation d'un retrait** : part de gain, impôt sur le revenu, prélèvements sociaux, net perçu, et conséquences (clôture avant 5 ans).
 - **Courbes et analyse technique** : ligne, chandeliers, barres, Heikin Ashi ; moyennes mobiles, Bollinger, RSI, MACD, volumes, supports et résistances ; signaux expliqués en clair.
+
+### Analyse des actions
+- **Liste des actions cotées en euros sur Euronext**, téléchargée à la demande puis consultable hors ligne : recherche par nom, mnémonique ou ISIN, éligibilité indicative au PEA et au PEA-PME.
+- **Fiche d'une valeur** : cours, courbe, profil de la société, données fondamentales sur 10 ans et ratios calculés (PER, rendement, marges, endettement, ROE, croissance), notes personnelles.
+- **Vos critères** et votre **liste de surveillance** : chaque valeur suivie est évaluée « respecté », « non respecté » ou « non évaluable ». Aucun critère n'est fourni : vous créez les vôtres.
+- **Si j'achète…** : poids de la ligne avant et après, capacité de versement restante, critères avant et après.
+- **Outils de tracé** sur la courbe : lignes, droites, retracement de Fibonacci, rectangles, aimant sur les cours.
 
 ### Vos données
 - **Sauvegarde chiffrée** par mot de passe (Argon2id et XChaCha20-Poly1305), restauration, effacement.
@@ -111,10 +119,11 @@ Le [guide d'utilisation](docs/GUIDE.md) détaille chaque écran.
 
 | Service | Quand | Ce qui est envoyé |
 | :--- | :--- | :--- |
-| Yahoo Finance | Page PEA : recherche d'un titre, cours, dividendes, courbes | Le nom, l'ISIN ou le symbole du titre (par exemple `MC.PA`). Jamais vos quantités, PRU ni montants. |
+| Yahoo Finance | Pages PEA et PEA-PME, fiche d'une valeur : recherche d'un titre, cours, dividendes, courbes, secteur, données fondamentales | Le nom, l'ISIN ou le symbole du titre (par exemple `MC.PA`). Jamais vos quantités, PRU ni montants. |
+| Euronext | Seulement si vous cliquez sur « Télécharger la liste » ou « Mettre à jour » (page Analyse des actions) | Une demande de la liste des actions. |
 | GitHub | Seulement si vous activez « Vérifier les nouvelles versions » (**désactivé par défaut**), ou si vous cliquez sur « Vérifier maintenant » | Une demande de la liste des versions publiées. |
 
-Comme pour toute connexion à Internet, ces services voient votre adresse IP. Les pages Livrets et Tableau de bord fonctionnent hors ligne. Les imports se font à partir de fichiers que vous choisissez : €scarcell ne se connecte jamais à votre banque.
+€scarcell s'y présente sous son nom (`escarcell/<version>`). Comme pour toute connexion à Internet, ces services voient votre adresse IP. Les pages Livrets et Tableau de bord fonctionnent hors ligne. Les imports se font à partir de fichiers que vous choisissez : €scarcell ne se connecte jamais à votre banque.
 
 ## Ancien nom : Escarcelle
 
@@ -138,8 +147,8 @@ Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€sca
 | Version | Contenu |
 | :--- | :--- |
 | 0.4 (publiée) | Imports, relevés de livret, synthèse « Mon épargne », calendrier des dividendes, répartition et rééquilibrage, simulation d'un retrait, sauvegarde chiffrée, nouveau nom |
-| **0.5** (publiée) | PEA-PME (plafond partagé de 225 000 €), évolution du patrimoine |
-| 0.6 | Recherche d'actions, outils de tracé sur les graphiques |
+| 0.5 (publiée) | PEA-PME (plafond partagé de 225 000 €), évolution du patrimoine |
+| **0.6** (publiée) | Analyse des actions (référentiel Euronext, fiche, ratios, critères, liste de surveillance), outils de tracé |
 | 0.7 à 0.9 | Tests renforcés, PER (intérêt de défiscaliser selon la tranche d'imposition) |
 | 1.0 | Version Android et tutoriel |
 
