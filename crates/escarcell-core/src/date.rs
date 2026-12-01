@@ -54,6 +54,14 @@ impl Date {
         Self { year: y, month: self.month, day: d }
     }
 
+    /// Même jour `mois` mois plus tard (fin de mois ramenée au dernier jour si besoin : 31/01 + 1 → 28 ou 29/02).
+    pub fn plus_mois(self, mois: i32) -> Self {
+        let total = self.year * 12 + (self.month as i32 - 1) + mois;
+        let y = total.div_euclid(12);
+        let m = (total.rem_euclid(12) + 1) as u8;
+        Self { year: y, month: m, day: self.day.min(jours_dans_mois(y, m)) }
+    }
+
     /// Date d'un nombre de jours depuis le 1er janvier 1970 (algorithme de H. Hinnant).
     pub fn depuis_jours_unix(jours: i64) -> Self {
         let z = jours + 719_468;

@@ -361,3 +361,9 @@ label.bloc textarea { width: 100%; font: inherit; }
 .section-suivi summary h3 { display: inline; margin: 0; }
 .bloc-suivi { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--bord); }
 .bloc-suivi h4 { margin: 0 0 8px; }
+
+/* Plan de versements (0.6) */
+.plan-versements summary { cursor: pointer; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.plan-versements summary h3 { display: inline; margin: 0; }
+input.poids-cible { width: 6em; text-align: right; }
+.liste-ajout { list-style: none; padding: 0; margin: 4px 0; }

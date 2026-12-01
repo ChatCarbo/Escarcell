@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { api } from './api.js';
-  import { euros, pct, microVersTexte } from './format.js';
+  import { euros, pct, microVersTexte, versCents } from './format.js';
   import { affichage } from './affichage.svelte.js';
   import Graphique from './Graphique.svelte';
 
@@ -14,6 +14,23 @@
   let saisie = $state(null); // formulaire d'exercice (textes)
   let editionProfil = $state(null);
   let notes = $state({ these: '', avantages: [] });
+
+  // Simulation « Si j'achète X € » : rien n'est enregistré.
+  let achat = $state({ enveloppe: 'PEA', montant: '', financement: 'versement' });
+  let simulation = $state(null);
+  let erreurSimulation = $state('');
+  const ETAT_CRITERE = { respecte: '✓ respecté', non_respecte: '✗ non respecté', non_evaluable: '— non évaluable' };
+  async function simuler() {
+    erreurSimulation = '';
+    simulation = null;
+    const m = versCents(achat.montant);
+    if (!m || m <= 0) return (erreurSimulation = 'Indiquez un montant en euros.');
+    try {
+      simulation = await api.simulerAchat(isin, achat.enveloppe, m, achat.financement);
+    } catch (e) {
+      erreurSimulation = String(e);
+    }
+  }
 
   const AVANTAGES = [
     ['marque', 'Marque'],
@@ -54,6 +71,7 @@
   async function charger(actualiser = false) {
     try {
       f = await api.ficheValeur(isin, actualiser);
+      if (f.positions[0] && !simulation) achat.enveloppe = f.positions[0].enveloppe;
       notes = { these: f.notes.these ?? '', avantages: [...f.notes.avantages] };
     } catch (e) {
       erreur = String(e);
@@ -211,6 +229,55 @@
     {#if f.symbole}
       {#key f.symbole}<Graphique symbole={f.symbole} nom={f.nom} pru={f.positions[0]?.pru_micro ?? null} />{/key}
     {/if}
+
+    <!-- Simulation d'un achat -->
+    <div class="carte">
+      <h3>Si j'achète…</h3>
+      <div class="champs">
+        <label>Enveloppe
+          <select bind:value={achat.enveloppe}><option value="PEA">PEA</option><option value="PEA_PME">PEA-PME</option></select>
+        </label>
+        <label>Montant (€)<input inputmode="decimal" bind:value={achat.montant} /></label>
+        <label>Financé par
+          <select bind:value={achat.financement}>
+            <option value="versement">un nouveau versement</option>
+            <option value="liquidites">les liquidités de l'enveloppe</option>
+          </select>
+        </label>
+      </div>
+      <div class="actions"><button onclick={simuler}>Simuler</button></div>
+      {#if erreurSimulation}<p class="message attention">{erreurSimulation}</p>{/if}
+      {#if simulation}
+        <p>
+          <b>{simulation.actions} action{simulation.actions > 1 ? 's' : ''}</b> au cours de {unite(simulation.cours_micro, '€')}, soit
+          {euros(simulation.cout_cents)}{#if simulation.reste_cents > 0} ; {euros(simulation.reste_cents)} non dépensés{/if}.
+        </p>
+        <p>
+          Lignes : {simulation.nombre_lignes_avant} → {simulation.nombre_lignes_apres}. Plus grosse ligne :
+          {pct(simulation.poids_max_avant_micro, 1)} → {pct(simulation.poids_max_apres_micro, 1)}.
+        </p>
+        <table class="petit">
+          <thead><tr><th>Ligne</th><th class="nombre">Poids avant</th><th class="nombre">Poids après</th></tr></thead>
+          <tbody>
+            {#each simulation.poids as p (p.nom)}<tr><td>{p.nom}</td><td class="nombre">{pct(p.avant_micro, 1)}</td><td class="nombre">{pct(p.apres_micro, 1)}</td></tr>{/each}
+          </tbody>
+        </table>
+        {#if simulation.capacite}
+          <p class:negatif={simulation.capacite.depasse}>
+            Capacité de versement restante : {euros(simulation.capacite.avant_cents)} → {euros(simulation.capacite.apres_cents)}{#if simulation.capacite.depasse} : ce versement dépasserait le plafond{/if}.
+          </p>
+        {:else}
+          <p class="petit discret">Achat sur les liquidités : la capacité de versement ne change pas.</p>
+        {/if}
+        {#if simulation.criteres.length}
+          <p class="petit"><b>Vos critères sur le portefeuille</b></p>
+          <ul class="petit">
+            {#each simulation.criteres as c (c.nom)}<li>{c.nom} : {ETAT_CRITERE[c.avant]} → {ETAT_CRITERE[c.apres]}</li>{/each}
+          </ul>
+        {/if}
+        <p class="petit discret">Simulation au dernier cours connu : rien n'est enregistré dans votre portefeuille.</p>
+      {/if}
+    </div>
 
     <!-- Profil -->
     <div class="carte">

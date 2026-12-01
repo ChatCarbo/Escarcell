@@ -157,8 +157,8 @@ docs/                   Documentation
 
 ```sh
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo test                       # cœur de calcul : 199 tests, sans réseau
-cd app/src-tauri && cargo test   # application : 69 tests
+cargo test                       # cœur de calcul : 208 tests, sans réseau
+cd app/src-tauri && cargo test   # application : 71 tests
 cd .. && npm install && npm run tauri dev
 ```
 

@@ -7,8 +7,9 @@ Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaqu
 - **Analyse des actions** : nouvelle page, liste locale des actions cotées en euros sur Euronext (téléchargée à la demande sur live.euronext.com, ou importée depuis le fichier du site), recherche hors ligne par nom, mnémonique ou ISIN, éligibilité indicative au PEA (pays de l'EEE, hors foncières SIIC) et au PEA-PME, statut modifiable à la main, valeurs détenues signalées.
 - **Fiche d'une valeur** (depuis la recherche ou une ligne du PEA) : cours, éligibilité, position détenue, courbe, profil de la société, données fondamentales par exercice (récupérées sur Yahoo Finance tous les 30 jours au plus, corrigeables à la main) et ratios calculés par €scarcell (PER, rendement, marges, endettement, ROE, croissance), notes personnelles. Des faits, pas de conseil.
 - **Suivi de mes critères** (section du tableau de bord) : critères personnels (aucun n'est fourni : vous créez les vôtres) évalués « respecté », « non respecté » ou « non évaluable » sur chaque valeur suivie ou détenue, et sur le portefeuille (poids d'une ligne, d'un secteur, d'un pays, nombre de lignes) ; liste de surveillance alimentée depuis la recherche.
+- **Si j'achète…** (fiche d'une valeur) : nombre d'actions, poids avant et après, capacité de versement restante, critères avant et après. Rien n'est enregistré.
 - Lignes du PEA et du PEA-PME : signalées « non éligible (indicatif) » d'après le référentiel.
-- Base de données : schéma version 17 (référentiel des valeurs, données fondamentales, critères et liste de surveillance).
+- Base de données : schéma version 18 (référentiel des valeurs, données fondamentales, critères et liste de surveillance, plan de versements).
 
 ## 0.5.0 — 01/12/2026
 

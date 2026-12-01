@@ -288,7 +288,37 @@ CREATE TABLE surveillance (
     PRIMARY KEY (isin, mic)
 );
 "#,
+    r#"
+-- Version 0.6 : plan de versements. Répartition cible par valeur (poids en millionièmes) et paramètres du
+-- plan, par enveloppe. Le plan n'enregistre aucune opération.
+CREATE TABLE cibles_versement (
+    enveloppe   TEXT NOT NULL CHECK (enveloppe IN ('PEA', 'PEA_PME')),
+    isin        TEXT NOT NULL,
+    poids_micro INTEGER NOT NULL CHECK (poids_micro > 0),
+    PRIMARY KEY (enveloppe, isin)
+);
+CREATE TABLE plans_versement (
+    enveloppe       TEXT PRIMARY KEY CHECK (enveloppe IN ('PEA', 'PEA_PME')),
+    montant_cents   INTEGER NOT NULL CHECK (montant_cents > 0),
+    frequence       TEXT NOT NULL CHECK (frequence IN ('mensuel', 'trimestriel')),
+    ordre_min_cents INTEGER NOT NULL DEFAULT 0 CHECK (ordre_min_cents >= 0),
+    tolerance_micro INTEGER NOT NULL DEFAULT 10000 CHECK (tolerance_micro > 0),
+    maj             TEXT NOT NULL
+);
+"#,
 ];
+
+/// Paramètres du plan de versements d'une enveloppe.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PlanVersement {
+    pub montant_cents: i64,
+    /// « mensuel » ou « trimestriel ».
+    pub frequence: String,
+    /// Montant minimum par ordre (frais de courtage).
+    pub ordre_min_cents: i64,
+    /// Tolérance autour de la cible pour la projection (millionièmes ; 1 point = 10 000).
+    pub tolerance_micro: i64,
+}
 
 /// Critère personnel de l'utilisateur.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -558,7 +588,7 @@ impl Store {
         tx.execute_batch(
             "DELETE FROM operations; DELETE FROM imports; DELETE FROM positions; \
              DELETE FROM comptes; DELETE FROM cours; DELETE FROM parametres; \
-             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations; DELETE FROM instruments; DELETE FROM fondamentaux; DELETE FROM profils_societes; DELETE FROM notes_recherche; DELETE FROM criteres; DELETE FROM surveillance;",
+             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations; DELETE FROM instruments; DELETE FROM fondamentaux; DELETE FROM profils_societes; DELETE FROM notes_recherche; DELETE FROM criteres; DELETE FROM surveillance; DELETE FROM cibles_versement; DELETE FROM plans_versement;",
         )?;
         tx.commit()?;
         self.conn.execute_batch("VACUUM;")?;
@@ -1355,6 +1385,56 @@ impl Store {
 
     pub fn retirer_surveillance(&self, isin: &str) -> Result<usize, StoreError> {
         Ok(self.conn.execute("DELETE FROM surveillance WHERE isin = ?1", [isin])?)
+    }
+
+    /// Répartition cible d'une enveloppe : (isin, poids en millionièmes).
+    pub fn cibles_versement(&self, enveloppe: &str) -> Result<Vec<(String, i64)>, StoreError> {
+        let mut st = self.conn.prepare(
+            "SELECT isin, poids_micro FROM cibles_versement WHERE enveloppe = ?1 ORDER BY poids_micro DESC, isin",
+        )?;
+        let lignes = st.query_map([enveloppe], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(lignes.collect::<Result<_, _>>()?)
+    }
+
+    /// Remplace la répartition cible d'une enveloppe.
+    pub fn remplacer_cibles_versement(&mut self, enveloppe: &str, cibles: &[(String, i64)]) -> Result<(), StoreError> {
+        let tx = self.conn.transaction()?;
+        tx.execute("DELETE FROM cibles_versement WHERE enveloppe = ?1", [enveloppe])?;
+        for (isin, poids) in cibles {
+            tx.execute(
+                "INSERT INTO cibles_versement (enveloppe, isin, poids_micro) VALUES (?1, ?2, ?3)",
+                params![enveloppe, isin, poids],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn plan_versement(&self, enveloppe: &str) -> Result<Option<PlanVersement>, StoreError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT montant_cents, frequence, ordre_min_cents, tolerance_micro FROM plans_versement WHERE enveloppe = ?1",
+                [enveloppe],
+                |r| {
+                    Ok(PlanVersement {
+                        montant_cents: r.get(0)?,
+                        frequence: r.get(1)?,
+                        ordre_min_cents: r.get(2)?,
+                        tolerance_micro: r.get(3)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    pub fn enregistrer_plan_versement(&self, enveloppe: &str, p: &PlanVersement, jour: &str) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO plans_versement (enveloppe, montant_cents, frequence, ordre_min_cents, tolerance_micro, maj)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![enveloppe, p.montant_cents, p.frequence, p.ordre_min_cents, p.tolerance_micro, jour],
+        )?;
+        Ok(())
     }
 
     pub fn supprimer_valorisation(&self, date: &str, enveloppe: &str) -> Result<(), StoreError> {

@@ -19,6 +19,7 @@ mod retrait_pea;
 mod store;
 mod suivi;
 mod synthese;
+mod versements;
 
 use std::sync::{Mutex, MutexGuard};
 
@@ -120,6 +121,10 @@ fn main() {
             suivi::ajouter_surveillance,
             suivi::retirer_surveillance,
             suivi::tableau_suivi,
+            versements::simuler_achat,
+            versements::plan_versements,
+            versements::enregistrer_cibles_versement,
+            versements::enregistrer_plan_versement,
             repartition::repartition_pea,
             repartition::definir_reglages_repartition,
             repartition::definir_ventilation,

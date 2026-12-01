@@ -194,7 +194,32 @@ fn texte_mesure(v: &ValeurMesure) -> Option<String> {
     }
 }
 
-fn lignes_portefeuille(db: &Store, enveloppe: &str, jour: Date) -> Resultat<Vec<LignePortefeuille>> {
+/// Ligne du portefeuille pour les critères : secteur de la fiche s'il est saisi, sinon celui du profil du titre
+/// (corrigé ou d'après la source de cours) ; pays de la ligne.
+pub(crate) fn ligne_portefeuille(
+    db: &Store,
+    l: &crate::portefeuille::LigneDto,
+    env: Enveloppe,
+) -> Resultat<LignePortefeuille> {
+    let fiche = match &l.isin {
+        Some(i) => db.profil_societe(i).map_err(err)?.and_then(|p| p.secteur),
+        None => None,
+    };
+    let profil = db.profil(&l.symbole).map_err(err)?.unwrap_or_default();
+    Ok(LignePortefeuille {
+        nom: format!("{}{}", l.nom, if env == Enveloppe::PeaPme { " (PEA-PME)" } else { "" }),
+        valeur_cents: l.valeur_cents,
+        secteur: fiche.or(profil.secteur_manuel).or(profil.secteur),
+        pays: l.pays.clone(),
+    })
+}
+
+/// Lignes de l'enveloppe (« PEA », « PEA_PME » ou « TOUS »), avec leur ISIN et leur enveloppe.
+pub(crate) fn lignes_avec_isin(
+    db: &Store,
+    enveloppe: &str,
+    jour: Date,
+) -> Resultat<Vec<(Option<String>, Enveloppe, LignePortefeuille)>> {
     let envs: Vec<Enveloppe> = match enveloppe {
         "PEA" => vec![Enveloppe::Pea],
         "PEA_PME" => vec![Enveloppe::PeaPme],
@@ -203,22 +228,14 @@ fn lignes_portefeuille(db: &Store, enveloppe: &str, jour: Date) -> Resultat<Vec<
     let mut res = Vec::new();
     for env in envs {
         for l in crate::portefeuille::calculer(db, env, jour)?.lignes {
-            // Secteur : celui de la fiche s'il est saisi, sinon celui du profil du titre (corrigé ou d'après la
-            // source de cours).
-            let fiche = match &l.isin {
-                Some(i) => db.profil_societe(i).map_err(err)?.and_then(|p| p.secteur),
-                None => None,
-            };
-            let profil = db.profil(&l.symbole).map_err(err)?.unwrap_or_default();
-            res.push(LignePortefeuille {
-                nom: format!("{}{}", l.nom, if env == Enveloppe::PeaPme { " (PEA-PME)" } else { "" }),
-                valeur_cents: l.valeur_cents,
-                secteur: fiche.or(profil.secteur_manuel).or(profil.secteur),
-                pays: l.pays,
-            });
+            res.push((l.isin.clone(), env, ligne_portefeuille(db, &l, env)?));
         }
     }
     Ok(res)
+}
+
+fn lignes_portefeuille(db: &Store, enveloppe: &str, jour: Date) -> Resultat<Vec<LignePortefeuille>> {
+    Ok(lignes_avec_isin(db, enveloppe, jour)?.into_iter().map(|(_, _, l)| l).collect())
 }
 
 fn tableau(db: &Store, jour: Date) -> Resultat<SuiviDto> {

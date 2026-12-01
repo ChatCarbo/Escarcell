@@ -363,6 +363,10 @@ La section **Suivi de mes critères** du **Tableau de bord** (repliée par défa
 
 Les critères sur le portefeuille sont détaillés ligne par ligne, secteur par secteur ou pays par pays. Le tableau utilise les derniers cours enregistrés et les données déjà récupérées : ouvrez la fiche d'une valeur pour les actualiser.
 
+### Simuler un achat
+
+Dans la fiche d'une valeur, **Si j'achète…** calcule, pour un montant donné, le nombre d'actions que vous obtiendriez au dernier cours, les poids de vos lignes avant et après, et ce qu'il resterait sous le plafond de versements (si l'achat est financé par un nouveau versement). Vos critères sur le portefeuille sont évalués avant et après. Rien n'est enregistré.
+
 ## 7. Lire la courbe et l'analyse technique
 
 Cliquez sur le **nom d'une ligne** (ou sur un résultat de recherche) pour ouvrir sa courbe.

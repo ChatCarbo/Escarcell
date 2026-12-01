@@ -82,6 +82,12 @@ export const api = {
   ajouterSurveillance: (isin, mic) => invoke('ajouter_surveillance', { isin, mic }),
   retirerSurveillance: (isin) => invoke('retirer_surveillance', { isin }),
   tableauSuivi: () => invoke('tableau_suivi'),
+  // Simulation d'un achat et plan de versements (0.6)
+  simulerAchat: (isin, enveloppe, montantCents, financement) =>
+    invoke('simuler_achat', { isin, enveloppe, montantCents, financement }),
+  planVersements: (enveloppe) => invoke('plan_versements', { enveloppe }),
+  enregistrerCiblesVersement: (enveloppe, cibles) => invoke('enregistrer_cibles_versement', { enveloppe, cibles }),
+  enregistrerPlanVersement: (enveloppe, plan) => invoke('enregistrer_plan_versement', { enveloppe, plan }),
   repartitionPea: (enveloppe = 'PEA') => invoke('repartition_pea', { enveloppe }),
   definirReglagesRepartition: (reglages, enveloppe = 'PEA') => invoke('definir_reglages_repartition', { reglages, enveloppe }),
   definirVentilation: (symbole, axe, parts) => invoke('definir_ventilation', { symbole, axe, parts }),

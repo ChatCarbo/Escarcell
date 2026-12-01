@@ -354,6 +354,20 @@ Section **Suivi de mes critères** du Tableau de bord, repliée par défaut (cha
 | Tableau de suivi | Valeurs de la liste de surveillance (bouton « Suivre » de la page Analyse des actions) et lignes détenues, une colonne par critère « valeur » actif (✓, ✗, —) ; filtre « tous les critères respectés », tri par nom ou par nombre de critères respectés ; la fiche s'ouvre d'un clic. Sans appel réseau : derniers cours enregistrés (la fiche enregistre le cours qu'elle récupère) et données fondamentales déjà récupérées. Pas d'alerte de prix |
 | Vocabulaire | « Critère respecté » ou « non respecté » : aucun jugement sur la valeur ni sur le portefeuille |
 
+
+### 5.15 Simulation d'un achat et plan de versements (0.6)
+
+**Plan de versements en pause (01/12/2026)** : retiré de l'interface car il ne fonctionne pas comme attendu ; le calcul (`escarcell-core::versements`), les commandes et le composant `PlanVersements.svelte` sont conservés pour être repris. La simulation d'un achat reste disponible.
+
+Des calculs au dernier cours connu, **sans aucune écriture** dans le portefeuille, sans vente proposée et sans conseil sur le moment d'acheter (`escarcell-core::versements`).
+
+| Partie | Fonctionnement |
+| :--- | :--- |
+| « Si j'achète… » (fiche d'une valeur) | Enveloppe (PEA ou PEA-PME), montant, financement par un **nouveau versement** ou par les **liquidités** de l'enveloppe. Résultat : nombre d'actions entières (arrondi à l'inférieur) et reste, poids de chaque ligne avant et après, nombre de lignes, poids de la plus grosse ligne, capacité de versement restante avant et après (nouveau versement seulement ; dépassement du plafond signalé), état avant et après des critères personnels portant sur le portefeuille |
+| Plan de versements (page PEA ou PEA-PME, section repliable) | Montant et fréquence (mensuelle ou trimestrielle), minimum par ordre (frais de courtage), tolérance pour la projection (1 point par défaut). Répartition cible par valeur (`cibles_versement`, migration 18), propre au plan : la répartition de la 0.4 est par catégorie (classe, secteur, pays), pas par valeur. Une valeur cible non détenue part de zéro ; une ligne détenue sans cible ne reçoit rien, ne compte pas dans le calcul et est signalée |
+| Calcul d'un versement | Total après versement T = ΣV + M ; manque d_i = max(0, w_i·T − V_i) ; montant a_i = M·d_i / Σd (prorata des cibles si toutes les lignes restantes sont à leur cible) ; actions entières ; tant qu'un ordre est sous le minimum, la plus petite ligne concernée est reportée au versement suivant et le calcul refait sur les autres ; reliquat : une action de plus sur la ligne au plus grand manque restant tant que son cours tient. Cibles ≠ 100 % ou cours inconnu : plan non calculé, avec la raison |
+| Résultat | Actions et montant estimé par ligne, poids avant et après, lignes reportées, non investi, plus grand écart restant ; projection du nombre de versements pour être à moins de la tolérance de chaque cible (à cours constants, 600 au plus) ; date d'atteinte du plafond au rythme du plan (versements bruts), dernier versement plafonné ; un versement au-delà de la capacité restante est plafonné et signalé |
+
 ---
 
 ## 6. Alertes et nouvelles versions
@@ -489,7 +503,7 @@ Les conversions depuis la saisie (« 1 234,56 ») se font une seule fois, à l'e
 
 ### 8.3 Stockage
 
-Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). Migrations de la 0.4 : 8 (imports, journal des lignes), 9 (genre d'import), 10 (fin de l'annulation des imports), 11 (dividendes ignorés, symbole des opérations), 12 (profils des titres), 13 (intérêts relevés). Migration de la 0.5 : 14 (relevés de valeur). Migrations de la 0.6 : 15 (référentiel des valeurs Euronext), 16 (données fondamentales, profils des sociétés, notes), 17 (critères personnels, liste de surveillance). Chaque migration d'une base existante est précédée d'une copie complète (§7.4). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
+Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). Migrations de la 0.4 : 8 (imports, journal des lignes), 9 (genre d'import), 10 (fin de l'annulation des imports), 11 (dividendes ignorés, symbole des opérations), 12 (profils des titres), 13 (intérêts relevés). Migration de la 0.5 : 14 (relevés de valeur). Migrations de la 0.6 : 15 (référentiel des valeurs Euronext), 16 (données fondamentales, profils des sociétés, notes), 17 (critères personnels, liste de surveillance), 18 (plan de versements). Chaque migration d'une base existante est précédée d'une copie complète (§7.4). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
 
 | Table | Contenu |
 | :--- | :--- |
@@ -561,7 +575,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | ~~0.4 : calcul de performance (TRI, TWR)~~ | **Supprimé** (26/11/2026) : il demande l'historique daté des versements et des achats, que les exports de portefeuille ne donnent pas. À reprendre avec l'import d'historique des courtiers | Supprimé |
 | ~~0.4 : évolution du patrimoine et frais~~ | **Reporté** (27/11/2026) : sans historique d'achats, seule la courbe des livrets aurait été possible. Fait en 0.5 avec les relevés de valeur du PEA (§3.2). **Analyse technique gelée** : aucun nouvel indicateur | Reporté |
 | **0.5.0** | PEA-PME (plafond partagé de 225 000 €, jauge, page dédiée, import ; §5.11) ; évolution du patrimoine (§3.2) | Publiée |
-| 0.6 | Dans l'ordre : référentiel des valeurs Euronext (recherche locale, éligibilité indicative) ; fiche action et fondamentaux ; critères personnels, liste de surveillance, simulation d'achat et plan de versements ; graphiques en version légère (tracés, aimantation OHLC, PRU superposé), en dernier | En cours : référentiel, recherche et éligibilité faits ; fiche d'une valeur, fondamentaux (Yahoo et saisie) et ratios faits ; critères personnels et suivi faits |
+| 0.6 | Dans l'ordre : référentiel des valeurs Euronext (recherche locale, éligibilité indicative) ; fiche action et fondamentaux ; critères personnels, liste de surveillance, simulation d'achat et plan de versements ; graphiques en version légère (tracés, aimantation OHLC, PRU superposé), en dernier | En cours : référentiel, recherche et éligibilité faits ; fiche d'une valeur, fondamentaux (Yahoo et saisie) et ratios faits ; critères personnels et suivi, simulation d'un achat faite ; plan de versements en pause (retiré de l'interface) ; reste le lot 2 (graphiques) |
 | 0.7 à 0.9 | Batteries de tests ; PER (TMI, intérêt de défiscaliser, montant à verser) en 0.8 | — |
 | **1.0** | Version Android et tutoriel | — |
 | V2 | Fichier JSON signé des paramètres réglementaires, assurance-vie, graphiques complets | — |

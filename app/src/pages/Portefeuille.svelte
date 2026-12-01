@@ -492,6 +492,7 @@
 
   {#if pf.lignes.length}
     <Repartition {pf} {enveloppe} />
+    <!-- Plan de versements en pause (01/12/2026) : composant conservé (lib/PlanVersements.svelte), retiré de l'interface. -->
   {/if}
 
   {#if pf.lignes.length}
