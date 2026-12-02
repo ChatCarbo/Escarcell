@@ -6,6 +6,10 @@
   import { euros, versCents, aujourdHui } from './format.js';
   import { exporterCsv, eurosCsv } from './export.js';
   import { affichage } from './affichage.svelte.js';
+  import { aller } from './navigation.svelte.js';
+
+  // reduite : courbe seule, sur le tableau de bord ; le détail et les valeurs passées sont sur la page Évolution (0.6.5).
+  let { reduite = false } = $props();
 
   let e = $state(null);
   let erreur = $state(null);
@@ -119,7 +123,7 @@
   {#if erreur}<p class="erreur">{erreur}</p>{/if}
 
   {#if e && !e.dates.length}
-    <p class="vide">Rien à montrer encore : la courbe commence avec la première opération d'un livret ou la première valeur du PEA (enregistrée à chaque actualisation des cours, ou saisie ci-dessous).</p>
+    <p class="vide">Rien à montrer encore : la courbe commence avec la première opération d'un livret ou la première valeur du PEA (enregistrée à chaque actualisation des cours, ou {reduite ? 'saisie sur la page Évolution du patrimoine' : 'saisie ci-dessous'}).</p>
   {:else if e && echelle}
     {#if e.variation}
       {@const diff = e.variation.fin_cents - e.variation.debut_cents}
@@ -140,7 +144,7 @@
       {#each e.series as s (s.cle)}
         <path d={chemin(s.valeurs)} fill="none" stroke={s.couleur} stroke-width="2" />
       {/each}
-      <path d={chemin(e.total)} fill="none" stroke="var(--texte, #0f172a)" stroke-width="2.5" stroke-dasharray={e.series.length > 1 ? '' : '4 3'} />
+      <path d={chemin(e.total)} fill="none" stroke="var(--texte)" stroke-width="2.5" stroke-dasharray={e.series.length > 1 ? '' : '4 3'} />
       {#if survol !== null}
         <line x1={echelle.x(survol)} x2={echelle.x(survol)} y1={HAUT} y2={H - BAS} class="curseur" />
       {/if}
@@ -150,18 +154,22 @@
         <span><i style:background={s.couleur}></i>{s.libelle}{survol !== null ? ` : ${s.valeurs[survol] === null ? 'inconnu' : euros(s.valeurs[survol])}` : ''}</span>
       {/each}
       {#if e.series.length > 1}
-        <span><i style:background="var(--texte, #0f172a)"></i><b>Total</b>{survol !== null ? ` : ${e.total[survol] === null ? 'incomplet' : euros(e.total[survol])}` : ''}</span>
+        <span><i style:background="var(--texte)"></i><b>Total</b>{survol !== null ? ` : ${e.total[survol] === null ? 'incomplet' : euros(e.total[survol])}` : ''}</span>
       {/if}
       {#if survol !== null}<span class="discret">{dateFr(e.dates[survol])}</span>{/if}
     </div>
+    {#if reduite}
+      <p class="petit"><button class="lien" onclick={() => aller('evolution')}>Détail, valeurs passées et export</button></p>
+    {:else}
     <p class="petit discret">
       Une valeur par fin de mois. Livrets : soldes reconstitués à partir de vos opérations (intérêts crédités au 31 décembre).
       PEA et PEA-PME : dernière valeur du mois, enregistrée à chaque actualisation des cours ou saisie ; sans valeur dans le mois,
       le point est laissé vide (jamais inventé), et le total n'est pas tracé.
     </p>
+    {/if}
   {/if}
 
-  {#if e}
+  {#if e && !reduite}
     <details class="valeurs-passees">
       <summary>Valeurs du PEA et du PEA-PME ({e.valorisations.length})</summary>
       <p class="petit discret">Pour remonter dans le temps, saisissez des valeurs passées, par exemple la valeur au 31 décembre de chaque année indiquée sur le relevé annuel de votre courtier. Une valeur saisie n'est jamais remplacée par une valeur automatique.</p>

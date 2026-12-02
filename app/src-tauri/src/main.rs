@@ -9,6 +9,7 @@ mod enveloppe;
 mod fiche;
 mod import;
 mod import_pea;
+mod interface;
 mod livrets;
 mod patrimoine;
 mod portefeuille;
@@ -143,6 +144,8 @@ fn main() {
             synthese::definir_reglages_synthese,
             synthese::masquer_montants,
             synthese::definir_masquage,
+            interface::preferences_interface,
+            interface::definir_preference_interface,
             synthese::corriger_titre,
             calendrier::enregistrer_dividende,
             calendrier::ignorer_dividende,

@@ -13,7 +13,7 @@
 5. [Suivre son PEA](#5-suivre-son-pea)
 6. [Dividendes, impôts et assemblées générales](#6-dividendes-impôts-et-assemblées-générales)
 7. [Lire la courbe et l'analyse technique](#7-lire-la-courbe-et-lanalyse-technique)
-8. [Paramètres : sauvegarde, retenues, nouvelles versions](#8-paramètres--sauvegarde-retenues-nouvelles-versions)
+8. [Sauvegarde, paramètres et nouvelles versions](#8-sauvegarde-paramètres-et-nouvelles-versions)
 9. [Questions fréquentes](#9-questions-fréquentes)
 
 ---
@@ -46,18 +46,25 @@ La première compilation prend plusieurs minutes. L'installateur est créé dans
 
 ## 2. Découvrir l'écran
 
-À gauche, le menu :
+À gauche, le menu, regroupé par thème :
 
-| Menu | À quoi ça sert |
-| :--- | :--- |
-| **Tableau de bord** | Vue d'ensemble : patrimoine suivi, intérêts de l'année, plus-values, dividendes nets, répartition, événements à venir |
-| **Livrets** | Vos virements sur Livret A, LDDS et LEP, et les conseils de dates |
-| **PEA** | Vos lignes d'actions et d'ETF, leurs cours, leurs dividendes et leurs courbes |
-| **Paramètres** (bouton ⚙ en haut à droite) | Sauvegarde, restauration, effacement, retenues à la source, nouvelles versions |
+| Groupe | Entrées | À quoi ça sert |
+| :--- | :--- | :--- |
+| | **Tableau de bord** | Vue d'ensemble : patrimoine suivi, intérêts de l'année, plus-values, dividendes nets, évolution, répartition, événements à venir |
+| Patrimoine | **Livrets** · **PEA** · **PEA-PME** | Une page par enveloppe : virements et conseils de dates pour les livrets ; lignes, cours, dividendes et courbes pour les plans |
+| Analyses | **Analyse des actions** · **Répartition** · **Dividendes** · **Évolution du patrimoine** | Recherche et fiche des valeurs ; répartition et rééquilibrage ; calendrier des dividendes ; courbe mois par mois |
+| Outils | **Retrait du PEA** | Simulation de l'impôt d'un retrait |
+| *(en bas)* | **Paramètres** · **Sauvegarde** · **Aide et à propos** | Thème et réglages ; sauvegarde, restauration et effacement ; version, nouvelles versions et documentation |
 
-Le numéro de version d'€scarcell est affiché en bas du menu.
+La page affichée est mise en évidence dans le menu, et son nom est rappelé dans le bandeau en haut de la fenêtre. Au redémarrage, €scarcell rouvre la dernière page affichée. Les boutons Précédent et Suivant de la souris reviennent aux pages déjà vues.
 
-Si vous activez la vérification des nouvelles versions dans **Paramètres** (désactivée par défaut), un bandeau vert vous signale au démarrage qu'une nouvelle version est publiée, avec un lien vers la page de téléchargement.
+**Fenêtre étroite** (moins de 1 024 pixels de large) : le menu se replie. Le bouton ☰, en haut à gauche, l'ouvre par-dessus la page ; il se referme quand vous choisissez une page, en cliquant à côté, avec la touche Échap ou en le faisant glisser vers la gauche.
+
+Les pages **Répartition**, **Dividendes** et **Retrait du PEA** portent sur le PEA ou le PEA-PME : choisissez l'enveloppe en haut à droite. Depuis la page PEA ou PEA-PME, les boutons sous les lignes ouvrent ces pages directement sur la bonne enveloppe.
+
+**Thème** : clair, sombre, ou celui de Windows (par défaut), dans **Paramètres**. Le changement est immédiat.
+
+Le numéro de version d'€scarcell est affiché dans **Aide et à propos**. Si vous y activez la vérification des nouvelles versions (désactivée par défaut), un bandeau vert vous signale au démarrage qu'une nouvelle version est publiée, avec un lien vers la page de téléchargement.
 
 Tous les montants sont en euros, au format français (1 234,56 €). Les gains apparaissent en vert, les pertes en rouge.
 
@@ -213,7 +220,7 @@ Un aperçu indique, titre par titre, ce qui va se passer : **Nouvelle** ligne, *
 - Un export de **PEA-PME** importé depuis la page PEA est refusé quand son titre l'indique : importez-le depuis la page **PEA-PME**. Ce n'est pas toujours indiqué : vérifiez que vous importez le bon export sur la bonne page.
 - Un titre présent deux fois dans le fichier est regroupé (quantités additionnées, PRU moyen pondéré).
 - Importer deux fois le même fichier ne change rien.
-- Une **copie de sécurité** de vos données est faite avant chaque import, dans le dossier de données : en cas d'erreur, restaurez-la dans **Paramètres → Restaurer une sauvegarde** (fichier `escarcell-avant-import-…db`).
+- Une **copie de sécurité** de vos données est faite avant chaque import, dans le dossier de données : en cas d'erreur, restaurez-la dans **Sauvegarde → Restaurer une sauvegarde** (fichier `escarcell-avant-import-…db`).
 
 ### Importer un historique d'opérations
 
@@ -233,16 +240,17 @@ Bon à savoir :
 
 ### Évolution du patrimoine
 
-Sur le tableau de bord, **Évolution du patrimoine** trace la valeur de votre épargne à la fin de chaque mois (1, 3 ou 5 ans, ou tout).
+La page **Évolution du patrimoine** (menu Analyses) trace la valeur de votre épargne à la fin de chaque mois (1, 3 ou 5 ans, ou tout).
 
 - **Livrets** : la courbe remonte jusqu'à votre première opération, à partir des versements et retraits enregistrés.
 - **PEA et PEA-PME** : €scarcell ne connaît pas l'historique de vos achats. Il enregistre la valeur du plan à chaque **actualisation des cours** ; la courbe commence donc le jour de votre première actualisation. Pour remonter plus loin, ouvrez **Valeurs du PEA et du PEA-PME** et **ajoutez des valeurs passées**, par exemple la valeur au 31 décembre indiquée sur chaque relevé annuel de votre courtier.
 - Un mois sans valeur reste vide : rien n'est inventé. Le total n'est tracé que lorsque toutes les enveloppes sont connues.
 - La variation affichée compte vos versements : ce n'est pas un rendement.
+- Le tableau de bord en affiche la courbe seule ; le lien **Détail, valeurs passées et export** ouvre la page.
 
 ### Le PEA-PME
 
-La page **PEA-PME** fonctionne exactement comme la page PEA, sur ses propres lignes : import de l'export de votre courtier, cours, dividendes, calendrier, répartition, simulation d'un retrait.
+La page **PEA-PME** fonctionne exactement comme la page PEA, sur ses propres lignes : import de l'export de votre courtier, cours, dividendes. Le calendrier des dividendes, la répartition et la simulation d'un retrait s'ouvrent sur le PEA-PME depuis les boutons de la page, ou en choisissant PEA-PME sur ces pages.
 
 - **Plafond** : les versements du PEA et du PEA-PME ne peuvent pas dépasser **225 000 € au total**, dont 150 000 € au plus sur le PEA. Un PEA rempli à 150 000 € laisse donc 75 000 € au PEA-PME ; un PEA-PME seul peut recevoir 225 000 €.
 - Le plafond porte sur les **versements**, pas sur la valeur : les plus-values ne le consomment pas, et un retrait ne libère pas de place.
@@ -281,7 +289,7 @@ La fiche détaille ce que vous touchez vraiment sur un an :
 
 ### Le calendrier des dividendes
 
-En bas de la page **PEA**, le calendrier rassemble ce que vos lignes vous ont rapporté et ce qu'elles devraient rapporter.
+La page **Dividendes** (menu Analyses) rassemble ce que vos lignes vous ont rapporté et ce qu'elles devraient rapporter.
 
 - **À venir** : les détachements des 12 prochains mois, mois par mois, avec le montant net attendu. *Annoncé* : date et montant publiés par la source. *Estimé* : même date que l'an dernier et montant du même coupon l'an dernier ; si le dernier dividende a changé, le même changement est appliqué (TotalEnergies : acomptes passés de 0,85 € à 0,90 € → les suivants sont estimés à 0,90 €). Un changement de plus de 50 % (dividende exceptionnel) n'est pas appliqué. Les ETF capitalisants n'ont pas de dividende et n'apparaissent pas.
 - **Dividendes détachés à enregistrer** : de 15 à 90 jours après un détachement, s'il n'y a pas d'opération correspondante, €scarcell propose de l'enregistrer, avec le montant net prérempli (quantité détenue aujourd'hui × dividende, moins la retenue à la source). Corrigez-le d'après votre relevé, puis **Enregistrer** ; **Ignorer** ne le propose plus.
@@ -291,7 +299,7 @@ En bas de la page **PEA**, le calendrier rassemble ce que vos lignes vous ont ra
 
 ### Répartition et rééquilibrage
 
-En bas de la page **PEA**, le bloc **Répartition et rééquilibrage** montre votre épargne selon cinq axes : **Enveloppe** (livrets, PEA), **Classe d'actifs** (actions, ETF), **Secteur**, **Pays** et **Ligne**. La part *Inconnu* est toujours affichée.
+La page **Répartition** (menu Analyses) montre votre épargne selon cinq axes : **Enveloppe** (livrets, PEA), **Classe d'actifs** (actions, ETF), **Secteur**, **Pays** et **Ligne**. La part *Inconnu* est toujours affichée.
 
 - **Secteur** : celui des actions vient de Yahoo Finance ; corrigez-le dans « Mon épargne » (tableau de bord). **Pays** : d'après l'ISIN ou la place de cotation ; corrigez-le en modifiant la ligne.
 - **ETF** : un ETF n'a ni secteur ni pays unique. Sur l'onglet Secteur ou Pays, **Ventiler…** permet de saisir ses parts d'après sa fiche (MSCI World : 70 % États-Unis, 15 % Europe…). Le reste jusqu'à 100 % est compté *Non ventilé*.
@@ -305,7 +313,7 @@ En bas de la page **PEA**, le bloc **Répartition et rééquilibrage** montre vo
 
 ### Simuler un retrait du PEA
 
-En bas de la page **PEA**, **Simuler…** estime ce que coûte un retrait. Rien n'est enregistré.
+La page **Retrait du PEA** (menu Outils) estime ce que coûte un retrait du PEA ou du PEA-PME. Rien n'est enregistré.
 
 - **À saisir** : le montant (ou **Tout retirer**), la date du retrait, la date d'ouverture du plan. La **valeur du plan** est préremplie avec la valeur des titres : ajoutez vos liquidités. Les **versements nets** sont repris des réglages de « Mon épargne » ou de vos opérations : total versé, moins le capital des retraits passés. À défaut, ils sont estimés avec le montant investi (quantité × PRU), signalé en orange : ce n'est qu'une approximation, car les gains des ventes passées et les dividendes réinvestis augmentent l'investi sans être des versements ; or ce sont des gains, imposés au retrait. Le total des versements figure sur les relevés de votre courtier.
 - **Part de gain** : seule la part de gain contenue dans le retrait est taxée. Part de gain = retrait × (valeur − versements) / valeur. Plan de 20 000 € dont 12 000 € versés, retrait de 5 000 € : 2 000 € de gain.
@@ -428,9 +436,9 @@ Une **synthèse** résume l'ensemble : plutôt à la hausse, plutôt à la baiss
 
 Dans la fiche d'une valeur ouverte depuis la page **Analyse des actions**, au-dessus de la courbe, choisissez un outil : **Ligne horizontale** (un clic), **Droite**, **Fibonacci** ou **Rectangle** (deux clics). Raccourcis : H, T, F, R ; Échap pour annuler. Avec l'**Aimant OHLC** (M), chaque point se cale sur l'ouverture, le plus haut, le plus bas ou la clôture la plus proche. Cliquez sur un tracé pour changer sa couleur ou son épaisseur, ou le supprimer (Suppr). Les tracés sont enregistrés et retrouvés à la prochaine ouverture, en journalier comme en hebdomadaire. Une droite dont les deux points tombent dans la même semaine n'est pas dessinée en hebdomadaire : elle réapparaît en journalier.
 
-## 8. Paramètres : sauvegarde, retenues, nouvelles versions
+## 8. Sauvegarde, paramètres et nouvelles versions
 
-Tout se passe dans **Paramètres**, en haut à droite de la fenêtre.
+Sauvegarde, restauration et effacement se font sur la page **Sauvegarde** ; le thème, la règle de diversification et les retenues à la source dans **Paramètres** ; les nouvelles versions dans **Aide et à propos**. Ces trois entrées sont en bas du menu.
 
 ### Sauvegarder (chiffré)
 
@@ -454,17 +462,21 @@ Tapez **EFFACER** en majuscules, puis cliquez sur **Tout effacer**. Livrets, vir
 
 Le tableau liste le taux retenu par chaque pays sur les dividendes. Les valeurs proposées sont indicatives : si votre relevé montre un autre taux (par exemple parce que votre banque applique le taux réduit d'une convention fiscale), cliquez sur **Modifier**. **Rétablir** revient à la valeur proposée.
 
+### Thème
+
+**Système** (par défaut) suit le réglage clair ou sombre de Windows, et change avec lui ; **Clair** et **Sombre** l'imposent. Le choix est mémorisé.
+
 ### Nouvelles versions
 
-La case **Vérifier au démarrage** est **décochée par défaut** : €scarcell ne contacte pas GitHub sans votre accord. Cochez-la pour être prévenu des nouvelles versions, ou cliquez de temps en temps sur **Vérifier maintenant**. €scarcell ne fait que lire la liste des versions publiées : aucune de vos données n'est envoyée, et rien n'est téléchargé ni installé sans vous.
+Dans **Aide et à propos**, la case **Vérifier au démarrage** est **décochée par défaut** : €scarcell ne contacte pas GitHub sans votre accord. Cochez-la pour être prévenu des nouvelles versions, ou cliquez de temps en temps sur **Vérifier maintenant**. €scarcell ne fait que lire la liste des versions publiées : aucune de vos données n'est envoyée, et rien n'est téléchargé ni installé sans vous.
 
 > **Connexions à Internet.** €scarcell communique avec l'extérieur pour lire des données publiques, sans jamais transmettre vos données : Yahoo Finance pour les cours et les dividendes (seul le nom, l'ISIN ou le symbole du titre est envoyé, jamais vos quantités ou montants), et GitHub uniquement pour la vérification des versions. Les livrets et le tableau de bord fonctionnent hors ligne.
 
 ### Où sont mes données ?
 
-L'emplacement exact est affiché dans **Paramètres**. Sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db`.
+L'emplacement exact est affiché sur la page **Sauvegarde**. Sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db`.
 
-Avant chaque mise à jour de la structure de la base (nouvelle version), €scarcell en fait une copie complète à côté, `escarcell-avant-migration-v<version>-…db` (5 dernières gardées), restaurable dans Paramètres.
+Avant chaque mise à jour de la structure de la base (nouvelle version), €scarcell en fait une copie complète à côté, `escarcell-avant-migration-v<version>-…db` (5 dernières gardées), restaurable depuis la page Sauvegarde.
 
 Au premier lancement après le changement de nom (Escarcelle → €scarcell), la base d'Escarcelle (`%APPDATA%\fr.chatcarbo.escarcelle\escarcelle.db`) est **copiée** automatiquement : vous retrouvez vos données, et l'ancienne base reste en place. Les sauvegardes chiffrées `.escarcelle` faites avant se restaurent normalement.
 

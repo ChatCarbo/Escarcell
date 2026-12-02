@@ -89,5 +89,5 @@
     </button>
     <button onclick={fermer}>Annuler</button>
   </div>
-  <p class="discret petit">Une copie de sécurité de vos données est faite juste avant l'import : en cas de besoin, elle se restaure dans Paramètres.</p>
+  <p class="discret petit">Une copie de sécurité de vos données est faite juste avant l'import : en cas de besoin, elle se restaure depuis la page Sauvegarde.</p>
 </section>

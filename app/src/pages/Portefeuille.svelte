@@ -7,10 +7,9 @@
   import { open } from '@tauri-apps/plugin-dialog';
   import ImportPortefeuille from '../lib/ImportPortefeuille.svelte';
   import ImportOperations from '../lib/ImportOperations.svelte';
-  import CalendrierDividendes from '../lib/CalendrierDividendes.svelte';
-  import RetraitPea from '../lib/RetraitPea.svelte';
   import FicheValeur from '../lib/FicheValeur.svelte';
-  import Repartition from '../lib/Repartition.svelte';
+  import Icone from '../lib/Icone.svelte';
+  import { aller } from '../lib/navigation.svelte.js';
 
   // Enveloppe affichée : 'PEA' ou 'PEA_PME' (même moteur, lignes séparées).
   let { enveloppe = 'PEA' } = $props();
@@ -349,7 +348,7 @@
             <tr class:selectionnee={detail === l.symbole}>
               <td>
                 <button class="lien" onclick={() => { detail = l.symbole; apercu = null; }}>{l.nom}</button>
-                <div class="discret petit">{l.symbole}{l.pays ? ` · ${PAYS[l.pays] ?? l.pays}` : ''}{#if l.isin} · <button class="lien" onclick={() => (fiche = l.isin)}>fiche</button>{/if}{#if l.journal}<span class="badge" title="Quantité et PRU calculés à partir des achats et ventes importés">importée</span>{/if}{#if l.referentiel}{@const e = enveloppe === 'PEA_PME' ? l.referentiel.pea_pme : l.referentiel.pea}{#if e.eligible === false}<span class="badge" title="D'après le référentiel Euronext (page Recherche), à titre indicatif : vérifiez auprès de votre courtier.">{nomEnv} : non éligible{e.manuel ? ' (modifié à la main)' : ' (indicatif)'}</span>{/if}{/if}</div>
+                <div class="discret petit">{l.symbole}{l.pays ? ` · ${PAYS[l.pays] ?? l.pays}` : ''}{#if l.isin} · <button class="lien" onclick={() => (fiche = l.isin)}>fiche</button>{/if}{#if l.journal}<span class="badge" title="Quantité et PRU calculés à partir des achats et ventes importés">importée</span>{/if}{#if l.referentiel}{@const e = enveloppe === 'PEA_PME' ? l.referentiel.pea_pme : l.referentiel.pea}{#if e.eligible === false}<span class="badge" title="D'après le référentiel Euronext (page Analyse des actions), à titre indicatif : vérifiez auprès de votre courtier.">{nomEnv} : non éligible{e.manuel ? ' (modifié à la main)' : ' (indicatif)'}</span>{/if}{/if}</div>
               </td>
               {#if edition?.id === l.id && !l.journal}
                 <td class="nombre"><input class="court" bind:value={edition.quantite} inputmode="decimal" /></td>
@@ -490,14 +489,14 @@
     {#key apercu.symbole}<Graphique symbole={apercu.symbole} nom={apercu.nom} />{/key}
   {/if}
 
+  <!-- Plan de versements en pause (01/12/2026) : composant conservé (lib/PlanVersements.svelte), retiré de l'interface. -->
   {#if pf.lignes.length}
-    <Repartition {pf} {enveloppe} />
-    <!-- Plan de versements en pause (01/12/2026) : composant conservé (lib/PlanVersements.svelte), retiré de l'interface. -->
-  {/if}
-
-  {#if pf.lignes.length}
-    <CalendrierDividendes {pf} {enveloppe} />
-    <RetraitPea {enveloppe} />
+    <!-- 0.6.5 : répartition, calendrier des dividendes et simulateur de retrait ont leur propre page. -->
+    <nav class="liens-analyses" aria-label="Analyses du {nomEnv}">
+      <button onclick={() => aller('repartition', { enveloppe })}><Icone nom="repartition" taille={18} /> Répartition et rééquilibrage</button>
+      <button onclick={() => aller('dividendes', { enveloppe })}><Icone nom="dividendes" taille={18} /> Calendrier des dividendes</button>
+      <button onclick={() => aller('retrait-pea', { enveloppe })}><Icone nom="retrait" taille={18} /> Simuler un retrait</button>
+    </nav>
   {/if}
 {/if}
 

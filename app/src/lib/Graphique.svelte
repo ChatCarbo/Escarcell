@@ -1,6 +1,7 @@
 <script>
   import { api } from './api.js';
   import { exporterImage, nomFichier } from './export.js';
+  import { COULEURS_TRACE } from './theme.svelte.js';
 
   /** pru : prix de revient en millionièmes d'euro, pour tracer la ligne d'achat (facultatif) ;
    *  cle : ISIN de préférence (sinon symbole), clé des tracés enregistrés ;
@@ -178,7 +179,7 @@
     ['fib', 'Fibonacci', 'F'],
     ['rect', 'Rectangle', 'R'],
   ];
-  const COULEURS = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0f172a'];
+  const COULEURS = COULEURS_TRACE;
   let outil = $state('curseur');
   let aimant = $state(true);
   let tracesVisibles = $state(true);

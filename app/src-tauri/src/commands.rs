@@ -150,14 +150,15 @@ fn libelle_enveloppe(t: &str) -> &'static str {
     }
 }
 
+/// Couleur d'une enveloppe : variable CSS du thème (clair ou sombre).
 fn couleur_enveloppe(t: &str) -> &'static str {
     match t {
-        "LIVRET_A" => "#38BDF8",
-        "LDDS" => "#0284C7",
-        "LEP" => "#34D399",
-        "PEA" => "#10B981",
-        "PEA_PME" => "#8B5CF6",
-        _ => "#94A3B8",
+        "LIVRET_A" => "var(--env-livret-a)",
+        "LDDS" => "var(--env-ldds)",
+        "LEP" => "var(--env-lep)",
+        "PEA" => "var(--env-pea)",
+        "PEA_PME" => "var(--env-pea-pme)",
+        _ => "var(--serie-neutre)",
     }
 }
 

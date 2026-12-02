@@ -31,6 +31,9 @@ export const api = {
   // Nouvelles versions
   verifierMiseAJour: () => invoke('verifier_mise_a_jour'),
   verificationAuto: (activer) => invoke('verification_auto', { activer }),
+  // Préférences d'affichage (0.6.5) : { theme, page }
+  preferencesInterface: () => invoke('preferences_interface'),
+  definirPreferenceInterface: (cle, valeur) => invoke('definir_preference_interface', { cle, valeur }),
   // Réglages
   emplacementDonnees: () => invoke('emplacement_donnees'),
   sauvegarder: (chemin) => invoke('sauvegarder', { chemin }),

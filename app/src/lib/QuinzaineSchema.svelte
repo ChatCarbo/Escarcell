@@ -4,10 +4,10 @@
   let { sens, date, conseil } = $props();
 
   const COULEURS = {
-    remunere: '#10B981',
-    attente: '#FBBF24',
-    perdu: '#EF4444',
-    hors: '#CBD5E1',
+    remunere: 'var(--graph-hausse)',
+    attente: 'var(--graph-orange)',
+    perdu: 'var(--graph-baisse)',
+    hors: 'var(--serie-reserve)',
   };
 
   const d = (s) => new Date(s + 'T00:00:00Z');

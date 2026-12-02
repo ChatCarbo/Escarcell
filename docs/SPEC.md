@@ -423,6 +423,8 @@ Toutes les requêtes portent l'agent `escarcell/<version> (+https://github.com/C
 | Retenues à la source | Tableau des pays : taux en vigueur, taux par défaut, modification et retour à la valeur par défaut |
 | Nouvelles versions | Vérification au démarrage (case à cocher) et « Vérifier maintenant » |
 
+Depuis la 0.6.5, la sauvegarde, la restauration et l'effacement sont sur la page **Sauvegarde** ; la vérification des nouvelles versions est dans **Aide et à propos** (§7.5).
+
 ### 7.2 Format de la sauvegarde chiffrée (`.escarcell`)
 
 | Partie | Contenu | Chiffré |
@@ -484,6 +486,19 @@ Bouton **Importer…** sur la page PEA, à côté d'« Exporter en CSV », et **
 Format CSV : séparateur « ; », virgule décimale, UTF-8 avec BOM, pour une ouverture directe dans Excel ou LibreOffice en français. Images PNG en double résolution, aux couleurs du thème. L'emplacement est choisi par l'utilisateur ; seules les extensions `.csv` et `.png` sont acceptées par la commande d'enregistrement.
 
 L'emplacement du fichier de données est affiché (sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db`). Avant d'appliquer des migrations à une base existante, copie complète `escarcell-avant-migration-v<version>-AAAAMMJJ-HHMMSS.db` (VACUUM INTO, 5 dernières gardées) ; si la copie échoue, aucune migration n'est appliquée. Changement de nom (0.4) : si cette base n'existe pas, celle d'Escarcelle (`fr.chatcarbo.escarcelle\escarcelle.db`, avec son journal) est copiée au démarrage, sans modifier l'original.
+
+### 7.5 Interface : menu, bandeau, thèmes (0.6.5, en cours)
+
+| Élément | Fonctionnement |
+| :--- | :--- |
+| Menu latéral | Structure fixe, sans masquage ni réordonnancement. Tableau de bord ; **Patrimoine** : Livrets, PEA, PEA-PME ; **Analyses** : Analyse des actions, Répartition, Dividendes, Évolution du patrimoine ; **Outils** : Retrait du PEA ; en bas : Paramètres, Sauvegarde, Aide et à propos. Chaque entrée a une icône et un libellé ; l'entrée de la page affichée est mise en évidence. Aucune entrée pour une fonction non livrée |
+| Adresses | Chaque page a une adresse stable `#/identifiant` (`tableau`, `livrets`, `pea`, `pea-pme`, `analyse-actions`, `repartition`, `dividendes`, `evolution`, `retrait-pea`, `parametres`, `sauvegarde`, `aide`). La dernière page ouverte est mémorisée (préférence `interface.page`) et rouverte au démarrage. Précédent et Suivant suivent l'historique |
+| Largeur | ≥ 1 024 px : menu toujours visible (240 px). En dessous : menu masqué, ouvert par le bouton ☰ du bandeau, par-dessus le contenu avec un fond assombri ; fermé par un choix, un clic sur le fond, Échap ou un glissement vers la gauche |
+| Bandeau | Sur toutes les pages : bouton ☰ (menu masqué), titre de la page |
+| Pages par enveloppe | Répartition, Dividendes et Retrait du PEA : choix PEA ou PEA-PME dans l'en-tête, partagé entre ces pages ; les boutons de la page PEA ou PEA-PME y mènent sur la bonne enveloppe. Le tableau de bord garde la courbe d'évolution seule, avec un lien vers sa page |
+| Thèmes | **Système** (par défaut, suit `prefers-color-scheme`), **Clair** ou **Sombre**, dans Paramètres ; changement à chaud ; préférence `interface.theme` dans la table `parametres` (aucune migration), recopiée dans le stockage local de la fenêtre pour appliquer le thème avant la lecture de la base. Un seul jeu de variables CSS défini deux fois ; aucune couleur écrite en dur dans les composants ; couleurs des enveloppes transmises par le cœur sous forme de variables (`var(--env-pea)`…) |
+| Contraste | Texte d'au moins 4,5:1 sur le fond et les surfaces dans les deux thèmes (WCAG AA). Six couleurs de tracé d'au moins 3:1 sur les deux fonds ; une couleur déjà enregistrée n'est pas modifiée. Logo : liseré clair en thème sombre |
+| Préférences | Commandes `preferences_interface` et `definir_preference_interface` ; seules les clés `theme` (systeme, clair, sombre) et `page` (minuscules et tirets, 32 caractères au plus) sont acceptées |
 
 ---
 
@@ -587,7 +602,8 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | ~~0.4 : calcul de performance (TRI, TWR)~~ | **Supprimé** (26/11/2026) : il demande l'historique daté des versements et des achats, que les exports de portefeuille ne donnent pas. À reprendre avec l'import d'historique des courtiers | Supprimé |
 | ~~0.4 : évolution du patrimoine et frais~~ | **Reporté** (27/11/2026) : sans historique d'achats, seule la courbe des livrets aurait été possible. Fait en 0.5 avec les relevés de valeur du PEA (§3.2). **Analyse technique gelée** : aucun nouvel indicateur | Reporté |
 | **0.5.0** | PEA-PME (plafond partagé de 225 000 €, jauge, page dédiée, import ; §5.11) ; évolution du patrimoine (§3.2) | Publiée |
-| 0.6 | Dans l'ordre : référentiel des valeurs Euronext (recherche locale, éligibilité indicative) ; fiche action et fondamentaux ; critères personnels, liste de surveillance, simulation d'achat et plan de versements ; graphiques en version légère (tracés, aimantation OHLC, PRU superposé), en dernier | En cours : référentiel, recherche et éligibilité faits ; fiche d'une valeur, fondamentaux (Yahoo et saisie) et ratios faits ; critères personnels et suivi, simulation d'un achat faite ; plan de versements en pause (retiré de l'interface) ; outils de tracé faits |
+| **0.6.0** | Référentiel Euronext, fiche d'une valeur et fondamentaux, critères personnels et liste de surveillance, simulation d'achat, outils de tracé (§5.12 à §5.15, §5.7 bis) ; plan de versements en pause | Publiée |
+| 0.6.5 | Fondations de l'interface : menu latéral regroupé, thèmes jour et nuit, mise en page adaptée aux petits écrans, recherche Ctrl + K, mode démo (§7.5) | En cours : thèmes, menu et bandeau faits |
 | 0.7 à 0.9 | Batteries de tests ; PER (TMI, intérêt de défiscaliser, montant à verser) en 0.8 | — |
 | **1.0** | Version Android et tutoriel | — |
 | V2 | Fichier JSON signé des paramètres réglementaires, assurance-vie, graphiques complets | — |

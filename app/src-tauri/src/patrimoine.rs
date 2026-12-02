@@ -106,9 +106,11 @@ pub fn calculer(db: &Store, jour: Date, periode: Option<&str>) -> Resultat<Evolu
             }
             valeurs.push(total);
         }
-        series.push(("livrets", "Livrets", "#38BDF8", valeurs));
+        series.push(("livrets", "Livrets", "var(--env-livrets)", valeurs));
     }
-    for (env, rel, couleur) in [(Enveloppe::Pea, &pea, "#10B981"), (Enveloppe::PeaPme, &pme, "#8B5CF6")] {
+    for (env, rel, couleur) in
+        [(Enveloppe::Pea, &pea, "var(--env-pea)"), (Enveloppe::PeaPme, &pme, "var(--env-pea-pme)")]
+    {
         if !rel.is_empty() {
             series.push((env.code(), env.libelle(), couleur, valeurs_aux_dates(rel, &dates)));
         }

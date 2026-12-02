@@ -1150,7 +1150,7 @@ dependencies = [
 
 [[package]]
 name = "escarcell"
-version = "0.6.0"
+version = "0.6.5"
 dependencies = [
  "argon2",
  "calamine",
@@ -1172,7 +1172,7 @@ dependencies = [
 
 [[package]]
 name = "escarcell-core"
-version = "0.6.0"
+version = "0.6.5"
 
 [[package]]
 name = "event-listener"

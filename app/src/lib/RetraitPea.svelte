@@ -1,9 +1,11 @@
 <script>
   // Simulation de l'impôt d'un retrait du PEA. Rien n'est enregistré.
+  import { onMount } from 'svelte';
   import { api } from './api.js';
   import { euros, pct, versCents, aujourdHui } from './format.js';
 
-  let { enveloppe = 'PEA' } = $props();
+  // page : simulateur affiché seul sur sa page (0.6.5), ouvert d'emblée.
+  let { enveloppe = 'PEA', page = false } = $props();
 
   let ouvert = $state(false);
   let montant = $state('');
@@ -35,6 +37,10 @@
     }
   }
 
+  onMount(() => {
+    if (page) ouvrir();
+  });
+
   async function simuler() {
     const n = ++demande;
     resultat = null;
@@ -59,7 +65,7 @@
 <section class="carte retrait-pea">
   <div class="entete-carte">
     <h2>Simuler un retrait</h2>
-    <button onclick={ouvrir}>{ouvert ? 'Fermer' : 'Simuler…'}</button>
+    {#if !page}<button onclick={ouvrir}>{ouvert ? 'Fermer' : 'Simuler…'}</button>{/if}
   </div>
 
   {#if ouvert}

@@ -106,7 +106,7 @@
     </section>
   {/if}
 
-  <EvolutionPatrimoine />
+  <EvolutionPatrimoine reduite />
 
   <div bind:this={racine}><Donut titre="Répartition par enveloppe" parts={tdb.par_enveloppe} /></div>
 

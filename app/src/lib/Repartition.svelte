@@ -9,7 +9,8 @@
   // pf : portefeuille ; la répartition est recalculée à chaque mise à jour.
   let { pf, enveloppe = 'PEA' } = $props();
 
-  const PALETTE = ['#10B981', '#38BDF8', '#FBBF24', '#0284C7', '#34D399', '#F97316', '#8B5CF6'];
+  // Couleurs du thème (app.css) : lisibles en clair comme en sombre.
+  const PALETTE = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--serie-${i})`);
   const RESERVES = ['Inconnu', 'Non ventilé'];
 
   let r = $state(null);
@@ -62,7 +63,7 @@
       cle: c.cle,
       libelle: c.libelle,
       montant_cents: c.valeur_cents,
-      couleur: RESERVES.includes(c.cle) ? '#CBD5E1' : PALETTE[i % PALETTE.length],
+      couleur: RESERVES.includes(c.cle) ? 'var(--serie-reserve)' : PALETTE[i % PALETTE.length],
     })),
   );
   const totalCible = $derived(cible.reduce((s, c) => s + (pctVersMicro(c.texte) ?? 0), 0));

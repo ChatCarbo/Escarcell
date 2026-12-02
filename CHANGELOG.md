@@ -2,6 +2,14 @@
 
 Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaque fonction est dans la [spécification](docs/SPEC.md).
 
+## 0.6.5 — en cours
+
+- **Menu latéral regroupé** : Tableau de bord ; Patrimoine (Livrets, PEA, PEA-PME) ; Analyses (Analyse des actions, Répartition, Dividendes, Évolution du patrimoine) ; Outils (Retrait du PEA) ; en bas, Paramètres, Sauvegarde, Aide et à propos. Icônes, page affichée mise en évidence, dernière page rouverte au démarrage.
+- **Fenêtre étroite** : sous 1 024 pixels, le menu se replie derrière le bouton ☰ du bandeau.
+- **Thèmes clair et sombre**, ou celui de Windows (par défaut), dans Paramètres.
+- Répartition, calendrier des dividendes, simulation d'un retrait et évolution du patrimoine ont leur propre page ; le tableau de bord garde la courbe d'évolution.
+- Sauvegarde, restauration et effacement passent sur la page Sauvegarde ; version et nouvelles versions dans Aide et à propos.
+
 ## 0.6.0 — 02/12/2026
 
 Notes complètes : [docs/notes-de-version/0.6.0.md](docs/notes-de-version/0.6.0.md).
