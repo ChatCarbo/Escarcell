@@ -47,6 +47,9 @@
   /* Logo : bouclier bleu nuit, liseré clair en thème sombre */
   --logo-fond: #0b1f3a;
   --logo-lisere: transparent;
+  /* Bandeau du mode démo : couleur propre, distincte de l'accent */
+  --demo-fond: #fde68a;
+  --demo-texte: #78350f;
 }
 :root[data-theme='sombre'] {
   color-scheme: dark;
@@ -91,6 +94,8 @@
   --env-livrets: #38bdf8;
   --logo-fond: #0b1f3a;
   --logo-lisere: #e2e8f0;
+  --demo-fond: #78350f;
+  --demo-texte: #fef3c7;
 }
 :root {
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -602,4 +607,17 @@ table[data-prioritaire] tr.selectionnee > td:first-child { background: var(--sur
   .fenetre-recherche { inset: 0; top: 0; left: 0; transform: none; width: 100vw; max-height: none; height: 100%; border-radius: 0; border: 0; }
   .bouton-recherche .raccourci { display: none; }
   .resultats-globaux [role='option'] { min-height: 44px; }
+}
+
+/* Mode démo (0.6.5, lot 4) */
+.bandeau-demo { display: inline-flex; align-items: center; gap: 8px; padding: 2px 4px 2px 12px; border-radius: 999px;
+  background: var(--demo-fond); color: var(--demo-texte); font-size: 13px; white-space: nowrap; }
+.bandeau-demo button { min-height: 28px; padding: 2px 10px; border-radius: 999px; border-color: currentColor; background: transparent; color: inherit; }
+.zone-contenu:has(.bandeau-demo) .bandeau { box-shadow: inset 0 -3px 0 var(--demo-fond); }
+.accueil { max-width: 720px; }
+.accueil h1 { margin-bottom: 8px; }
+@media (max-width: 639.98px) {
+  .masque-etroit { display: none; }
+  /* Sur téléphone, le bandeau de démo prend la place du titre de la page. */
+  .bandeau:has(.bandeau-demo) .titre-bandeau { display: none; }
 }

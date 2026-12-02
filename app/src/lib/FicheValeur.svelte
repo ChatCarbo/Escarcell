@@ -1,4 +1,5 @@
 <script>
+  import { demo, INDISPONIBLE } from './demo.svelte.js';
   import { onMount } from 'svelte';
   import { api } from './api.js';
   import { euros, pct, microVersTexte, versCents } from './format.js';
@@ -348,7 +349,7 @@
         l'emportent toujours. Montants en millions de la devise de publication. Les ratios sont calculés par €scarcell à
         partir de ces chiffres.
         {#if f.automatique.derniere_tentative}Dernière récupération : {dateFr(f.automatique.derniere_tentative)}.{/if}
-        {#if f.symbole}<button class="lien" onclick={actualiser} disabled={actualisation}>{actualisation ? 'Actualisation…' : 'Actualiser'}</button>{/if}
+        {#if f.symbole}<button class="lien" onclick={actualiser} disabled={actualisation || demo.actif} title={demo.actif ? INDISPONIBLE : undefined}>{actualisation ? 'Actualisation…' : 'Actualiser'}</button>{/if}
       </p>
 
       {#if f.exercices.length}

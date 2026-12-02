@@ -1,4 +1,5 @@
 <script>
+  import { demo, INDISPONIBLE } from '../lib/demo.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { api, PAYS } from '../lib/api.js';
   import { exporterCsv, eurosCsv, microCsv } from '../lib/export.js';
@@ -109,8 +110,8 @@
   }
 
   async function actualiser() {
-    // Pas de requête si une actualisation est déjà en cours ou si le portefeuille est vide.
-    if (chargement || !pf?.lignes.length) return;
+    // Pas de requête si une actualisation est déjà en cours, si le portefeuille est vide, ou en mode démo.
+    if (chargement || !pf?.lignes.length || demo.actif) return;
     chargement = true;
     try {
       const r = await api.actualiserCours(enveloppe);
@@ -269,7 +270,7 @@
   <div class="boutons">
     <button onclick={choisirImport} disabled={lectureImport}>{lectureImport ? 'Lecture du fichier…' : 'Importer…'}</button>
     <button onclick={exporter} disabled={!pf?.lignes.length}>Exporter en CSV</button>
-    <button onclick={actualiser} disabled={chargement}>{chargement ? 'Actualisation…' : 'Actualiser les cours'}</button>
+    <button onclick={actualiser} disabled={chargement || demo.actif} title={demo.actif ? INDISPONIBLE : undefined}>{chargement ? 'Actualisation…' : 'Actualiser les cours'}</button>
   </div>
 </header>
 {#if messageExport}<p class="discret petit">{messageExport}</p>{/if}

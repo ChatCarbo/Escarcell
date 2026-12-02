@@ -172,7 +172,7 @@ pub async fn verifier_mise_a_jour(etat: State<'_, Etat>) -> Resultat<MiseAJourDt
     let actuelle = env!("CARGO_PKG_VERSION");
     let url = format!("https://api.github.com/repos/{}/releases?per_page=10", depot());
     let releases: Vec<ReleaseGithub> = etat
-        .http
+        .reseau()?
         .get(url)
         .header("Accept", "application/vnd.github+json")
         .send()

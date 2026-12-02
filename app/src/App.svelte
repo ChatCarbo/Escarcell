@@ -9,6 +9,7 @@
   import RechercheGlobale from './lib/RechercheGlobale.svelte';
   import FicheValeur from './lib/FicheValeur.svelte';
   import { ouvrirFenetre, gererEchap } from './lib/fenetres.js';
+  import { demo, lireEtatDemo, entrerDemo, quitterDemo } from './lib/demo.svelte.js';
   import Tableau from './pages/Tableau.svelte';
   import Livrets from './pages/Livrets.svelte';
   import Portefeuille from './pages/Portefeuille.svelte';
@@ -34,6 +35,7 @@
     } catch {
       initialiserNavigation(null);
     }
+    await lireEtatDemo();
     pret = true;
     affichage.masquer = await api.masquerMontants().catch(() => false);
     try {
@@ -119,6 +121,12 @@
         <Icone nom="menu" />
       </button>
       <span class="titre-bandeau">{libellePage(navigation.page)}</span>
+      {#if demo.actif}
+        <span class="bandeau-demo" role="status">
+          <b>Mode démo</b><span class="masque-etroit"> — données fictives</span>
+          <button onclick={quitterDemo} disabled={demo.enCours}>Quitter la démo</button>
+        </span>
+      {/if}
       <button class="bouton-recherche" onclick={() => (navigation.recherche = true)} aria-label="Rechercher"
         title="Rechercher ({macOS ? '⌘' : 'Ctrl'} + K)">
         <Icone nom="analyse" /><span class="raccourci">{macOS ? '⌘' : 'Ctrl'} + K</span>
@@ -138,7 +146,18 @@
           <button class="discret" onclick={() => (navigation.notice = null)} aria-label="Fermer">✕</button>
         </p>
       {/if}
-      {#if pret}
+      {#if pret && demo.premierLancement && !demo.actif}
+        <section class="carte accueil">
+          <h1>Bienvenue dans €scarcell</h1>
+          <p>Vos livrets, votre PEA et votre PEA-PME, suivis sur votre ordinateur : pas de compte, pas de serveur, pas de connexion à votre banque.</p>
+          <p>Vous pouvez commencer tout de suite avec vos propres données, ou découvrir l'application avec des données fictives (votre base reste vide et intacte).</p>
+          <div class="actions">
+            <button class="principal" onclick={() => (demo.premierLancement = false)}>Commencer</button>
+            <button onclick={entrerDemo} disabled={demo.enCours}>{demo.enCours ? 'Préparation…' : 'Découvrir avec des données fictives'}</button>
+          </div>
+        </section>
+      {:else if pret}
+        {#key demo.version}
         {#if navigation.page === 'tableau'}
           <Tableau />
         {:else if navigation.page === 'livrets'}
@@ -164,6 +183,7 @@
         {:else if navigation.page === 'aide'}
           <Aide />
         {/if}
+        {/key}
       {/if}
     </main>
   </div>

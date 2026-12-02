@@ -1,4 +1,5 @@
 <script>
+  import { demo, INDISPONIBLE } from '../lib/demo.svelte.js';
   // Aide et à propos (0.6.5) : version, nouvelles versions, documentation, mentions.
   import { onMount } from 'svelte';
   import { getVersion } from '@tauri-apps/api/app';
@@ -66,7 +67,7 @@
 <section class="carte">
   <h3>Nouvelles versions</h3>
   <div class="champs" style="max-width: none"><label class="case"><input type="checkbox" checked={majAuto} onchange={basculerMajAuto} /> Vérifier au démarrage si une nouvelle version est publiée sur GitHub (désactivé par défaut)</label></div>
-  <p><button onclick={verifier} disabled={verification}>{verification ? 'Vérification…' : 'Vérifier maintenant'}</button></p>
+  <p><button onclick={verifier} disabled={verification || demo.actif} title={demo.actif ? INDISPONIBLE : undefined}>{verification ? 'Vérification…' : 'Vérifier maintenant'}</button></p>
   {#if maj}
     {#if maj.disponible}
       <p class="message ok">€scarcell {maj.derniere_version} est disponible (vous avez la {maj.version_actuelle}).

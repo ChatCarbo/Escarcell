@@ -17,12 +17,18 @@ fn err<E: std::fmt::Display>(e: E) -> String {
 
 #[tauri::command]
 pub fn emplacement_donnees(etat: State<'_, Etat>) -> String {
+    if etat.en_demo() {
+        return crate::demo::chemin_demo(&etat.chemin_db).to_string_lossy().into_owned();
+    }
     etat.chemin_db.to_string_lossy().into_owned()
 }
 
 /// Copie toutes les données dans le fichier choisi par l'utilisateur.
 #[tauri::command]
 pub fn sauvegarder(etat: State<'_, Etat>, chemin: String) -> Resultat<()> {
+    if etat.en_demo() {
+        return Err(format!("Sauvegarde et restauration : {}", crate::demo::INDISPONIBLE.to_lowercase()));
+    }
     let chemin = PathBuf::from(chemin);
     if chemin == etat.chemin_db {
         return Err("Choisissez un autre fichier que la base d'€scarcell elle-même.".into());
@@ -58,6 +64,10 @@ pub(crate) fn horodatage() -> (String, String) {
 /// Copie de sécurité de la base dans le dossier de données (`escarcell-<motif>-AAAAMMJJ-HHMMSS.db`), avant
 /// une opération qui remplace ou ajoute beaucoup de données. Seules les dernières copies de ce motif sont gardées.
 pub fn copie_de_securite(db: &Store, chemin_db: &Path, motif: &str) -> Resultat<PathBuf> {
+    // Mode démo : données jetables ; surtout, pas de copie qui ferait sortir une copie réelle de la rotation.
+    if db.est_demo() {
+        return Ok(PathBuf::from("aucune (mode démo)"));
+    }
     let dossier = chemin_db.parent().map(Path::to_path_buf).unwrap_or_default();
     let prefixe = format!("escarcell-{motif}-");
     let mut copie = dossier.join(format!("{prefixe}{}.db", horodatage().1));
@@ -161,6 +171,9 @@ fn extension(chemin: &Path) -> Option<String> {
 /// Sauvegarde chiffrée par mot de passe (fichier `.escarcell`).
 #[tauri::command]
 pub fn sauvegarder_chiffre(etat: State<'_, Etat>, chemin: String, mot_de_passe: String) -> Resultat<()> {
+    if etat.en_demo() {
+        return Err(format!("Sauvegarde et restauration : {}", crate::demo::INDISPONIBLE.to_lowercase()));
+    }
     let chemin = PathBuf::from(chemin);
     if extension(&chemin).as_deref() != Some("escarcell") {
         return Err("Une sauvegarde chiffrée doit porter l'extension .escarcell.".into());
@@ -256,6 +269,9 @@ pub fn lire_sauvegarde(
     chemin: String,
     mot_de_passe: Option<String>,
 ) -> Resultat<InfoSauvegarde> {
+    if etat.en_demo() {
+        return Err(format!("Sauvegarde et restauration : {}", crate::demo::INDISPONIBLE.to_lowercase()));
+    }
     let l = lire(&etat, Path::new(&chemin), mot_de_passe.as_deref())?;
     if l.a_effacer {
         let _ = std::fs::remove_file(&l.base);
@@ -270,6 +286,9 @@ const COPIES_GARDEES: usize = 5;
 /// Une copie de sécurité de la base actuelle est faite d'abord, dans le dossier de données.
 #[tauri::command]
 pub fn restaurer(etat: State<'_, Etat>, chemin: String, mot_de_passe: Option<String>) -> Resultat<()> {
+    if etat.en_demo() {
+        return Err(format!("Sauvegarde et restauration : {}", crate::demo::INDISPONIBLE.to_lowercase()));
+    }
     let l = lire(&etat, Path::new(&chemin), mot_de_passe.as_deref())?;
     let resultat = (|| {
         let mut db = etat.db();

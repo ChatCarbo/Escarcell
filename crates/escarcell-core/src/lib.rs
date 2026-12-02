@@ -36,6 +36,7 @@ pub mod chandeliers;
 pub mod conseil_livret;
 pub mod criteres;
 pub mod date;
+pub mod demo;
 pub mod dividendes;
 pub mod identifiants;
 pub mod import_csv;

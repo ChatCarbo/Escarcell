@@ -36,6 +36,10 @@ export const api = {
   definirPreferenceInterface: (cle, valeur) => invoke('definir_preference_interface', { cle, valeur }),
   // Recherche globale (Ctrl + K) : locale ; fixes = pages du menu et actions rapides.
   rechercheGlobale: (requete, fixes) => invoke('recherche_globale', { requete, fixes }),
+  // Mode démo (0.6.5)
+  etatDemo: () => invoke('etat_demo'),
+  entrerDemo: () => invoke('entrer_demo'),
+  quitterDemo: () => invoke('quitter_demo'),
   // Réglages
   emplacementDonnees: () => invoke('emplacement_donnees'),
   sauvegarder: (chemin) => invoke('sauvegarder', { chemin }),

@@ -7,12 +7,14 @@
   import { ouvrirFenetre } from './fenetres.js';
   import { theme, choisirTheme } from './theme.svelte.js';
   import Icone from './Icone.svelte';
+  import { entrerDemo } from './demo.svelte.js';
 
-  // Actions rapides. Le mode démo (lot 4) n'a pas encore d'entrée : pas d'entrée pour une fonction non livrée.
+  // Actions rapides.
   const ACTIONS = [
     { id: 'actualiser', libelle: 'Actualiser les cours', synonymes: ['mettre à jour les cours', 'rafraîchir'] },
     { id: 'sauvegarde', libelle: 'Faire une sauvegarde', synonymes: ['sauvegarder', 'chiffrer'] },
     { id: 'theme', libelle: 'Basculer le thème', synonymes: ['mode sombre', 'mode clair', 'nuit', 'jour'] },
+    { id: 'demo', libelle: 'Ouvrir le mode démo', synonymes: ['démonstration', 'données fictives', 'essayer'] },
   ];
   const FIXES = [
     ...PAGES.map((p) => ({ categorie: 'page', id: p.id, libelle: p.libelle, synonymes: p.synonymes ?? [] })),
@@ -69,6 +71,7 @@
   const ordre = $derived(groupes.flatMap((g) => g.elements));
 
   async function executer(id) {
+    if (id === 'demo') return entrerDemo();
     if (id === 'sauvegarde') return aller('sauvegarde');
     if (id === 'theme') return choisirTheme(theme.effectif === 'sombre' ? 'clair' : 'sombre').catch(() => {});
     if (id === 'actualiser') {

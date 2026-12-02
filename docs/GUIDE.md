@@ -64,6 +64,11 @@ Les pages **Répartition**, **Dividendes** et **Retrait du PEA** portent sur le 
 
 **Rechercher partout** : **Ctrl + K**, ou la loupe en haut à droite, ouvre une fenêtre de recherche. Tapez quelques lettres : une page (« impôt » trouve *Retrait du PEA*, « réglages » trouve *Paramètres*), une de vos lignes (nom, mnémonique ou ISIN : sa fiche s'ouvre), un de vos livrets, une valeur de la liste Euronext déjà téléchargée (sa fiche s'ouvre dans Analyse des actions), ou une action rapide : **Actualiser les cours**, **Faire une sauvegarde**, **Basculer le thème**. Flèches ↑ ↓ pour choisir, Entrée pour ouvrir, Échap pour fermer. La recherche porte sur vos données, sur l'ordinateur : rien n'est envoyé sur Internet. Au-delà de 5 valeurs trouvées, **Voir tout dans Analyse des actions** reprend la recherche sur cette page.
 
+**Mode démo** : pour découvrir €scarcell sans saisir vos données, ou le montrer à quelqu'un, ouvrez **Paramètres → Mode démo** (ou tapez « démo » dans la recherche). Au tout premier lancement, quand €scarcell est encore vide, il est proposé d'emblée. Les livrets, lignes, cours et sociétés sont **fictifs** (« Démo Industrie SA »…). Un bandeau jaune le rappelle en haut de la fenêtre ; **Quitter la démo** vous ramène à vos données.
+- Votre base réelle n'est pas ouverte pendant la démo : rien de ce que vous faites en démo ne la touche.
+- La démo repart de zéro à chaque fois : vos modifications y sont perdues en la quittant.
+- Pas de connexion à Internet en démo (cours, liste Euronext, nouvelles versions), et ni sauvegarde ni restauration.
+
 **Échap** ferme seulement la fenêtre du dessus : la recherche, puis le graphique agrandi, puis la fiche, puis le menu.
 
 **Thème** : clair, sombre, ou celui de Windows (par défaut), dans **Paramètres**. Le changement est immédiat.

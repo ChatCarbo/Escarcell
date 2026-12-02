@@ -245,7 +245,7 @@ async fn actualiser_dividendes(etat: &Etat, symbole: &str, forcer: bool) -> Resu
     if !forcer && recent.is_some_and(|maj| (0..86_400).contains(&(maintenant() - maj))) {
         return Ok(());
     }
-    let infos = dividendes(&etat.http, symbole).await?;
+    let infos = dividendes(etat.reseau()?, symbole).await?;
     let mut db = etat.db();
     db.remplacer_dividendes(symbole, &infos.versements).map_err(err)?;
     db.definir_infos_titre(symbole, infos.cours_un_an_micro, maintenant()).map_err(err)?;
@@ -307,7 +307,7 @@ pub async fn ajouter_position(etat: State<'_, Etat>, saisie: SaisieLigne) -> Res
     // Résolution du symbole : on cherche l'ISIN ou le mnémonique ; à défaut, on garde la saisie telle quelle.
     let (symbole, nom_trouve) = match saisie.symbole.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
         Some(s) => (s, None),
-        None => match rechercher(&etat.http, &id).await {
+        None => match async { rechercher(etat.reseau()?, &id).await }.await {
             Ok(Some((s, n))) => (s, n),
             _ if !id.contains('.') && isin.is_none() => (format!("{id}.PA"), None),
             _ => (id.clone(), None),
@@ -320,7 +320,7 @@ pub async fn ajouter_position(etat: State<'_, Etat>, saisie: SaisieLigne) -> Res
         saisie.nom.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).or(nom_trouve).unwrap_or_else(|| id.clone());
 
     // Le cours est facultatif : la ligne est gardée même si Yahoo ne répond pas.
-    let cotation = coter(&etat.http, &symbole).await.ok();
+    let cotation = async { coter(etat.reseau()?, &symbole).await }.await.ok();
     if let Some(c) = &cotation {
         if c.devise != "EUR" {
             return Err(format!(
@@ -403,12 +403,13 @@ pub struct Actualisation {
 #[tauri::command]
 pub async fn actualiser_cours(etat: State<'_, Etat>, enveloppe: Option<String>) -> Resultat<Actualisation> {
     let env = Enveloppe::lire(enveloppe.as_deref())?;
+    let http = etat.reseau()?; // mode démo : cours fictifs, rien à actualiser
     let mut symboles: Vec<String> = etat.db().toutes_positions().map_err(err)?.into_iter().map(|p| p.symbole).collect();
     symboles.sort();
     symboles.dedup();
     let mut erreurs = Vec::new();
     for s in symboles {
-        match coter(&etat.http, &s).await {
+        match coter(http, &s).await {
             Ok(c) if c.devise != "EUR" => {
                 erreurs.push(format!("{s} : coté en {}, €scarcell ne gère que les titres cotés en euros", c.devise));
             }
@@ -426,7 +427,7 @@ pub async fn actualiser_cours(etat: State<'_, Etat>, enveloppe: Option<String>) 
         let profil = etat.db().profil(&s).map_err(err)?;
         let a_jour = matches!(&profil, Some(p) if p.type_.is_some() && maintenant() - p.maj <= 30 * 86_400);
         if !a_jour {
-            if let Ok(Some((type_, secteur))) = crate::cours::profil(&etat.http, &s).await {
+            if let Ok(Some((type_, secteur))) = crate::cours::profil(http, &s).await {
                 let _ = etat.db().enregistrer_profil(&s, &type_, secteur.as_deref(), maintenant());
             }
         }
@@ -525,7 +526,7 @@ pub async fn chercher_titres(etat: State<'_, Etat>, requete: String) -> Resultat
     }
     let q = requete.to_uppercase();
     let isin = est_isin(&q).then(|| q.clone());
-    Ok(rechercher_titres(&etat.http, requete)
+    Ok(rechercher_titres(etat.reseau()?, requete)
         .await?
         .into_iter()
         .map(|t| TitreDto {
@@ -618,7 +619,12 @@ pub async fn analyse_titre(
         "2y" => ("5y", 504),
         _ => ("5y", 1_260),
     };
-    let mut b = historique(&etat.http, &symbole, if hebdo { "10y" } else { telecharge }).await?;
+    // Mode démo : cours fictifs régénérés à partir de la graine, sans réseau.
+    let fictifs = if etat.en_demo() { Some(crate::demo::bougies(&etat.db(), &symbole)?) } else { None };
+    let mut b = match fictifs {
+        Some(b) => b,
+        None => historique(etat.reseau()?, &symbole, if hebdo { "10y" } else { telecharge }).await?,
+    };
     if hebdo {
         b = escarcell_core::chandeliers::hebdomadaire(&b);
         seances /= 5;

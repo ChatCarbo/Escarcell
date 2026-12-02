@@ -519,7 +519,26 @@ pub struct DernierCours {
 
 pub struct Store {
     conn: Connection,
+    /// Base du mode démo (0.6.5) : données fictives, jetables.
+    demo: bool,
 }
+
+/// Hors du mode démo, les identifiants réservés à la démo (ISIN `ZZDEMO…`) sont refusés à l'écriture. Déclencheurs
+/// temporaires : propres à la connexion, ils ne modifient pas le fichier (aucune migration).
+const REFUS_DEMO: &str = "
+CREATE TEMP TRIGGER IF NOT EXISTS refus_demo_positions BEFORE INSERT ON main.positions
+  WHEN NEW.isin LIKE 'ZZDEMO%' BEGIN SELECT RAISE(ABORT, 'identifiant réservé au mode démo'); END;
+CREATE TEMP TRIGGER IF NOT EXISTS refus_demo_positions_maj BEFORE UPDATE OF isin ON main.positions
+  WHEN NEW.isin LIKE 'ZZDEMO%' BEGIN SELECT RAISE(ABORT, 'identifiant réservé au mode démo'); END;
+CREATE TEMP TRIGGER IF NOT EXISTS refus_demo_operations BEFORE INSERT ON main.operations
+  WHEN NEW.isin LIKE 'ZZDEMO%' BEGIN SELECT RAISE(ABORT, 'identifiant réservé au mode démo'); END;
+CREATE TEMP TRIGGER IF NOT EXISTS refus_demo_instruments BEFORE INSERT ON main.instruments
+  WHEN NEW.isin LIKE 'ZZDEMO%' BEGIN SELECT RAISE(ABORT, 'identifiant réservé au mode démo'); END;
+CREATE TEMP TRIGGER IF NOT EXISTS refus_demo_surveillance BEFORE INSERT ON main.surveillance
+  WHEN NEW.isin LIKE 'ZZDEMO%' BEGIN SELECT RAISE(ABORT, 'identifiant réservé au mode démo'); END;
+CREATE TEMP TRIGGER IF NOT EXISTS refus_demo_fondamentaux BEFORE INSERT ON main.fondamentaux
+  WHEN NEW.isin LIKE 'ZZDEMO%' BEGIN SELECT RAISE(ABORT, 'identifiant réservé au mode démo'); END;
+";
 
 impl Store {
     /// Ouvre la base et applique les migrations en attente. Avant de migrer une base existante, une copie
@@ -541,19 +560,41 @@ impl Store {
             conn.execute("VACUUM INTO ?1", [copie.to_string_lossy().into_owned()])?;
             crate::reglages::garder_les_dernieres(&dossier, "escarcell-avant-migration-");
         }
-        Self::initialiser(conn)
+        Self::initialiser(conn, false)
+    }
+
+    /// Crée la base du mode démo, toujours neuve : un fichier précédent (et ses fichiers WAL) est supprimé.
+    pub fn creer_demo(chemin: &Path) -> Result<Self, StoreError> {
+        for suffixe in ["", "-wal", "-shm"] {
+            let f = std::path::PathBuf::from(format!("{}{suffixe}", chemin.display()));
+            let _ = std::fs::remove_file(f);
+        }
+        Self::initialiser(Connection::open(chemin)?, true)
+    }
+
+    /// Base du mode démo ?
+    pub fn est_demo(&self) -> bool {
+        self.demo
     }
 
     #[cfg(test)]
     pub fn en_memoire() -> Result<Self, StoreError> {
-        Self::initialiser(Connection::open_in_memory()?)
+        Self::initialiser(Connection::open_in_memory()?, false)
     }
 
-    fn initialiser(conn: Connection) -> Result<Self, StoreError> {
+    #[cfg(test)]
+    pub fn en_memoire_demo() -> Result<Self, StoreError> {
+        Self::initialiser(Connection::open_in_memory()?, true)
+    }
+
+    fn initialiser(conn: Connection, demo: bool) -> Result<Self, StoreError> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
-        let mut s = Self { conn };
+        let mut s = Self { conn, demo };
         s.migrer()?;
+        if !demo {
+            s.conn.execute_batch(REFUS_DEMO)?;
+        }
         Ok(s)
     }
 
@@ -1715,7 +1756,7 @@ mod tests {
              INSERT INTO dividendes VALUES ('NVDA', '2026-09-01', 10000), ('MC.PA', '2026-04-28', 7500000);",
         )
         .unwrap();
-        let s = Store::initialiser(conn).unwrap();
+        let s = Store::initialiser(conn, false).unwrap();
         let lignes = s.positions("PEA").unwrap();
         assert_eq!(lignes.len(), 1);
         assert_eq!(lignes[0].symbole, "MC.PA");

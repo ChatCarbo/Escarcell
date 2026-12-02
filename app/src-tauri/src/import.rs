@@ -879,7 +879,7 @@ pub async fn importer(
     // l'ISIN sert de symbole et le cours peut être saisi à la main.
     let mut symboles = HashMap::new();
     for isin in a_resoudre.into_iter().take(200) {
-        if let Ok(Some((s, n))) = crate::cours::rechercher(&etat.http, &isin).await {
+        if let Ok(Some((s, n))) = async { crate::cours::rechercher(etat.reseau()?, &isin).await }.await {
             if crate::cours::symbole_valide(&s) {
                 symboles.insert(isin, (s, n));
             }

@@ -418,20 +418,21 @@ pub async fn fiche_valeur(etat: State<'_, Etat>, isin: String, actualiser: Optio
             .map(|p| p.symbole);
         (detenue.or_else(|| symbole_reference(&cot)), a_recuperer(&db, &isin, jour, actualiser == Some(true))?)
     };
-    let direct = match &symbole {
-        Some(s) => crate::cours::coter(&etat.http, s).await.ok().map(|c| CoursDto {
+    // Mode démo : aucun appel réseau ; le cours enregistré et les données déjà présentes sont affichés.
+    let http = etat.reseau().ok();
+    let direct = match (&symbole, http) {
+        (Some(s), Some(http)) => crate::cours::coter(http, s).await.ok().map(|c| CoursDto {
             cours_micro: c.cours_micro,
             devise: c.devise,
             horodatage: c.horodatage,
             source: c.source.to_string(),
         }),
-        None => None,
+        _ => None,
     };
-    let (series, profil_yahoo) = match (&symbole, recuperer) {
-        (Some(s), true) => (
-            Some(recuperer_series(&etat.http, s, jour).await),
-            crate::cours::secteur_industrie(&etat.http, s).await.ok().flatten(),
-        ),
+    let (series, profil_yahoo) = match (&symbole, recuperer, http) {
+        (Some(s), true, Some(http)) => {
+            (Some(recuperer_series(http, s, jour).await), crate::cours::secteur_industrie(http, s).await.ok().flatten())
+        }
         _ => (None, None),
     };
     let db = etat.db();

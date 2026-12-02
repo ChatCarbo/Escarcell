@@ -1,4 +1,5 @@
 <script>
+  import { demo, entrerDemo, quitterDemo } from '../lib/demo.svelte.js';
   import { onMount } from 'svelte';
   import { api } from '../lib/api.js';
   import { pct, pctVersMicro } from '../lib/format.js';
@@ -81,6 +82,18 @@
 
 <header class="entete"><h1>Paramètres</h1></header>
 {#if message}<p class="message {message.classe}">{message.texte}</p>{/if}
+
+<section class="carte">
+  <h3>Mode démo</h3>
+  <p>Découvrez €scarcell avec des données fictives : livrets, PEA, PEA-PME, cours et sociétés inventés. Votre base réelle
+    n'est pas ouverte pendant la démo ; la démo est recréée à chaque entrée, et vos modifications y sont perdues en la quittant.</p>
+  {#if demo.actif}
+    <div class="actions"><button onclick={quitterDemo} disabled={demo.enCours}>Quitter la démo</button>
+      <button onclick={entrerDemo} disabled={demo.enCours}>Recommencer la démo</button></div>
+  {:else}
+    <button onclick={entrerDemo} disabled={demo.enCours}>{demo.enCours ? 'Préparation…' : 'Découvrir avec des données fictives'}</button>
+  {/if}
+</section>
 
 <section class="carte">
   <h3>Thème</h3>

@@ -14,6 +14,7 @@ Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaqu
 - Correction : les boutons de fin de ligne (Modifier, Cours, ✕) déformaient la dernière colonne des tableaux.
 - **Recherche partout (Ctrl + K)** : pages, lignes détenues, livrets, valeurs Euronext déjà téléchargées et actions rapides (actualiser les cours, faire une sauvegarde, basculer le thème), au clavier ; sans connexion.
 - Correction : Échap ne ferme plus que la fenêtre du dessus (il fermait aussi la fiche d'une valeur).
+- **Mode démo** : données fictives (livrets, PEA, PEA-PME, cours, sociétés) dans une base à part, recréée à chaque fois ; votre base reste fermée pendant la démo. Proposé au premier lancement, dans Paramètres et dans la recherche. Sans connexion, sans sauvegarde ni restauration.
 
 ## 0.6.0 — 02/12/2026
 

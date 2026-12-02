@@ -1,4 +1,5 @@
 <script>
+  import { demo, INDISPONIBLE } from '../lib/demo.svelte.js';
   import { tableauPrioritaire } from '../lib/tableauPrioritaire.js';
   import { onMount } from 'svelte';
   import { open } from '@tauri-apps/plugin-dialog';
@@ -173,7 +174,7 @@
       télécharge sur live.euronext.com quand vous le demandez, sans transmettre aucune donnée personnelle.
     </p>
     <div class="actions">
-      <button class="principal" onclick={telecharger} disabled={enCours}>{enCours ? 'Téléchargement…' : 'Télécharger la liste'}</button>
+      <button class="principal" onclick={telecharger} disabled={enCours || demo.actif} title={demo.actif ? INDISPONIBLE : undefined}>{enCours ? 'Téléchargement…' : 'Télécharger la liste'}</button>
       <button onclick={importer} disabled={enCours}>Importer un fichier…</button>
     </div>
     <p class="petit discret">
@@ -185,7 +186,7 @@
   {#if etat.a_mettre_a_jour}
     <p class="message attention">
       La liste des valeurs date du {dateFr(etat.importe_le)}, il y a plus de 30 jours.
-      <button class="lien" onclick={telecharger} disabled={enCours}>La mettre à jour</button>
+      <button class="lien" onclick={telecharger} disabled={enCours || demo.actif} title={demo.actif ? INDISPONIBLE : undefined}>La mettre à jour</button>
     </p>
   {/if}
   <div class="carte">
@@ -245,7 +246,7 @@
 
   <p class="petit discret pied-referentiel">
     {etat.nombre} valeurs. Source : Euronext{#if etat.date_fichier}, liste du {dateFr(etat.date_fichier)}{/if}{#if etat.importe_le}, importée le {dateFr(etat.importe_le)}{/if}.
-    <button class="lien" onclick={telecharger} disabled={enCours}>{enCours ? 'Téléchargement…' : 'Mettre à jour'}</button>
+    <button class="lien" onclick={telecharger} disabled={enCours || demo.actif} title={demo.actif ? INDISPONIBLE : undefined}>{enCours ? 'Téléchargement…' : 'Mettre à jour'}</button>
     <button class="lien" onclick={importer} disabled={enCours}>Importer un fichier…</button>
     <br />
     PEA-PME : {#if etat.pme_nombre}{etat.pme_nombre} sociétés déclarées éligibles, liste importée le {dateFr(etat.pme_importee_le)}.{:else}liste des sociétés déclarées éligibles non importée.{/if}

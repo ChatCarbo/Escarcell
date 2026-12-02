@@ -26,10 +26,10 @@ pub const PLAFOND_PEA: Money = Money::from_cents(15_000_000);
 const METHODE: &str = "precaution.methode";
 const MONTANT: &str = "precaution.montant_cents";
 const NB_MOIS: &str = "precaution.mois";
-const VERSEMENTS_PEA: &str = "pea.versements_cents";
-const OUVERTURE_PEA: &str = "pea.ouverture";
-const VERSEMENTS_PME: &str = "pea_pme.versements_cents";
-const OUVERTURE_PME: &str = "pea_pme.ouverture";
+pub(crate) const VERSEMENTS_PEA: &str = "pea.versements_cents";
+pub(crate) const OUVERTURE_PEA: &str = "pea.ouverture";
+pub(crate) const VERSEMENTS_PME: &str = "pea_pme.versements_cents";
+pub(crate) const OUVERTURE_PME: &str = "pea_pme.ouverture";
 /// Plafond des versements du PEA et du PEA-PME ensemble.
 pub const PLAFOND_CUMUL: Money = Money::from_cents(22_500_000);
 const SEUIL_ETF: &str = "diversification.part_etf_large_micro";

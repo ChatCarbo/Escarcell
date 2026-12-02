@@ -379,7 +379,7 @@ async fn resoudre(
         if let Some(s) = &p.symbole {
             r.symbole = Some(s.clone());
         } else if let Some(Ok(Some((s, n)))) = match &p.isin {
-            Some(i) => Some(rechercher(&etat.http, i).await),
+            Some(i) => Some(async { rechercher(etat.reseau()?, i).await }.await),
             None => None,
         } {
             if symbole_valide(&s) {
@@ -389,7 +389,7 @@ async fn resoudre(
         }
         if r.symbole.is_none() {
             if let Some(s) = symbole_mnemonique(p).filter(|s| symbole_valide(s)) {
-                if let Ok(c) = coter(&etat.http, &s).await {
+                if let Ok(c) = async { coter(etat.reseau()?, &s).await }.await {
                     r.devise = Some(c.devise.clone());
                     r.symbole = Some(s);
                 }
@@ -398,7 +398,7 @@ async fn resoudre(
         if r.symbole.is_none() {
             let nom = p.nom.as_deref().map(nom_de_recherche).unwrap_or_default();
             if !nom.is_empty() {
-                if let Ok(Some((s, n))) = rechercher(&etat.http, &nom).await {
+                if let Ok(Some((s, n))) = async { rechercher(etat.reseau()?, &nom).await }.await {
                     if symbole_valide(&s) {
                         r.symbole = Some(s);
                         r.nom = n;
@@ -408,7 +408,7 @@ async fn resoudre(
             }
         }
         if let (Some(s), None) = (&r.symbole, &r.devise) {
-            if let Ok(c) = coter(&etat.http, s).await {
+            if let Ok(c) = async { coter(etat.reseau()?, s).await }.await {
                 r.devise = Some(c.devise.clone());
             }
         }

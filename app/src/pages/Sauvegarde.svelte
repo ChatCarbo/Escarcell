@@ -1,4 +1,5 @@
 <script>
+  import { demo, INDISPONIBLE } from '../lib/demo.svelte.js';
   // Sauvegarde, restauration et effacement des données (0.6.5 : page à part, sortie des Paramètres).
   import { onMount } from 'svelte';
   import { open, save } from '@tauri-apps/plugin-dialog';
@@ -123,6 +124,7 @@
 </script>
 
 <header class="entete"><h1>Sauvegarde</h1></header>
+{#if demo.actif}<p class="message attention">{INDISPONIBLE} : la sauvegarde et la restauration sont désactivées, pour qu'une sauvegarde de la démo ne remplace jamais une vraie sauvegarde.</p>{/if}
 {#if message}<p class="message {message.classe}">{message.texte}</p>{/if}
 
 <section class="carte">
@@ -144,11 +146,11 @@
     <label class="case"><input type="checkbox" bind:checked={compris} /> J'ai compris qu'un mot de passe oublié rend la sauvegarde illisible.</label>
   </div>
   <div class="actions">
-    <button class="principal" onclick={sauvegarderChiffre} disabled={!mdpValide || enCours}>{enCours ? 'Chiffrement…' : 'Sauvegarder (chiffré)…'}</button>
+    <button class="principal" onclick={sauvegarderChiffre} disabled={!mdpValide || enCours || demo.actif} title={demo.actif ? INDISPONIBLE : undefined}>{enCours ? 'Chiffrement…' : 'Sauvegarder (chiffré)…'}</button>
   </div>
   <p class="discret petit">
     Chiffrement XChaCha20-Poly1305, clé dérivée du mot de passe par Argon2id. Sauvegarde non chiffrée (fichier .db lisible par tous) :
-    <button class="discret" onclick={sauvegarder}>enregistrer une copie non chiffrée…</button>
+    <button class="discret" onclick={sauvegarder} disabled={demo.actif} title={demo.actif ? INDISPONIBLE : undefined}>enregistrer une copie non chiffrée…</button>
   </p>
   <p class="discret petit">Fichier de données actuel : {emplacement}</p>
 </section>
@@ -183,7 +185,7 @@
       <button onclick={() => (restauration = null)}>Annuler</button>
     {/if}
   {:else}
-    <button onclick={choisirRestauration}>Choisir une sauvegarde…</button>
+    <button onclick={choisirRestauration} disabled={demo.actif} title={demo.actif ? INDISPONIBLE : undefined}>Choisir une sauvegarde…</button>
   {/if}
 </section>
 

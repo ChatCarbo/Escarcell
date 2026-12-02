@@ -220,7 +220,7 @@ async fn telecharger_liste(http: &reqwest::Client) -> Resultat<String> {
 /// Lancé seulement à la demande de l'utilisateur ; aucune donnée personnelle n'est transmise.
 #[tauri::command]
 pub async fn telecharger_referentiel(etat_app: State<'_, Etat>) -> Resultat<BilanDto> {
-    let texte = telecharger_liste(&etat_app.http).await?;
+    let texte = telecharger_liste(etat_app.reseau()?).await?;
     let texte = texte.strip_prefix('\u{feff}').unwrap_or(&texte).to_string();
     let mut db = etat_app.db();
     importer(&mut db, &texte, aujourd_hui(), |db| {

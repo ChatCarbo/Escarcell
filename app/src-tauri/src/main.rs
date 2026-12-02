@@ -5,6 +5,7 @@ mod calendrier;
 mod chiffrement;
 mod commands;
 mod cours;
+mod demo;
 mod enveloppe;
 mod fiche;
 mod import;
@@ -31,7 +32,10 @@ use tauri::Manager;
 /// État partagé entre les commandes.
 pub struct Etat {
     db: Mutex<store::Store>,
-    pub http: reqwest::Client,
+    /// Client HTTP : jamais utilisé directement, mais par `reseau()`, qui refuse en mode démo.
+    http: reqwest::Client,
+    /// Mode démo (0.6.5) : la base ouverte est la base de démo.
+    demo: std::sync::atomic::AtomicBool,
     pub chemin_db: std::path::PathBuf,
     /// Index de la recherche globale (Ctrl + K), gardé entre deux frappes.
     pub recherche: recherche::CacheRecherche,
@@ -43,6 +47,28 @@ impl Etat {
     /// et la base reste cohérente. Sans cela, toutes les commandes suivantes échoueraient.
     pub fn db(&self) -> MutexGuard<'_, store::Store> {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Base ouverte (réelle ou de démo), pour l'échanger à l'entrée et à la sortie du mode démo.
+    pub fn base(&self) -> &Mutex<store::Store> {
+        &self.db
+    }
+
+    pub fn en_demo(&self) -> bool {
+        self.demo.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn marquer_demo(&self, actif: bool) {
+        self.demo.store(actif, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Accès au réseau : refusé en mode démo, où tout est local et fictif.
+    pub fn reseau(&self) -> Result<&reqwest::Client, String> {
+        if self.en_demo() {
+            Err(demo::INDISPONIBLE.into())
+        } else {
+            Ok(&self.http)
+        }
     }
 }
 
@@ -62,7 +88,13 @@ fn main() {
                 .user_agent(cours::USER_AGENT)
                 .timeout(std::time::Duration::from_secs(10))
                 .build()?;
-            app.manage(Etat { db: Mutex::new(db), http, chemin_db, recherche: Mutex::new(None) });
+            app.manage(Etat {
+                db: Mutex::new(db),
+                http,
+                chemin_db,
+                recherche: Mutex::new(None),
+                demo: std::sync::atomic::AtomicBool::new(false),
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -150,6 +182,9 @@ fn main() {
             interface::preferences_interface,
             interface::definir_preference_interface,
             recherche::recherche_globale,
+            demo::etat_demo,
+            demo::entrer_demo,
+            demo::quitter_demo,
             synthese::corriger_titre,
             calendrier::enregistrer_dividende,
             calendrier::ignorer_dividende,
