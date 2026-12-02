@@ -587,10 +587,20 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | ~~0.4 : calcul de performance (TRI, TWR)~~ | **Supprimé** (26/11/2026) : il demande l'historique daté des versements et des achats, que les exports de portefeuille ne donnent pas. À reprendre avec l'import d'historique des courtiers | Supprimé |
 | ~~0.4 : évolution du patrimoine et frais~~ | **Reporté** (27/11/2026) : sans historique d'achats, seule la courbe des livrets aurait été possible. Fait en 0.5 avec les relevés de valeur du PEA (§3.2). **Analyse technique gelée** : aucun nouvel indicateur | Reporté |
 | **0.5.0** | PEA-PME (plafond partagé de 225 000 €, jauge, page dédiée, import ; §5.11) ; évolution du patrimoine (§3.2) | Publiée |
-| 0.6 | Dans l'ordre : référentiel des valeurs Euronext (recherche locale, éligibilité indicative) ; fiche action et fondamentaux ; critères personnels, liste de surveillance, simulation d'achat et plan de versements ; graphiques en version légère (tracés, aimantation OHLC, PRU superposé), en dernier | En cours : référentiel, recherche et éligibilité faits ; fiche d'une valeur, fondamentaux (Yahoo et saisie) et ratios faits ; critères personnels et suivi, simulation d'un achat faite ; plan de versements en pause (retiré de l'interface) ; outils de tracé faits |
-| 0.7 à 0.9 | Batteries de tests ; PER (TMI, intérêt de défiscaliser, montant à verser) en 0.8 | — |
-| **1.0** | Version Android et tutoriel | — |
-| V2 | Fichier JSON signé des paramètres réglementaires, assurance-vie, graphiques complets | — |
+| 0.6 | Référentiel des valeurs Euronext (recherche locale, éligibilité indicative) ; fiche action et fondamentaux ; critères personnels, liste de surveillance, simulation d'achat ; graphiques en version légère (tracés, aimantation OHLC, PRU superposé) | Terminée (plan de versements en pause, retiré de l'interface) |
+| **0.6.5** | Fondations de l'interface : menu latéral fixe et regroupé, thèmes jour et nuit, mise en page adaptée aux petits écrans, graphique agrandi pour tracer (PC), recherche globale Ctrl + K, mode démo. Spécification : `docs/specifications/specifications-0.6.5.md` | Développée, en recette |
+| 0.7 | Version Linux ; batteries de tests ; sauvegarde chiffrée automatique vers un dossier choisi, avec points de restauration | — |
+| 0.7.5 | Tableau de bord unifié (patrimoine, investi, variation du jour, toutes les positions, répartition par pays, secteur et entreprise, comparaison aux indices et à l'inflation) | — |
+| 0.8 | PER (TMI, intérêt de défiscaliser, montant à verser) ; page Fiscalité (PEA et PER) ; Google Finance en secours de Yahoo | — |
+| 0.8.5 | Android en alpha (consultation et saisie, synchronisation par le fichier chiffré) | — |
+| 0.9 | Historique (transactions, bilan annuel, frais, heatmap) ; projection des dividendes ; batteries de tests | — |
+| 0.9.5 | Imports Finary, Portfolio Performance et tableurs ; guide intégré et visite guidée | — |
+| **1.0** | Android stable, présentation publique | — |
+| 1.5 | Assurance-vie, PEE et PERCOL, livrets bancaires et comptes à terme, fichier JSON des paramètres réglementaires | — |
+| 1.x | Immobilier et crédits, SCPI, crowdfunding et non coté, or | — |
+| V2 (2.0) | Patrimoine complet, graphiques complets, synchronisation entre appareils | — |
+
+**Charte** (détail dans `docs/specifications/feuille-de-route.md`) : local et discret, exact, transparent, des faits et jamais de conseil, simple (pas de notifications), respectueux des sources, sûr, **euro uniquement** (ni CTO, ni devises, ni cryptos).
 
 ---
 
