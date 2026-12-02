@@ -1,4 +1,5 @@
 <script>
+  import { tableauPrioritaire } from '../lib/tableauPrioritaire.js';
   import { exporterCsv, eurosCsv } from '../lib/export.js';
   import { onMount } from 'svelte';
   import { api } from '../lib/api.js';
@@ -316,7 +317,8 @@
     {#each detenus as l (l.type)}
       {#if l.operations.length}
         <h4>{l.nom}</h4>
-        <table>
+        <div class="defilement"><table use:tableauPrioritaire>
+          <thead><tr><th>Date</th><th data-priorite="2">Opération</th><th class="nombre">Montant</th><th></th></tr></thead>
           <tbody>
             {#each l.operations as o (o.id)}
               <tr>
@@ -327,7 +329,7 @@
               </tr>
             {/each}
           </tbody>
-        </table>
+        </table></div>
       {/if}
     {/each}
   </section>

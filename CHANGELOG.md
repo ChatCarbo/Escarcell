@@ -9,6 +9,9 @@ Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaqu
 - **Thèmes clair et sombre**, ou celui de Windows (par défaut), dans Paramètres.
 - Répartition, calendrier des dividendes, simulation d'un retrait et évolution du patrimoine ont leur propre page ; le tableau de bord garde la courbe d'évolution.
 - Sauvegarde, restauration et effacement passent sur la page Sauvegarde ; version et nouvelles versions dans Aide et à propos.
+- **Petits écrans** : €scarcell reste utilisable dans une fenêtre de 360 pixels de large ; cartes sur 2 puis 1 colonne, formulaires sur une colonne, grandes zones à toucher. Les grands tableaux n'affichent que leurs colonnes principales : toucher une ligne déplie les autres.
+- **Graphique agrandi** : « Agrandir et tracer » ouvre la courbe en plein écran avec les outils de tracé à gauche ; dans la fiche, les tracés sont affichés sans outils. Échap annule la pose, puis referme.
+- Correction : les boutons de fin de ligne (Modifier, Cours, ✕) déformaient la dernière colonne des tableaux.
 
 ## 0.6.0 — 02/12/2026
 

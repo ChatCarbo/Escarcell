@@ -10,6 +10,7 @@
   import FicheValeur from '../lib/FicheValeur.svelte';
   import Icone from '../lib/Icone.svelte';
   import { aller } from '../lib/navigation.svelte.js';
+  import { tableauPrioritaire } from '../lib/tableauPrioritaire.js';
 
   // Enveloppe affichée : 'PEA' ou 'PEA_PME' (même moteur, lignes séparées).
   let { enveloppe = 'PEA' } = $props();
@@ -336,11 +337,11 @@
     {#if pf.lignes.length === 0}
       <p class="vide">Ajoutez votre première ligne ci-dessous.</p>
     {:else}
-      <table>
+      <div class="defilement"><table use:tableauPrioritaire>
         <thead>
           <tr>
-            <th>Titre</th><th class="nombre">Quantité</th><th class="nombre">PRU (€)</th><th class="nombre">Cours</th>
-            <th class="nombre">Valeur</th><th class="nombre">+/− value</th><th class="nombre">1 an</th><th class="nombre" title="Dividendes bruts des 12 derniers mois / cours actuel">Rend.</th><th></th>
+            <th>Titre</th><th class="nombre" data-priorite="2">Quantité</th><th class="nombre" data-priorite="2">PRU (€)</th><th class="nombre" data-priorite="2">Cours</th>
+            <th class="nombre">Valeur</th><th class="nombre">+/− value</th><th class="nombre" data-priorite="3">1 an</th><th class="nombre" data-priorite="3" title="Dividendes bruts des 12 derniers mois / cours actuel">Rend.</th><th data-priorite="2"></th>
           </tr>
         </thead>
         <tbody>
@@ -395,7 +396,7 @@
             </tr>
           {/each}
         </tbody>
-      </table>
+      </table></div>
     {/if}
 
     <form class="ajout" onsubmit={ajouter}>

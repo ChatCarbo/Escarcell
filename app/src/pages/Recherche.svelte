@@ -1,4 +1,5 @@
 <script>
+  import { tableauPrioritaire } from '../lib/tableauPrioritaire.js';
   import { onMount } from 'svelte';
   import { open } from '@tauri-apps/plugin-dialog';
   import { api } from '../lib/api.js';
@@ -187,9 +188,9 @@
     </label>
 
     {#if resultats.length}
-      <table class="tableau-recherche">
+      <div class="defilement"><table class="tableau-recherche" use:tableauPrioritaire>
         <thead>
-          <tr><th>Valeur</th><th>Mnémonique</th><th>Place</th><th>ISIN</th><th>PEA</th><th>PEA-PME</th><th></th></tr>
+          <tr><th>Valeur</th><th data-priorite="2">Mnémonique</th><th data-priorite="3">Place</th><th data-priorite="3">ISIN</th><th>PEA</th><th data-priorite="2">PEA-PME</th><th data-priorite="2"></th></tr>
         </thead>
         <tbody>
           {#each resultats as v (v.isin + v.mic)}
@@ -222,7 +223,7 @@
             </tr>
           {/each}
         </tbody>
-      </table>
+      </table></div>
       <p class="petit discret">
         PEA : « probable » quand le pays de l'ISIN est dans l'Espace économique européen et que la société n'est pas une
         foncière SIIC. Le pays de l'ISIN n'est pas forcément celui du siège social : vérifiez auprès de votre courtier.

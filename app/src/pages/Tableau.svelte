@@ -7,6 +7,7 @@
   import MonEpargne from '../lib/MonEpargne.svelte';
   import EvolutionPatrimoine from '../lib/EvolutionPatrimoine.svelte';
   import { affichage } from '../lib/affichage.svelte.js';
+  import { tableauPrioritaire } from '../lib/tableauPrioritaire.js';
 
   let tdb = $state(null);
   let erreur = $state('');
@@ -115,8 +116,8 @@
     {#if tdb.comptes.length === 0}
       <p class="vide">Aucun compte. Commencez par la page Livrets ou PEA.</p>
     {:else}
-      <table>
-        <thead><tr><th>Compte</th><th>Type</th><th class="nombre">Valeur</th><th class="nombre">Intérêts estimés / PV latente</th></tr></thead>
+      <div class="defilement"><table use:tableauPrioritaire>
+        <thead><tr><th>Compte</th><th data-priorite="3">Type</th><th class="nombre">Valeur</th><th class="nombre" data-priorite="2">Intérêts estimés / PV latente</th></tr></thead>
         <tbody>
           {#each tdb.comptes as c (`${c.type}-${c.id}`)}
             <tr>
@@ -127,7 +128,7 @@
             </tr>
           {/each}
         </tbody>
-      </table>
+      </table></div>
     {/if}
   </section>
 

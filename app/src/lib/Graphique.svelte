@@ -2,11 +2,31 @@
   import { api } from './api.js';
   import { exporterImage, nomFichier } from './export.js';
   import { COULEURS_TRACE } from './theme.svelte.js';
+  import { plateforme } from './plateforme.js';
 
   /** pru : prix de revient en millionièmes d'euro, pour tracer la ligne d'achat (facultatif) ;
    *  cle : ISIN de préférence (sinon symbole), clé des tracés enregistrés ;
-   *  outilsTrace : outils de tracé affichés (page Analyse des actions seulement). */
+   *  outilsTrace : tracés de cette valeur affichés (fiche ouverte depuis Analyse des actions). Depuis la 0.6.5, la
+   *  barre d'outils n'existe que dans le graphique agrandi, et seulement sur PC (plateforme.outilsTrace) ; dans la
+   *  fiche, et sur Android, les tracés sont affichés en lecture seule. */
   let { symbole, nom, pru = null, cle = null, outilsTrace = false } = $props();
+
+  // Graphique agrandi : toute la fenêtre ; la période, l'unité de temps, le PRU et les tracés sont conservés,
+  // puisque c'est le même graphique.
+  let agrandi = $state(false);
+  const outilsActifs = $derived(outilsTrace && agrandi && plateforme.outilsTrace);
+  let boutonAgrandir = $state(null);
+  let boutonReduire = $state(null);
+
+  function agrandir() {
+    agrandi = true;
+    queueMicrotask(() => boutonReduire?.focus());
+  }
+  function reduire() {
+    choisirOutil('curseur');
+    agrandi = false;
+    queueMicrotask(() => boutonAgrandir?.focus());
+  }
   const cleTraces = $derived(cle || symbole);
   const monnaie = '€';
   let racine = $state(null);
@@ -295,10 +315,19 @@
   }
   const traceSelectionnee = $derived(traces.find((t) => t.id === selection));
 
+  // Échap dans le graphique agrandi : annule d'abord la pose (ou la sélection), puis ferme le graphique agrandi.
+  // Écouté en phase de capture et arrêté ici : il ne ferme pas la fiche en dessous.
+  function echap(ev) {
+    if (!agrandi || ev.key !== 'Escape') return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (outil !== 'curseur' || premierPoint || selection !== null) choisirOutil('curseur');
+    else reduire();
+  }
+
   function clavier(ev) {
-    if (!outilsTrace || !a || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    if (!outilsActifs || !a || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
     const k = ev.key.toLowerCase();
-    if (k === 'escape') return choisirOutil('curseur');
     if ((ev.key === 'Delete' || ev.key === 'Backspace') && selection !== null) return supprimerSelection();
     const o = { h: 'hline', t: 'trendline', f: 'fib', r: 'rect' }[k];
     if (o) choisirOutil(o);
@@ -310,8 +339,25 @@
 
 </script>
 
-<svelte:window onkeydown={clavier} />
-<section class="carte graphique" bind:this={racine}>
+<svelte:window onkeydown={clavier} onkeydowncapture={echap} />
+<section class="carte graphique" class:agrandi bind:this={racine} role={agrandi ? 'dialog' : undefined} aria-modal={agrandi ? 'true' : undefined}
+  aria-label={agrandi ? `Graphique agrandi : ${nom}` : undefined}>
+  {#if outilsActifs}
+  <div class="barre-outils-trace" role="toolbar" aria-label="Outils de tracé">
+    {#each OUTILS as [o, l, k] (o)}<button type="button" class="outil" class:actif={outil === o} aria-pressed={outil === o} title="{l} ({k})" onclick={() => choisirOutil(o)}>{l}</button>{/each}
+    <label class="case" title="Raccourci : M"><input type="checkbox" bind:checked={aimant} /> Aimant OHLC</label>
+    <label class="case"><input type="checkbox" bind:checked={tracesVisibles} /> Afficher les tracés</label>
+    {#if traceSelectionnee}
+      <span class="style-trace">
+        {#each COULEURS as c (c)}<button type="button" class="pastille-couleur" class:actif={traceSelectionnee.couleur === c} style:background={c} aria-label="Couleur {c}" onclick={() => styler(c, traceSelectionnee.epaisseur)}></button>{/each}
+        <select value={traceSelectionnee.epaisseur} onchange={(e) => styler(traceSelectionnee.couleur, Number(e.currentTarget.value))}>
+          {#each [1, 2, 3, 4] as w (w)}<option value={w}>{w} px</option>{/each}
+        </select>
+        <button type="button" class="lien" onclick={supprimerSelection}>Supprimer (Suppr)</button>
+      </span>
+    {/if}
+  </div>
+  {/if}
   <div class="graphique-tete">
     <div>
       <h3>{nom}</h3>
@@ -332,8 +378,17 @@
         {#each STYLES as [v, l]}<button type="button" class:actif={style === v} onclick={() => (style = v)}>{l}</button>{/each}
       </div>
       <button type="button" onclick={exporter} disabled={!a}>Exporter en image</button>
+      {#if agrandi}
+        <button type="button" class="bouton-agrandir" bind:this={boutonReduire} onclick={reduire} title="Réduire (Échap)">⤡ Réduire</button>
+      {:else}
+        <button type="button" class="bouton-agrandir" bind:this={boutonAgrandir} onclick={agrandir}>
+          ⤢ {outilsTrace && plateforme.outilsTrace ? 'Agrandir et tracer' : 'Agrandir'}
+        </button>
+      {/if}
     </div>
   </div>
+
+  <div class="contenu-graphique">
 
   <div class="couches">
     <label class="case"><input type="checkbox" bind:checked={couches.moyennes} /> Moyennes 20/50/200 {unite}</label>
@@ -342,25 +397,7 @@
     {#if pru}<label class="case"><input type="checkbox" bind:checked={afficherPru} /> Mon PRU</label>{/if}
   </div>
 
-  {#if outilsTrace}
-  <div class="outils-trace">
-    <div class="segments">
-      {#each OUTILS as [o, l, k] (o)}<button type="button" class:actif={outil === o} title="{l} ({k})" onclick={() => choisirOutil(o)}>{l}</button>{/each}
-    </div>
-    <label class="case" title="Raccourci : M"><input type="checkbox" bind:checked={aimant} /> Aimant OHLC</label>
-    <label class="case"><input type="checkbox" bind:checked={tracesVisibles} /> Afficher les tracés</label>
-    {#if traceSelectionnee}
-      <span class="style-trace">
-        {#each COULEURS as c (c)}<button type="button" class="pastille-couleur" class:actif={traceSelectionnee.couleur === c} style:background={c} aria-label="Couleur {c}" onclick={() => styler(c, traceSelectionnee.epaisseur)}></button>{/each}
-        <select value={traceSelectionnee.epaisseur} onchange={(e) => styler(traceSelectionnee.couleur, Number(e.currentTarget.value))}>
-          {#each [1, 2, 3, 4] as w (w)}<option value={w}>{w} px</option>{/each}
-        </select>
-        <button type="button" class="lien" onclick={supprimerSelection}>Supprimer (Suppr)</button>
-      </span>
-    {/if}
-  </div>
-  {/if}
-  {#if outilsTrace && outil !== 'curseur'}
+  {#if outilsActifs && outil !== 'curseur'}
     <p class="discret petit">{outil === 'hline' ? 'Cliquez sur le graphique pour poser la ligne.' : premierPoint ? 'Cliquez pour poser le second point (Échap pour annuler).' : 'Cliquez pour poser le premier point.'}</p>
   {/if}
   {#if messageTrace}<p class="message attention">{messageTrace}</p>{/if}
@@ -431,7 +468,7 @@
             {@const g = t.geometrie}
             {@const sel = selection === t.id}
             <g class="trace" class:selectionne={sel} style:--couleur={t.couleur} style:--epaisseur="{t.epaisseur + (sel ? 1 : 0)}px"
-              onclick={(e) => { if (outil === 'curseur') { e.stopPropagation(); selection = sel ? null : t.id; } }} role="presentation">
+              onclick={(e) => { if (outilsActifs && outil === 'curseur') { e.stopPropagation(); selection = sel ? null : t.id; } }} role="presentation">
               {#if g.genre === 'horizontale'}
                 <line x1="0" x2={W - D} y1={yPrix(g.prix)} y2={yPrix(g.prix)} />
                 <line x1="0" x2={W - D} y1={yPrix(g.prix)} y2={yPrix(g.prix)} class="zone-clic" />
@@ -458,7 +495,7 @@
         </g>
       {/if}
 
-      {#if outilsTrace && outil !== 'curseur'}
+      {#if outilsActifs && outil !== 'curseur'}
         <!-- Zone de pose d'un point : clic, ou Entrée sur la séance survolée. -->
         <rect x="0" y="0" width={W - D} height={H} class="zone-pose" role="button" tabindex="0"
           aria-label="Poser un point du tracé" onclick={clicGraphique} onkeydown={clavierPose}
@@ -545,4 +582,5 @@
       </p>
     </div>
   {/if}
+  </div>
 </section>

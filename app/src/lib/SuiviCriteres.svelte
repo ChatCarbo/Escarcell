@@ -2,6 +2,7 @@
   // Critères personnels et liste de surveillance, sur la page Analyse des actions : aide au choix de nouvelles
   // valeurs. outilsTrace : la fiche ouverte depuis ici a les outils de tracé.
   import { api } from './api.js';
+  import { tableauPrioritaire } from './tableauPrioritaire.js';
   import { pct, pctVersMicro, versMicro } from './format.js';
   import FicheValeur from './FicheValeur.svelte';
 
@@ -205,13 +206,13 @@
         </label>
       </div>
       <div class="defilement">
-        <table>
+        <table use:tableauPrioritaire>
           <thead>
             <tr>
               <th>Valeur</th>
-              <th></th>
-              {#each suivi.criteres_valeur as c (c.id)}<th class="centre" title={description(c)}>{c.nom}</th>{/each}
-              <th></th>
+              <th data-priorite="3"></th>
+              {#each suivi.criteres_valeur as c (c.id)}<th class="centre" data-priorite="2" title={description(c)}>{c.nom}</th>{/each}
+              <th data-priorite="2"></th>
             </tr>
           </thead>
           <tbody>

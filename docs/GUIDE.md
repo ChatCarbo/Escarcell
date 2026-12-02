@@ -58,7 +58,7 @@ La première compilation prend plusieurs minutes. L'installateur est créé dans
 
 La page affichée est mise en évidence dans le menu, et son nom est rappelé dans le bandeau en haut de la fenêtre. Au redémarrage, €scarcell rouvre la dernière page affichée. Les boutons Précédent et Suivant de la souris reviennent aux pages déjà vues.
 
-**Fenêtre étroite** (moins de 1 024 pixels de large) : le menu se replie. Le bouton ☰, en haut à gauche, l'ouvre par-dessus la page ; il se referme quand vous choisissez une page, en cliquant à côté, avec la touche Échap ou en le faisant glisser vers la gauche.
+**Fenêtre étroite** (moins de 1 024 pixels de large) : le menu se replie, et les cartes passent sur deux colonnes, puis sur une seule sous 640 pixels. Les grands tableaux (lignes du PEA, comptes, historique des livrets, recherche, liste de surveillance) n'affichent alors que leurs colonnes principales : touchez une ligne pour voir les autres en dessous. Le bouton ☰, en haut à gauche, l'ouvre par-dessus la page ; il se referme quand vous choisissez une page, en cliquant à côté, avec la touche Échap ou en le faisant glisser vers la gauche.
 
 Les pages **Répartition**, **Dividendes** et **Retrait du PEA** portent sur le PEA ou le PEA-PME : choisissez l'enveloppe en haut à droite. Depuis la page PEA ou PEA-PME, les boutons sous les lignes ouvrent ces pages directement sur la bonne enveloppe.
 
@@ -434,7 +434,9 @@ Une **synthèse** résume l'ensemble : plutôt à la hausse, plutôt à la baiss
 
 ### Tracer sur la courbe
 
-Dans la fiche d'une valeur ouverte depuis la page **Analyse des actions**, au-dessus de la courbe, choisissez un outil : **Ligne horizontale** (un clic), **Droite**, **Fibonacci** ou **Rectangle** (deux clics). Raccourcis : H, T, F, R ; Échap pour annuler. Avec l'**Aimant OHLC** (M), chaque point se cale sur l'ouverture, le plus haut, le plus bas ou la clôture la plus proche. Cliquez sur un tracé pour changer sa couleur ou son épaisseur, ou le supprimer (Suppr). Les tracés sont enregistrés et retrouvés à la prochaine ouverture, en journalier comme en hebdomadaire. Une droite dont les deux points tombent dans la même semaine n'est pas dessinée en hebdomadaire : elle réapparaît en journalier.
+Dans la fiche d'une valeur ouverte depuis la page **Analyse des actions**, la courbe affiche vos tracés. Pour en poser, cliquez sur **⤢ Agrandir et tracer**, en haut à droite de la courbe : elle occupe alors toute la fenêtre, avec les outils à gauche. **⤡ Réduire** ou Échap ramène à la fiche, au même endroit (si un tracé est en cours de pose, un premier Échap l'annule). La période, l'unité de temps, le PRU et les tracés sont conservés. Les autres courbes ont un bouton **⤢ Agrandir**, sans outils.
+
+Choisissez un outil : **Ligne horizontale** (un clic), **Droite**, **Fibonacci** ou **Rectangle** (deux clics). Raccourcis : H, T, F, R ; Échap pour annuler. Avec l'**Aimant OHLC** (M), chaque point se cale sur l'ouverture, le plus haut, le plus bas ou la clôture la plus proche. Cliquez sur un tracé pour changer sa couleur ou son épaisseur, ou le supprimer (Suppr). Les tracés sont enregistrés et retrouvés à la prochaine ouverture, en journalier comme en hebdomadaire. Une droite dont les deux points tombent dans la même semaine n'est pas dessinée en hebdomadaire : elle réapparaît en journalier.
 
 ## 8. Sauvegarde, paramètres et nouvelles versions
 
