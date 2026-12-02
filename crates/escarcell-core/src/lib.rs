@@ -50,6 +50,7 @@ pub mod plafonds_pea;
 pub mod price;
 pub mod rate;
 pub mod ratios;
+pub mod recherche;
 pub mod referentiel;
 pub mod releve_livret;
 pub mod repartition;

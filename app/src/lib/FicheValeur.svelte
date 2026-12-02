@@ -5,10 +5,16 @@
   import { affichage } from './affichage.svelte.js';
   import Graphique from './Graphique.svelte';
   import { ouvrirLien } from './liens.js';
+  import { ouvrirFenetre } from './fenetres.js';
 
   // Fiche d'une valeur : des faits et des calculs, jamais un conseil.
   // outilsTrace : outils de tracé sur la courbe (fiche ouverte depuis la page Analyse des actions).
   let { isin, fermer, outilsTrace = false } = $props();
+
+  // Échap ferme la fiche quand elle est la fenêtre la plus haute, sauf pendant une saisie.
+  onMount(() => ouvrirFenetre(() => {
+    if (!saisie && !editionProfil) fermer();
+  }));
 
   let f = $state(null);
   let erreur = $state('');
@@ -196,7 +202,6 @@
   }
 </script>
 
-<svelte:window onkeydown={(ev) => { if (ev.key === 'Escape' && !saisie && !editionProfil) fermer(); }} />
 <div class="fond-fiche" role="presentation" onclick={fermer}></div>
 <section class="panneau-fiche" aria-label="Fiche de la valeur">
   <div class="tete-fiche">

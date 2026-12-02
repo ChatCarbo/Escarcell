@@ -5,10 +5,17 @@
   import { api } from '../lib/api.js';
   import FicheValeur from '../lib/FicheValeur.svelte';
   import SuiviCriteres from '../lib/SuiviCriteres.svelte';
+  import { navigation } from '../lib/navigation.svelte.js';
 
   // Référentiel des valeurs cotées sur Euronext : recherche locale (hors ligne), éligibilité indicative.
   let etat = $state(null);
   let requete = $state('');
+  // « Voir tout dans Analyse des actions » depuis la recherche globale : la recherche est reprise ici.
+  $effect(() => {
+    if (navigation.requeteAnalyse === null) return;
+    requete = navigation.requeteAnalyse;
+    navigation.requeteAnalyse = null;
+  });
   let resultats = $state([]);
   let erreur = $state('');
   let bilan = $state(null);

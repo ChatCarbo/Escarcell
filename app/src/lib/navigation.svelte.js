@@ -5,32 +5,32 @@ import { api } from './api.js';
 
 /** Groupes du menu, dans l'ordre d'affichage. `groupe` : titre discret (aucun pour le tableau de bord). */
 export const MENU = [
-  { groupe: null, entrees: [{ id: 'tableau', libelle: 'Tableau de bord', icone: 'accueil' }] },
+  { groupe: null, entrees: [{ id: 'tableau', libelle: 'Tableau de bord', icone: 'accueil', synonymes: ['accueil', 'synthèse', 'mon épargne', 'résumé'] }] },
   {
     groupe: 'Patrimoine',
     entrees: [
-      { id: 'livrets', libelle: 'Livrets', icone: 'livret' },
-      { id: 'pea', libelle: 'PEA', icone: 'pea' },
-      { id: 'pea-pme', libelle: 'PEA-PME', icone: 'pme' },
+      { id: 'livrets', libelle: 'Livrets', icone: 'livret', synonymes: ['épargne réglementée', 'quinzaines', 'virements'] },
+      { id: 'pea', libelle: 'PEA', icone: 'pea', synonymes: ["plan d'épargne en actions", 'portefeuille', 'lignes', 'cours'] },
+      { id: 'pea-pme', libelle: 'PEA-PME', icone: 'pme', synonymes: ['pme', 'eti'] },
     ],
   },
   {
     groupe: 'Analyses',
     entrees: [
-      { id: 'analyse-actions', libelle: 'Analyse des actions', icone: 'analyse' },
-      { id: 'repartition', libelle: 'Répartition', icone: 'repartition' },
-      { id: 'dividendes', libelle: 'Dividendes', icone: 'dividendes' },
-      { id: 'evolution', libelle: 'Évolution du patrimoine', icone: 'evolution' },
+      { id: 'analyse-actions', libelle: 'Analyse des actions', icone: 'analyse', synonymes: ['recherche', 'valeurs', 'euronext', 'fiche', 'critères', 'surveillance', 'éligibilité', 'fondamentaux', 'ratios'] },
+      { id: 'repartition', libelle: 'Répartition', icone: 'repartition', synonymes: ['allocation', 'rééquilibrage', 'diversification', 'secteurs', 'pays'] },
+      { id: 'dividendes', libelle: 'Dividendes', icone: 'dividendes', synonymes: ['calendrier', 'coupons', 'détachement', 'rendement'] },
+      { id: 'evolution', libelle: 'Évolution du patrimoine', icone: 'evolution', synonymes: ['historique', 'courbe', 'valeurs passées'] },
     ],
   },
-  { groupe: 'Outils', entrees: [{ id: 'retrait-pea', libelle: 'Retrait du PEA', icone: 'retrait' }] },
+  { groupe: 'Outils', entrees: [{ id: 'retrait-pea', libelle: 'Retrait du PEA', icone: 'retrait', synonymes: ['impôt', 'fiscalité', 'prélèvements sociaux', 'clôture', 'simulateur'] }] },
 ];
 
 /** Entrées du bas du menu. */
 export const MENU_BAS = [
-  { id: 'parametres', libelle: 'Paramètres', icone: 'parametres' },
-  { id: 'sauvegarde', libelle: 'Sauvegarde', icone: 'sauvegarde' },
-  { id: 'aide', libelle: 'Aide et à propos', icone: 'aide' },
+  { id: 'parametres', libelle: 'Paramètres', icone: 'parametres', synonymes: ['réglages', 'préférences', 'thème', 'retenues à la source'] },
+  { id: 'sauvegarde', libelle: 'Sauvegarde', icone: 'sauvegarde', synonymes: ['restaurer', 'restauration', 'chiffrement', 'tout effacer'] },
+  { id: 'aide', libelle: 'Aide et à propos', icone: 'aide', synonymes: ['version', 'nouvelle version', 'documentation', 'guide', 'licence'] },
 ];
 
 export const PAGES = [...MENU.flatMap((g) => g.entrees), ...MENU_BAS];
@@ -38,8 +38,19 @@ const ACCUEIL = 'tableau';
 const existe = (id) => PAGES.some((p) => p.id === id);
 export const libellePage = (id) => PAGES.find((p) => p.id === id)?.libelle ?? '';
 
-/** Page affichée, menu ouvert (petits écrans), enveloppe choisie pour Répartition, Dividendes et Retrait. */
-export const navigation = $state({ page: ACCUEIL, menuOuvert: false, enveloppe: 'PEA' });
+/** Page affichée, menu ouvert (petits écrans), enveloppe choisie pour Répartition, Dividendes et Retrait.
+ *  Recherche globale (0.6.5) : fenêtre ouverte, fiche ouverte depuis un résultat ({ isin, analyse }), livret
+ *  à montrer, texte à reprendre dans Analyse des actions, message de la dernière action rapide. */
+export const navigation = $state({
+  page: ACCUEIL,
+  menuOuvert: false,
+  enveloppe: 'PEA',
+  recherche: false,
+  fiche: /** @type {{ isin: string, analyse: boolean } | null} */ (null),
+  livret: /** @type {string | null} */ (null),
+  requeteAnalyse: /** @type {string | null} */ (null),
+  notice: /** @type {{ classe: string, texte: string } | null} */ (null),
+});
 
 const depuisAdresse = () => {
   const id = location.hash.replace(/^#\/?/, '');
@@ -56,6 +67,7 @@ export function aller(id, { enveloppe } = {}) {
   if (enveloppe === 'PEA' || enveloppe === 'PEA_PME') navigation.enveloppe = enveloppe;
   navigation.menuOuvert = false;
   if (navigation.page !== id) {
+    navigation.notice = null;
     navigation.page = id;
     if (depuisAdresse() !== id) history.pushState(null, '', `#/${id}`);
     window.scrollTo(0, 0);

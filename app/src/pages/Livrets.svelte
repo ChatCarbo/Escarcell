@@ -7,8 +7,21 @@
   import QuinzaineSchema from '../lib/QuinzaineSchema.svelte';
   import ImportOperations from '../lib/ImportOperations.svelte';
   import { open } from '@tauri-apps/plugin-dialog';
+  import { navigation } from '../lib/navigation.svelte.js';
 
   let livrets = $state([]);
+
+  // Livret choisi dans la recherche globale : amené à l'écran et mis en évidence.
+  $effect(() => {
+    const t = navigation.livret;
+    if (!t || !livrets.length) return;
+    navigation.livret = null;
+    queueMicrotask(() => {
+      const el = document.getElementById(`livret-${t}`);
+      el?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      el?.focus({ preventScroll: true });
+    });
+  });
   let erreur = $state('');
   let op = $state({ livret: 'LIVRET_A', sens: 'VERSEMENT', date: aujourdHui(), montant: '' });
   let conseil = $state(null);
@@ -182,7 +195,7 @@
 
 <div class="grille-3">
   {#each livrets as l (l.type)}
-    <section class="carte livret">
+    <section class="carte livret" id="livret-{l.type}" tabindex="-1">
       <div class="livret-tete">
         <h3>{l.nom}</h3>
         <span class="discret">{pct(l.taux_micro)} net</span>

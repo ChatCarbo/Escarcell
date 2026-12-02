@@ -276,6 +276,8 @@ pub fn restaurer(etat: State<'_, Etat>, chemin: String, mot_de_passe: Option<Str
         copie_de_securite(&db, &etat.chemin_db, "avant-restauration")?;
         db.restaurer(&l.base).map_err(err)
     })();
+    // Toute la base a changé : la recherche globale reconstruira son index.
+    crate::recherche::invalider(&etat.recherche);
     if l.a_effacer {
         let _ = std::fs::remove_file(&l.base);
     }

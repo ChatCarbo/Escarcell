@@ -62,6 +62,10 @@ La page affichée est mise en évidence dans le menu, et son nom est rappelé da
 
 Les pages **Répartition**, **Dividendes** et **Retrait du PEA** portent sur le PEA ou le PEA-PME : choisissez l'enveloppe en haut à droite. Depuis la page PEA ou PEA-PME, les boutons sous les lignes ouvrent ces pages directement sur la bonne enveloppe.
 
+**Rechercher partout** : **Ctrl + K**, ou la loupe en haut à droite, ouvre une fenêtre de recherche. Tapez quelques lettres : une page (« impôt » trouve *Retrait du PEA*, « réglages » trouve *Paramètres*), une de vos lignes (nom, mnémonique ou ISIN : sa fiche s'ouvre), un de vos livrets, une valeur de la liste Euronext déjà téléchargée (sa fiche s'ouvre dans Analyse des actions), ou une action rapide : **Actualiser les cours**, **Faire une sauvegarde**, **Basculer le thème**. Flèches ↑ ↓ pour choisir, Entrée pour ouvrir, Échap pour fermer. La recherche porte sur vos données, sur l'ordinateur : rien n'est envoyé sur Internet. Au-delà de 5 valeurs trouvées, **Voir tout dans Analyse des actions** reprend la recherche sur cette page.
+
+**Échap** ferme seulement la fenêtre du dessus : la recherche, puis le graphique agrandi, puis la fiche, puis le menu.
+
 **Thème** : clair, sombre, ou celui de Windows (par défaut), dans **Paramètres**. Le changement est immédiat.
 
 Le numéro de version d'€scarcell est affiché dans **Aide et à propos**. Si vous y activez la vérification des nouvelles versions (désactivée par défaut), un bandeau vert vous signale au démarrage qu'une nouvelle version est publiée, avec un lien vers la page de téléchargement.

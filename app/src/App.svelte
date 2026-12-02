@@ -6,6 +6,9 @@
   import { appliquerPreference } from './lib/theme.svelte.js';
   import { MENU, MENU_BAS, navigation, aller, initialiserNavigation, libellePage } from './lib/navigation.svelte.js';
   import Icone from './lib/Icone.svelte';
+  import RechercheGlobale from './lib/RechercheGlobale.svelte';
+  import FicheValeur from './lib/FicheValeur.svelte';
+  import { ouvrirFenetre, gererEchap } from './lib/fenetres.js';
   import Tableau from './pages/Tableau.svelte';
   import Livrets from './pages/Livrets.svelte';
   import Portefeuille from './pages/Portefeuille.svelte';
@@ -48,10 +51,18 @@
     if (navigation.menuOuvert) queueMicrotask(() => /** @type {HTMLElement | null} */ (document.querySelector('.menu .entree-menu.actif'))?.focus());
   });
 
+  // Menu ouvert sur petit écran : Échap le ferme (s'il est la fenêtre la plus haute).
+  $effect(() => {
+    if (navigation.menuOuvert) return ouvrirFenetre(() => (navigation.menuOuvert = false));
+  });
+
+  // Ctrl + K (⌘ + K sur macOS) : recherche globale, depuis n'importe quelle page, même dans un champ.
+  const macOS = /Mac|iPhone|iPad/.test(navigator.platform);
   function clavier(e) {
-    if (e.key === 'Escape' && navigation.menuOuvert) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       navigation.menuOuvert = false;
+      navigation.recherche = true;
     }
   }
 
@@ -64,7 +75,7 @@
   }
 </script>
 
-<svelte:window onkeydown={clavier} />
+<svelte:window onkeydown={clavier} onkeydowncapture={gererEchap} />
 
 {#snippet entree(p)}
   <a href="#/{p.id}" class="entree-menu" class:actif={navigation.page === p.id} aria-current={navigation.page === p.id ? 'page' : undefined}
@@ -108,6 +119,10 @@
         <Icone nom="menu" />
       </button>
       <span class="titre-bandeau">{libellePage(navigation.page)}</span>
+      <button class="bouton-recherche" onclick={() => (navigation.recherche = true)} aria-label="Rechercher"
+        title="Rechercher ({macOS ? '⌘' : 'Ctrl'} + K)">
+        <Icone nom="analyse" /><span class="raccourci">{macOS ? '⌘' : 'Ctrl'} + K</span>
+      </button>
     </header>
     <main>
       {#if maj && !majFermee}
@@ -115,6 +130,12 @@
           €scarcell {maj.derniere_version} est disponible (vous avez la {maj.version_actuelle}).
           <a href={maj.url} onclick={(e) => ouvrirLien(e, maj.url)}>Voir la nouvelle version</a>
           <button class="discret" onclick={() => (majFermee = true)} aria-label="Fermer">✕</button>
+        </p>
+      {/if}
+      {#if navigation.notice}
+        <p class="message {navigation.notice.classe} bandeau-maj">
+          {navigation.notice.texte}
+          <button class="discret" onclick={() => (navigation.notice = null)} aria-label="Fermer">✕</button>
         </p>
       {/if}
       {#if pret}
@@ -147,3 +168,12 @@
     </main>
   </div>
 </div>
+
+{#if navigation.fiche}
+  {#key navigation.fiche.isin}
+    <FicheValeur isin={navigation.fiche.isin} outilsTrace={navigation.fiche.analyse} fermer={() => (navigation.fiche = null)} />
+  {/key}
+{/if}
+{#if navigation.recherche}
+  <RechercheGlobale fermer={() => (navigation.recherche = false)} />
+{/if}

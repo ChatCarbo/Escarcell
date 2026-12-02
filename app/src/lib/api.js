@@ -34,6 +34,8 @@ export const api = {
   // Préférences d'affichage (0.6.5) : { theme, page }
   preferencesInterface: () => invoke('preferences_interface'),
   definirPreferenceInterface: (cle, valeur) => invoke('definir_preference_interface', { cle, valeur }),
+  // Recherche globale (Ctrl + K) : locale ; fixes = pages du menu et actions rapides.
+  rechercheGlobale: (requete, fixes) => invoke('recherche_globale', { requete, fixes }),
   // Réglages
   emplacementDonnees: () => invoke('emplacement_donnees'),
   sauvegarder: (chemin) => invoke('sauvegarder', { chemin }),

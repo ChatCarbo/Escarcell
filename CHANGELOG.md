@@ -12,6 +12,8 @@ Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaqu
 - **Petits écrans** : €scarcell reste utilisable dans une fenêtre de 360 pixels de large ; cartes sur 2 puis 1 colonne, formulaires sur une colonne, grandes zones à toucher. Les grands tableaux n'affichent que leurs colonnes principales : toucher une ligne déplie les autres.
 - **Graphique agrandi** : « Agrandir et tracer » ouvre la courbe en plein écran avec les outils de tracé à gauche ; dans la fiche, les tracés sont affichés sans outils. Échap annule la pose, puis referme.
 - Correction : les boutons de fin de ligne (Modifier, Cours, ✕) déformaient la dernière colonne des tableaux.
+- **Recherche partout (Ctrl + K)** : pages, lignes détenues, livrets, valeurs Euronext déjà téléchargées et actions rapides (actualiser les cours, faire une sauvegarde, basculer le thème), au clavier ; sans connexion.
+- Correction : Échap ne ferme plus que la fenêtre du dessus (il fermait aussi la fiche d'une valeur).
 
 ## 0.6.0 — 02/12/2026
 

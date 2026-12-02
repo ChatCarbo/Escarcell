@@ -1547,6 +1547,18 @@ impl Store {
         Ok(())
     }
 
+    /// Nombre de modifications faites par cette connexion depuis son ouverture (SQLite `total_changes`) :
+    /// sert à savoir si l'index de la recherche globale doit être reconstruit.
+    pub fn compteur_modifications(&self) -> Result<i64, StoreError> {
+        Ok(self.conn.query_row("SELECT total_changes()", [], |r| r.get(0))?)
+    }
+
+    /// Requêtes SQL brutes, pour préparer une base dans les tests des autres modules.
+    #[cfg(test)]
+    pub fn executer_sql(&self, sql: &str) -> Result<(), StoreError> {
+        Ok(self.conn.execute_batch(sql)?)
+    }
+
     pub fn parametre(&self, cle: &str) -> Result<Option<String>, StoreError> {
         Ok(self.conn.query_row("SELECT valeur FROM parametres WHERE cle = ?1", [cle], |r| r.get(0)).optional()?)
     }

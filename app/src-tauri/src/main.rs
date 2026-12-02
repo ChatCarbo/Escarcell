@@ -13,6 +13,7 @@ mod interface;
 mod livrets;
 mod patrimoine;
 mod portefeuille;
+mod recherche;
 mod referentiel;
 mod reglages;
 mod repartition;
@@ -32,6 +33,8 @@ pub struct Etat {
     db: Mutex<store::Store>,
     pub http: reqwest::Client,
     pub chemin_db: std::path::PathBuf,
+    /// Index de la recherche globale (Ctrl + K), gardé entre deux frappes.
+    pub recherche: recherche::CacheRecherche,
 }
 
 impl Etat {
@@ -59,7 +62,7 @@ fn main() {
                 .user_agent(cours::USER_AGENT)
                 .timeout(std::time::Duration::from_secs(10))
                 .build()?;
-            app.manage(Etat { db: Mutex::new(db), http, chemin_db });
+            app.manage(Etat { db: Mutex::new(db), http, chemin_db, recherche: Mutex::new(None) });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -146,6 +149,7 @@ fn main() {
             synthese::definir_masquage,
             interface::preferences_interface,
             interface::definir_preference_interface,
+            recherche::recherche_globale,
             synthese::corriger_titre,
             calendrier::enregistrer_dividende,
             calendrier::ignorer_dividende,

@@ -579,3 +579,27 @@ table[data-prioritaire] tr.selectionnee > td:first-child { background: var(--sur
   .graphique.agrandi > :is(.graphique-tete, .contenu-graphique) { grid-column: 1; }
   .barre-outils-trace .outil { width: auto; }
 }
+
+/* Recherche globale, Ctrl + K (0.6.5, lot 3) */
+.bouton-recherche { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--discret); }
+.bouton-recherche .raccourci { font-size: 12px; }
+.voile-recherche { position: fixed; inset: 0; z-index: 70; background: var(--voile); }
+.fenetre-recherche { position: fixed; z-index: 71; top: 12vh; left: 50%; transform: translateX(-50%); width: min(640px, calc(100vw - 32px));
+  max-height: 70vh; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--surface);
+  border: 1px solid var(--bord); border-radius: 12px; box-shadow: var(--ombre); }
+.champ-recherche { display: flex; align-items: center; gap: 8px; color: var(--discret); }
+.champ-recherche input { flex: 1; min-width: 0; font-size: 16px; border: 0; background: transparent; padding: 8px 4px; }
+.champ-recherche input:focus { outline: none; }
+.fenetre-recherche:has(input:focus-visible) .champ-recherche { box-shadow: 0 1px 0 var(--accent); }
+.resultats-globaux { list-style: none; margin: 0; padding: 0; overflow-y: auto; border-top: 1px solid var(--bord); }
+.resultats-globaux .titre-groupe { padding: 10px 8px 4px; }
+.resultats-globaux [role='option'] { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.resultats-globaux [role='option'].actif { background: var(--surface-2); color: var(--accent); }
+.resultats-globaux .libelle-resultat { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aide-recherche { margin: 4px; }
+.carte.livret:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 639.98px) {
+  .fenetre-recherche { inset: 0; top: 0; left: 0; transform: none; width: 100vw; max-height: none; height: 100%; border-radius: 0; border: 0; }
+  .bouton-recherche .raccourci { display: none; }
+  .resultats-globaux [role='option'] { min-height: 44px; }
+}

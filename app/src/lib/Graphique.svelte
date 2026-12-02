@@ -3,6 +3,7 @@
   import { exporterImage, nomFichier } from './export.js';
   import { COULEURS_TRACE } from './theme.svelte.js';
   import { plateforme } from './plateforme.js';
+  import { ouvrirFenetre } from './fenetres.js';
 
   /** pru : prix de revient en millionièmes d'euro, pour tracer la ligne d'achat (facultatif) ;
    *  cle : ISIN de préférence (sinon symbole), clé des tracés enregistrés ;
@@ -315,15 +316,15 @@
   }
   const traceSelectionnee = $derived(traces.find((t) => t.id === selection));
 
-  // Échap dans le graphique agrandi : annule d'abord la pose (ou la sélection), puis ferme le graphique agrandi.
-  // Écouté en phase de capture et arrêté ici : il ne ferme pas la fiche en dessous.
-  function echap(ev) {
-    if (!agrandi || ev.key !== 'Escape') return;
-    ev.preventDefault();
-    ev.stopPropagation();
+  // Échap dans le graphique agrandi (fenêtre la plus haute) : annule d'abord la pose (ou la sélection), puis
+  // ferme le graphique agrandi ; la fiche en dessous reste ouverte.
+  function echap() {
     if (outil !== 'curseur' || premierPoint || selection !== null) choisirOutil('curseur');
     else reduire();
   }
+  $effect(() => {
+    if (agrandi) return ouvrirFenetre(echap);
+  });
 
   function clavier(ev) {
     if (!outilsActifs || !a || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
@@ -339,7 +340,7 @@
 
 </script>
 
-<svelte:window onkeydown={clavier} onkeydowncapture={echap} />
+<svelte:window onkeydown={clavier} />
 <section class="carte graphique" class:agrandi bind:this={racine} role={agrandi ? 'dialog' : undefined} aria-modal={agrandi ? 'true' : undefined}
   aria-label={agrandi ? `Graphique agrandi : ${nom}` : undefined}>
   {#if outilsActifs}
