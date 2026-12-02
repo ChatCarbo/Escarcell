@@ -64,6 +64,13 @@
 - **Si j'achète…** : poids de la ligne avant et après, capacité de versement restante, critères avant et après.
 - **Outils de tracé** sur la courbe : lignes, droites, retracement de Fibonacci, rectangles, aimant sur les cours.
 
+### Interface
+- **Menu regroupé** : Patrimoine, Analyses, Outils ; €scarcell rouvre la dernière page affichée.
+- **Thèmes clair et sombre**, ou celui de Windows.
+- **Recherche partout (Ctrl + K)** : une page, une de vos lignes, un livret, une valeur Euronext ou une action rapide, au clavier, sans connexion.
+- **Fenêtre étroite** : le menu se replie et les tableaux n'affichent que l'essentiel, jusqu'à 360 pixels de large.
+- **Mode démo** : découvrez l'application avec des données fictives, sans toucher à vos données ni vous connecter à Internet.
+
 ### Vos données
 - **Sauvegarde chiffrée** par mot de passe (Argon2id et XChaCha20-Poly1305), restauration, effacement.
 - **Copie de sécurité automatique** avant chaque import, restauration et mise à jour de la base.
@@ -71,17 +78,53 @@
 
 ## Captures d'écran
 
+Captures faites en **mode démo** : toutes les données sont fictives.
+
 ### Tableau de bord et synthèse « Mon épargne »
-![Tableau de bord : synthèse Mon épargne (épargne de précaution, PEA, livrets, composition et diversification), patrimoine, intérêts, plus-value, dividendes, alertes et répartition par enveloppe](docs/images/tableau-de-bord.png)
+![Tableau de bord en mode démo : synthèse Mon épargne (épargne de précaution, plafonds du PEA et du PEA-PME, livrets, composition et diversification), chiffres clés et évolution du patrimoine](docs/images/tableau-de-bord.png)
 
-### Répartition du PEA
-![Répartition et rééquilibrage : anneau et tableau des lignes du PEA, allocation cible](docs/images/repartition.png)
+### PEA
+![Page PEA : valeur, investi, plus-value, dividendes et rendement, puis les lignes avec cours, valeur, variation sur un an et rendement](docs/images/pea.png)
 
-### Simulation d'un retrait du PEA
-![Simulation d'un retrait : part de gain, impôt sur le revenu, prélèvements sociaux et net perçu](docs/images/retrait-pea.png)
+### Analyse des actions et fiche d'une valeur
+![Analyse des actions : recherche dans la liste Euronext, critères personnels et tableau de suivi de la liste de surveillance](docs/images/analyse-des-actions.png)
 
-### Analyse technique
-![Courbe sur un an avec moyennes mobiles, supports, ligne du PRU, détachement de dividende, volumes, RSI, MACD et signaux expliqués](docs/images/analyse-technique.png)
+![Fiche d'une valeur : cours, éligibilité indicative, courbe sur un an avec moyennes mobiles, supports, volumes, RSI et MACD, bouton Agrandir et tracer](docs/images/fiche-valeur.png)
+
+### Évolution du patrimoine
+![Courbe mois par mois des livrets, du PEA, du PEA-PME et du total](docs/images/evolution.png)
+
+### Livrets
+![Livrets : soldes, plafonds et intérêts du LEP, du Livret A et du LDDS, nouveau virement et frise des quinzaines](docs/images/livrets.png)
+
+### Thème sombre
+![Paramètres en thème sombre : mode démo, choix du thème, règle de diversification et retenues à la source](docs/images/theme-sombre.png)
+
+<details>
+<summary><strong>Autres écrans</strong> : PEA-PME, répartition, dividendes, retrait du PEA, paramètres, sauvegarde, aide</summary>
+
+#### PEA-PME
+![Page PEA-PME : trois lignes, chiffres clés et boutons vers la répartition, le calendrier des dividendes et la simulation d'un retrait](docs/images/pea-pme.png)
+
+#### Répartition et rééquilibrage
+![Répartition du PEA par classe d'actifs : anneau, tableau et allocation cible](docs/images/repartition.png)
+
+#### Calendrier des dividendes
+![Dividendes des 12 prochains mois, estimés d'après les détachements passés](docs/images/dividendes.png)
+
+#### Simulation d'un retrait du PEA
+![Simulateur de retrait : montant, date, valeur du plan, versements et date d'ouverture](docs/images/retrait-pea.png)
+
+#### Paramètres
+![Paramètres en thème clair : mode démo, thème, règle de diversification, retenues à la source](docs/images/parametres.png)
+
+#### Sauvegarde
+![Page Sauvegarde en thème sombre : sauvegarde chiffrée, restauration et effacement, désactivés en mode démo](docs/images/sauvegarde.png)
+
+#### Aide et à propos
+![Aide et à propos : version, mention, liens vers la documentation et vérification des nouvelles versions](docs/images/aide.png)
+
+</details>
 
 ## Installation
 
@@ -99,10 +142,12 @@ Voir [Compiler et lancer](docs/COMPILER.md) : Rust 1.77 ou plus, Node.js 20 ou p
 
 ## Premiers pas
 
+Pour faire le tour sans rien saisir : **Découvrir avec des données fictives** au premier lancement, ou **Paramètres → Mode démo**.
+
 1. **Livrets** : cliquez sur « J'ai un Livret A » (ou LDDS, LEP), puis saisissez vos virements, ou **Importer un relevé…** avec l'export de votre banque.
 2. **PEA** : **Importer…** avec l'export de votre courtier (Moning, BoursoBank, Fortuneo), ou ajoutez vos lignes une à une, puis **Actualiser les cours**.
 3. **Tableau de bord** : dans « Mon épargne », renseignez votre objectif d'épargne de précaution et le total de vos versements sur le PEA.
-4. **Paramètres** : faites une première **sauvegarde chiffrée**.
+4. **Sauvegarde** : faites une première **sauvegarde chiffrée**.
 
 Le [guide d'utilisation](docs/GUIDE.md) détaille chaque écran.
 
@@ -110,7 +155,7 @@ Le [guide d'utilisation](docs/GUIDE.md) détaille chaque écran.
 
 - Tout est enregistré dans un seul fichier sur votre ordinateur (sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db`).
 - **Copie de sécurité automatique** dans le même dossier (`escarcell-avant-…db`, les 5 dernières de chaque sorte), juste avant un **import**, une **restauration** et chaque **mise à jour de la structure de la base** lors d'une nouvelle version. Sans copie réussie, la mise à jour n'est pas faite.
-- **Restauration** de n'importe laquelle de ces copies, ou d'une sauvegarde chiffrée, depuis **Paramètres**.
+- **Restauration** de n'importe laquelle de ces copies, ou d'une sauvegarde chiffrée, depuis la page **Sauvegarde**.
 - Une base reste lisible par toutes les versions suivantes : chaque version ajoute ses changements sans effacer les données.
 
 ## Confidentialité et connexions réseau
@@ -123,7 +168,7 @@ Le [guide d'utilisation](docs/GUIDE.md) détaille chaque écran.
 | Euronext | Seulement si vous cliquez sur « Télécharger la liste » ou « Mettre à jour » (page Analyse des actions) | Une demande de la liste des actions. |
 | GitHub | Seulement si vous activez « Vérifier les nouvelles versions » (**désactivé par défaut**), ou si vous cliquez sur « Vérifier maintenant » | Une demande de la liste des versions publiées. |
 
-€scarcell s'y présente sous son nom (`escarcell/<version>`). Comme pour toute connexion à Internet, ces services voient votre adresse IP. Les pages Livrets et Tableau de bord fonctionnent hors ligne. Les imports se font à partir de fichiers que vous choisissez : €scarcell ne se connecte jamais à votre banque.
+€scarcell s'y présente sous son nom (`escarcell/<version>`). Comme pour toute connexion à Internet, ces services voient votre adresse IP. Les pages Livrets et Tableau de bord, et la recherche Ctrl + K, fonctionnent hors ligne. En **mode démo**, €scarcell ne se connecte à rien. Les imports se font à partir de fichiers que vous choisissez : €scarcell ne se connecte jamais à votre banque.
 
 ## Ancien nom : Escarcelle
 
@@ -148,16 +193,21 @@ Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€sca
 | :--- | :--- |
 | 0.4 (publiée) | Imports, relevés de livret, synthèse « Mon épargne », calendrier des dividendes, répartition et rééquilibrage, simulation d'un retrait, sauvegarde chiffrée, nouveau nom |
 | 0.5 (publiée) | PEA-PME (plafond partagé de 225 000 €), évolution du patrimoine |
-| **0.6** (publiée) | Analyse des actions (référentiel Euronext, fiche, ratios, critères, liste de surveillance), outils de tracé |
-| 0.7 à 0.9 | Tests renforcés, PER (intérêt de défiscaliser selon la tranche d'imposition) |
-| 1.0 | Version Android et tutoriel |
+| 0.6 (publiée) | Analyse des actions (référentiel Euronext, fiche, ratios, critères, liste de surveillance), outils de tracé |
+| **0.6.5** (publiée) | Interface : menu regroupé, thèmes clair et sombre, petits écrans, recherche Ctrl + K, mode démo |
+| 0.7 | Version Linux, tests renforcés |
+| 0.7.5 | Tableau de bord unifié, répartition par pays, secteur et entreprise |
+| 0.8 | PER (intérêt de défiscaliser selon la tranche d'imposition), page Fiscalité |
+| 0.8.5 | Android (première version de test) |
+| 0.9 | Historique des opérations, bilan annuel, projection des dividendes |
+| 1.0 | Android stable |
 
 Le détail est dans la [spécification](docs/SPEC.md#9-feuille-de-route).
 
 ## Développement
 
 ```
-crates/escarcell-core   Calculs (livrets, imports, dividendes, répartition, retrait du PEA…), sans dépendance ni réseau
+crates/escarcell-core   Calculs (livrets, imports, dividendes, répartition, retrait du PEA, recherche, données de démo…), sans dépendance ni réseau
 app/src-tauri           Application de bureau Tauri v2 (Rust) : base SQLite, cours, commandes
 app/src                 Interface Svelte 5
 docs/                   Documentation
@@ -166,8 +216,8 @@ docs/                   Documentation
 
 ```sh
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo test                       # cœur de calcul : 215 tests, sans réseau
-cd app/src-tauri && cargo test   # application : 75 tests
+cargo test                       # cœur de calcul : 230 tests, sans réseau
+cd app/src-tauri && cargo test   # application : 83 tests
 cd .. && npm install && npm run tauri dev
 ```
 

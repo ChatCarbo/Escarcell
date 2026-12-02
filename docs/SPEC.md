@@ -487,7 +487,7 @@ Format CSV : séparateur « ; », virgule décimale, UTF-8 avec BOM, pour une ou
 
 L'emplacement du fichier de données est affiché (sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db`). Avant d'appliquer des migrations à une base existante, copie complète `escarcell-avant-migration-v<version>-AAAAMMJJ-HHMMSS.db` (VACUUM INTO, 5 dernières gardées) ; si la copie échoue, aucune migration n'est appliquée. Changement de nom (0.4) : si cette base n'existe pas, celle d'Escarcelle (`fr.chatcarbo.escarcelle\escarcelle.db`, avec son journal) est copiée au démarrage, sans modifier l'original.
 
-### 7.5 Interface : menu, bandeau, thèmes (0.6.5, en cours)
+### 7.5 Interface : menu, thèmes, petits écrans, recherche, mode démo (0.6.5)
 
 | Élément | Fonctionnement |
 | :--- | :--- |
@@ -609,9 +609,13 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | ~~0.4 : évolution du patrimoine et frais~~ | **Reporté** (27/11/2026) : sans historique d'achats, seule la courbe des livrets aurait été possible. Fait en 0.5 avec les relevés de valeur du PEA (§3.2). **Analyse technique gelée** : aucun nouvel indicateur | Reporté |
 | **0.5.0** | PEA-PME (plafond partagé de 225 000 €, jauge, page dédiée, import ; §5.11) ; évolution du patrimoine (§3.2) | Publiée |
 | **0.6.0** | Référentiel Euronext, fiche d'une valeur et fondamentaux, critères personnels et liste de surveillance, simulation d'achat, outils de tracé (§5.12 à §5.15, §5.7 bis) ; plan de versements en pause | Publiée |
-| 0.6.5 | Fondations de l'interface : menu latéral regroupé, thèmes jour et nuit, mise en page adaptée aux petits écrans, recherche Ctrl + K, mode démo (§7.5) | En cours : thèmes, menu et bandeau faits ; petits écrans et graphique agrandi faits ; recherche Ctrl + K faite ; mode démo fait |
-| 0.7 à 0.9 | Batteries de tests ; PER (TMI, intérêt de défiscaliser, montant à verser) en 0.8 | — |
-| **1.0** | Version Android et tutoriel | — |
+| **0.6.5** | Fondations de l'interface : menu latéral regroupé, thèmes jour et nuit, mise en page adaptée aux petits écrans, graphique agrandi pour tracer, recherche Ctrl + K, mode démo (§7.5) | Publiée |
+| 0.7 | Version Linux (AppImage et .deb), batteries de tests, points de restauration et export programmé | — |
+| 0.7.5 | Tableau de bord unifié ; tableau de toutes les positions ; répartition par pays, secteur et entreprise ; courbe comparée aux indices et à l'inflation | — |
+| 0.8 | PER (TMI, intérêt de défiscaliser, montant à verser), page Fiscalité, Google Finance en secours de Yahoo | — |
+| 0.8.5 | Android en alpha (consultation et saisie, synchronisation chiffrée par fichier) | — |
+| 0.9 | Historique des transactions, bilan annuel, frais, alertes de prix, projection des dividendes | — |
+| **1.0** | Android stable | — |
 | V2 | Fichier JSON signé des paramètres réglementaires, assurance-vie, graphiques complets | — |
 
 ---
