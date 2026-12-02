@@ -12,7 +12,7 @@
 * le simulateur de retrait du PEA passe dans le groupe Outils ;
 * le mode démo est proposé au premier lancement.
 
-**Objectif :** restructurer l'interface en s'inspirant de l'ergonomie de Keep Your Folio, dans le respect de la charte (voir `feuille-de-route.md`).
+**Objectif :** restructurer l'interface, dans le respect de la charte (voir `feuille-de-route.md`).
 * La version prépare aussi l'arrivée du mobile : Android en 0.8.5.
 * **Aucune nouvelle fonction métier et aucune migration de schéma**, sauf le stockage du thème dans les préférences existantes.
 

@@ -1,16 +1,14 @@
 # €scarcell — Feuille de route jusqu'à la V2 (révisée le 02/12/2026)
 
-**Objectif (décision de l'utilisateur) :** rattraper Keep Your Folio (KYF), en s'inspirant fortement de ses idées, et sortir plus tôt les versions Linux et mobile.
+**Objectif :** devenir un outil complet de suivi de l'épargne française en euros, avec une interface moderne, et sortir plus tôt les versions Linux et mobile.
 
-**Limites de l'inspiration :** on reprend les idées (organisation, fonctions, ergonomie), jamais le code, les textes ou les visuels. La licence de KYF n'est pas connue.
-
-**Ce qu'€scarcell garde en propre :**
+**Points forts d'€scarcell :**
 * une application installée avec une base SQLite, des sauvegardes chiffrées et des migrations ;
 * des calculs fiscaux exacts ;
 * des sources tracées : chaque donnée garde son origine et sa date ;
 * des faits, jamais de recommandation.
 
-## Charte d'€scarcell (filtre pour toute fonction reprise de KYF)
+## Charte d'€scarcell (filtre pour toute nouvelle fonction)
 1. **Local et discret :** aucun serveur, aucun relais, aucune base communautaire. Seul l'identifiant d'un titre (ticker, ISIN) sort de la machine, jamais un montant ni une position.
 2. **Exact :** un calcul juste ou rien. Sinon, l'application affiche « indisponible » plutôt qu'une approximation.
 3. **Transparent :** chaque donnée affiche sa source et sa date, chaque calcul s'explique.
