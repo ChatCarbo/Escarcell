@@ -91,10 +91,13 @@ jobs:
           done
           echo "::error::Aucun brouillon $ETIQUETTE après 30 minutes. Créez-le, puis relancez ce flux (onglet Actions, Run workflow)."
           exit 1
+      # Les artefacts gardent leurs sous-dossiers (deb/, appimage/) : on ne prend que les fichiers des paquets.
       - name: Ajout des paquets Linux
         run: |
-          ls -l linux
-          gh release upload "$ETIQUETTE" linux/* --clobber
+          mapfile -t paquets < <(find linux -type f \( -name '*.deb' -o -name '*.AppImage' \) | sort)
+          printf '%s\n' "${paquets[@]}"
+          test "${#paquets[@]}" -eq 4
+          gh release upload "$ETIQUETTE" "${paquets[@]}" --clobber
       - name: SHA256SUMS.txt sur tous les fichiers de la release
         run: |
           mkdir tous
