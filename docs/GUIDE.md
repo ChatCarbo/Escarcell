@@ -22,7 +22,15 @@
 
 ### Avec l'installateur
 
-Téléchargez `€scarcell_x.y.z_x64-setup.exe` depuis la page **Releases** du dépôt GitHub, lancez-le et suivez les étapes. €scarcell apparaît ensuite dans le menu Démarrer.
+**Windows** : téléchargez `Escarcell_x.y.z_x64-setup.exe` depuis la page **Releases** du dépôt GitHub, lancez-le et suivez les étapes. €scarcell apparaît ensuite dans le menu Démarrer.
+
+**Linux (PC)** : Ubuntu 22.04 ou plus récent, Debian 12, Linux Mint 21.
+- Paquet `.deb` : `sudo apt install ./Escarcell_x.y.z_amd64.deb`, puis €scarcell dans le menu des applications.
+- AppImage, sans installation : `chmod +x Escarcell_x.y.z_amd64.AppImage`, puis double-clic ou `./Escarcell_x.y.z_amd64.AppImage`. S'il manque FUSE : `sudo apt install libfuse2` (ou `libfuse2t64` sous Ubuntu 24.04).
+
+**Raspberry Pi** (Pi 4 ou 5, Raspberry Pi OS **64 bits**, 4 Go de mémoire conseillés) : `sudo apt install ./Escarcell_x.y.z_arm64.deb`, ou l'AppImage `aarch64`.
+
+Les fichiers de chaque version sont accompagnés de `SHA256SUMS.txt`, pour vérifier un téléchargement : `sha256sum -c SHA256SUMS.txt --ignore-missing` sous Linux.
 
 ### Depuis le code source (Windows)
 
@@ -71,7 +79,7 @@ Les pages **Répartition**, **Dividendes** et **Retrait du PEA** portent sur le 
 
 **Échap** ferme seulement la fenêtre du dessus : la recherche, puis le graphique agrandi, puis la fiche, puis le menu.
 
-**Thème** : clair, sombre, ou celui de Windows (par défaut), dans **Paramètres**. Le changement est immédiat.
+**Thème** : clair, sombre, ou celui du système (par défaut), dans **Paramètres**. Le changement est immédiat.
 
 Le numéro de version d'€scarcell est affiché dans **Aide et à propos**. Si vous y activez la vérification des nouvelles versions (désactivée par défaut), un bandeau vert vous signale au démarrage qu'une nouvelle version est publiée, avec un lien vers la page de téléchargement.
 
@@ -455,7 +463,7 @@ Sauvegarde, restauration et effacement se font sur la page **Sauvegarde** ; le t
 
 En haut de la page **Sauvegarde** : choisissez un dossier (de préférence une clé USB, un disque externe ou un dossier synchronisé comme OneDrive ou Google Drive), puis un mot de passe. Ensuite, **à chaque fermeture d'€scarcell**, une sauvegarde chiffrée de vos données y est écrite, sans rien vous demander.
 
-- Le mot de passe est gardé par Windows (Gestionnaire d'identification ; sous Linux, le trousseau du système), pas par €scarcell. **Notez-le aussi ailleurs** : après une réinstallation, il faudra le retrouver.
+- Le mot de passe est gardé par le système (Gestionnaire d'identification sous Windows ; sous Linux, le trousseau GNOME Keyring ou KWallet, qui doit être présent et ouvert), pas par €scarcell. **Notez-le aussi ailleurs** : après une réinstallation, il faudra le retrouver.
 - Les **10 dernières** sauvegardes sont gardées : ce sont vos points de restauration, listés sur la page avec leur date. **Restaurer…** remplace vos données par l'une d'elles, après une copie de sécurité.
 - Rien n'est écrit si vos données n'ont pas changé, ni en mode démo.
 - Si la sauvegarde n'a pas pu être faite (clé USB retirée, par exemple), un bandeau vous le dit au lancement suivant. La fermeture n'est jamais bloquée.
@@ -485,7 +493,7 @@ Le tableau liste le taux retenu par chaque pays sur les dividendes. Les valeurs 
 
 ### Thème
 
-**Système** (par défaut) suit le réglage clair ou sombre de Windows, et change avec lui ; **Clair** et **Sombre** l'imposent. Le choix est mémorisé.
+**Système** (par défaut) suit le réglage clair ou sombre de votre système, et change avec lui ; **Clair** et **Sombre** l'imposent. Le choix est mémorisé.
 
 ### Nouvelles versions
 
@@ -495,7 +503,7 @@ Dans **Aide et à propos**, la case **Vérifier au démarrage** est **décochée
 
 ### Où sont mes données ?
 
-L'emplacement exact est affiché sur la page **Sauvegarde**. Sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db`.
+L'emplacement exact est affiché sur la page **Sauvegarde**. Sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db` ; sous Linux (Raspberry Pi compris) : `~/.local/share/fr.chatcarbo.escarcell/escarcell.db`.
 
 Avant chaque mise à jour de la structure de la base (nouvelle version), €scarcell en fait une copie complète à côté, `escarcell-avant-migration-v<version>-…db` (5 dernières gardées), restaurable depuis la page Sauvegarde.
 

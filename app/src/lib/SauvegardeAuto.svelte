@@ -144,7 +144,7 @@
     {/if}
     {#if dossier}
       <p class="message attention">
-        Le mot de passe est confié au coffre de votre système (Windows : Gestionnaire d'identification) pour que la
+        Le mot de passe est confié au coffre de votre système (Gestionnaire d'identification sous Windows, trousseau sous Linux) pour que la
         sauvegarde se fasse sans rien vous demander. <b>Notez-le aussi ailleurs</b> : sans lui, les sauvegardes sont
         illisibles, par exemple après une réinstallation.
       </p>

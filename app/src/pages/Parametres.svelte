@@ -102,7 +102,7 @@
       <button class:actif={theme.choix === t.id} aria-pressed={theme.choix === t.id} onclick={() => changerTheme(t.id)}>{t.libelle}</button>
     {/each}
   </div>
-  <p class="discret petit">« Système » suit le réglage clair ou sombre de Windows, et change avec lui.</p>
+  <p class="discret petit">« Système » suit le réglage clair ou sombre de votre système, et change avec lui.</p>
 </section>
 
 {#if seuils}

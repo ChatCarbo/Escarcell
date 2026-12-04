@@ -27,6 +27,15 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Finance",
+    "shortDescription": "Suivi local des livrets réglementés, du PEA et du PEA-PME",
+    "longDescription": "€scarcell : logiciel libre et local pour suivre ses livrets réglementés, son PEA et son PEA-PME. Les données restent sur l'ordinateur.",
+    "linux": {
+      "deb": {
+        "depends": ["libdbus-1-3"],
+        "section": "misc"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

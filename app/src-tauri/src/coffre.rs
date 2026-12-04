@@ -18,8 +18,14 @@ const NOM: &str = "sauvegarde-automatique";
 /// Coffre du système d'exploitation.
 pub struct CoffreSysteme;
 
+/// Précision ajoutée aux erreurs du coffre : sous Linux, le coffre est un service à part, parfois absent.
+#[cfg(target_os = "linux")]
+const AIDE: &str = " (sous Linux, il faut un trousseau Secret Service ouvert : GNOME Keyring ou KWallet)";
+#[cfg(not(target_os = "linux"))]
+const AIDE: &str = "";
+
 fn entree() -> Result<keyring::Entry, String> {
-    keyring::Entry::new(SERVICE, NOM).map_err(|e| format!("Coffre du système indisponible : {e}"))
+    keyring::Entry::new(SERVICE, NOM).map_err(|e| format!("Coffre du système indisponible : {e}{AIDE}"))
 }
 
 impl Coffre for CoffreSysteme {
@@ -27,12 +33,14 @@ impl Coffre for CoffreSysteme {
         match entree()?.get_password() {
             Ok(m) => Ok(Some(m)),
             Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(format!("Coffre du système illisible : {e}")),
+            Err(e) => Err(format!("Coffre du système illisible : {e}{AIDE}")),
         }
     }
 
     fn ecrire(&self, mot_de_passe: &str) -> Result<(), String> {
-        entree()?.set_password(mot_de_passe).map_err(|e| format!("Le coffre du système a refusé le mot de passe : {e}"))
+        entree()?
+            .set_password(mot_de_passe)
+            .map_err(|e| format!("Le coffre du système a refusé le mot de passe : {e}{AIDE}"))
     }
 
     fn effacer(&self) -> Result<(), String> {

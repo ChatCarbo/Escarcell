@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ChatCarbo/escarcell/releases/latest"><strong>Télécharger pour Windows</strong></a> ·
+  <a href="https://github.com/ChatCarbo/escarcell/releases/latest"><strong>Télécharger (Windows, Linux, Raspberry Pi)</strong></a> ·
   <a href="docs/GUIDE.md">Guide d'utilisation</a> ·
   <a href="CHANGELOG.md">Nouveautés</a>
 </p>
@@ -66,7 +66,7 @@
 
 ### Interface
 - **Menu regroupé** : Patrimoine, Analyses, Outils ; €scarcell rouvre la dernière page affichée.
-- **Thèmes clair et sombre**, ou celui de Windows.
+- **Thèmes clair et sombre**, ou celui du système.
 - **Recherche partout (Ctrl + K)** : une page, une de vos lignes, un livret, une valeur Euronext ou une action rapide, au clavier, sans connexion.
 - **Fenêtre étroite** : le menu se replie et les tableaux n'affichent que l'essentiel, jusqu'à 360 pixels de large.
 - **Mode démo** : découvrez l'application avec des données fictives, sans toucher à vos données ni vous connecter à Internet.
@@ -137,6 +137,34 @@ Captures faites en **mode démo** : toutes les données sont fictives.
 
 Un installateur `.msi` est aussi proposé, pour un déploiement géré.
 
+### Linux (PC)
+
+Ubuntu 22.04 ou plus récent, Debian 12, Linux Mint 21 et leurs dérivées. Sur la page [Versions](https://github.com/ChatCarbo/escarcell/releases/latest) :
+
+- **Paquet .deb** (Debian, Ubuntu, Mint) : téléchargez `Escarcell_x.y.z_amd64.deb`, puis
+  ```sh
+  sudo apt install ./Escarcell_x.y.z_amd64.deb
+  ```
+  €scarcell apparaît dans le menu des applications (catégorie Bureautique ou Finance).
+- **AppImage** (toute distribution, sans installation) : téléchargez `Escarcell_x.y.z_amd64.AppImage`, puis
+  ```sh
+  chmod +x Escarcell_x.y.z_amd64.AppImage
+  ./Escarcell_x.y.z_amd64.AppImage
+  ```
+  Si l'AppImage refuse de démarrer en parlant de FUSE : `sudo apt install libfuse2` (Ubuntu 22.04) ou `libfuse2t64` (Ubuntu 24.04).
+
+### Raspberry Pi
+
+Raspberry Pi 4 ou 5 sous **Raspberry Pi OS 64 bits** (Debian 12 ou plus récent) ; 4 Go de mémoire conseillés. Le Raspberry Pi OS 32 bits n'est pas pris en charge.
+
+```sh
+sudo apt install ./Escarcell_x.y.z_arm64.deb
+```
+
+Ou l'AppImage `Escarcell_x.y.z_aarch64.AppImage`, comme sur PC.
+
+La **sauvegarde automatique** garde son mot de passe dans le trousseau du système (GNOME Keyring, KWallet), présent sur les bureaux courants. Sans trousseau, elle ne peut pas être activée ; tout le reste fonctionne.
+
 ### Depuis le code source
 
 Voir [Compiler et lancer](docs/COMPILER.md) : Rust 1.77 ou plus, Node.js 20 ou plus, puis `npm run tauri build`.
@@ -154,7 +182,7 @@ Le [guide d'utilisation](docs/GUIDE.md) détaille chaque écran.
 
 ## Vos données sont protégées
 
-- Tout est enregistré dans un seul fichier sur votre ordinateur (sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db`).
+- Tout est enregistré dans un seul fichier sur votre ordinateur (sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db` ; sous Linux : `~/.local/share/fr.chatcarbo.escarcell/escarcell.db`).
 - **Copie de sécurité automatique** dans le même dossier (`escarcell-avant-…db`, les 5 dernières de chaque sorte), juste avant un **import**, une **restauration** et chaque **mise à jour de la structure de la base** lors d'une nouvelle version. Sans copie réussie, la mise à jour n'est pas faite.
 - **Restauration** de n'importe laquelle de ces copies, ou d'une sauvegarde chiffrée, depuis la page **Sauvegarde**.
 - Une base reste lisible par toutes les versions suivantes : chaque version ajoute ses changements sans effacer les données.
@@ -196,7 +224,7 @@ Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€sca
 | 0.5 (publiée) | PEA-PME (plafond partagé de 225 000 €), évolution du patrimoine |
 | 0.6 (publiée) | Analyse des actions (référentiel Euronext, fiche, ratios, critères, liste de surveillance), outils de tracé |
 | **0.6.5** (publiée) | Interface : menu regroupé, thèmes clair et sombre, petits écrans, recherche Ctrl + K, mode démo |
-| 0.7 | Version Linux, tests renforcés |
+| **0.7** (en cours) | Version Linux (PC et Raspberry Pi), sauvegarde automatique chiffrée, tests de compatibilité |
 | 0.7.5 | Tableau de bord unifié, répartition par pays, secteur et entreprise |
 | 0.8 | PER (intérêt de défiscaliser selon la tranche d'imposition), page Fiscalité |
 | 0.8.5 | Android (première version de test) |

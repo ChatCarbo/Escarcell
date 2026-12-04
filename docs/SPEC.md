@@ -485,7 +485,7 @@ Bouton **Importer…** sur la page PEA, à côté d'« Exporter en CSV », et **
 
 Format CSV : séparateur « ; », virgule décimale, UTF-8 avec BOM, pour une ouverture directe dans Excel ou LibreOffice en français. Images PNG en double résolution, aux couleurs du thème. L'emplacement est choisi par l'utilisateur ; seules les extensions `.csv` et `.png` sont acceptées par la commande d'enregistrement.
 
-L'emplacement du fichier de données est affiché (sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db`). Avant d'appliquer des migrations à une base existante, copie complète `escarcell-avant-migration-v<version>-AAAAMMJJ-HHMMSS.db` (VACUUM INTO, 5 dernières gardées) ; si la copie échoue, aucune migration n'est appliquée. Changement de nom (0.4) : si cette base n'existe pas, celle d'Escarcelle (`fr.chatcarbo.escarcelle\escarcelle.db`, avec son journal) est copiée au démarrage, sans modifier l'original.
+L'emplacement du fichier de données est affiché (sous Windows : `%APPDATA%\fr.chatcarbo.escarcell\escarcell.db` ; sous Linux : `~/.local/share/fr.chatcarbo.escarcell/escarcell.db`). Avant d'appliquer des migrations à une base existante, copie complète `escarcell-avant-migration-v<version>-AAAAMMJJ-HHMMSS.db` (VACUUM INTO, 5 dernières gardées) ; si la copie échoue, aucune migration n'est appliquée. Changement de nom (0.4) : si cette base n'existe pas, celle d'Escarcelle (`fr.chatcarbo.escarcelle\escarcelle.db`, avec son journal) est copiée au démarrage, sans modifier l'original.
 
 ### 7.5 Interface : menu, thèmes, petits écrans, recherche, mode démo (0.6.5)
 
@@ -538,6 +538,26 @@ Règle 7 de la charte : une base laissée par n'importe quelle version publiée 
 | Table des versions | La dernière version listée doit laisser le schéma courant : ajouter une migration impose d'ajouter sa version au test |
 
 L'interface est vérifiée par `npm run check` (svelte-check, échec au moindre avertissement) dans la CI.
+
+### 7.8 Version Linux (0.7)
+
+| Paquet | Pour | Remarque |
+| :--- | :--- | :--- |
+| `Escarcell_x.y.z_amd64.deb` | PC sous Debian, Ubuntu, Linux Mint | Dépendances déclarées : WebKitGTK 4.1, GTK 3 (ajoutées par Tauri), `libdbus-1-3` (coffre) |
+| `Escarcell_x.y.z_amd64.AppImage` | PC sous toute distribution | Un seul fichier, sans installation |
+| `Escarcell_x.y.z_arm64.deb` | Raspberry Pi 4 et 5 (Raspberry Pi OS 64 bits), Ubuntu ARM | Mêmes dépendances |
+| `Escarcell_x.y.z_aarch64.AppImage` | Machines ARM 64 bits | — |
+
+| Point | Règle |
+| :--- | :--- |
+| Construction | Par GitHub Actions, sur des machines natives `ubuntu-22.04` (x86_64) et `ubuntu-22.04-arm` (arm64), sans émulation. Ubuntu 22.04 est la base la plus ancienne supportée (glibc 2.35) |
+| Publication | `release-linux.yml`, déclenché par l'étiquette `v*` : vérifie que l'étiquette égale la version de `tauri.conf.json`, construit, attend le brouillon de release (30 min au plus), y ajoute les 4 fichiers, puis recalcule `SHA256SUMS.txt` sur **tous** les fichiers de la release (Windows et Linux). Ne publie jamais. Relançable à la main pour une étiquette donnée |
+| Essai avant release | Sur chaque envoi sur `main`, la CI construit les mêmes paquets, téléchargeables 7 jours (artefacts) |
+| Données | `~/.local/share/fr.chatcarbo.escarcell/` (dossier de données de Tauri), même structure que sous Windows. Reprise d'Escarcelle sans objet (jamais publiée sous Linux) |
+| Coffre | Secret Service (GNOME Keyring, KWallet) par D-Bus. Absent ou verrouillé : la sauvegarde automatique ne peut pas être activée, le message d'erreur l'explique ; rien d'autre n'est touché |
+| Liens | Module opener (`xdg-open`) |
+| Interface | Identique : thèmes (le thème « Système » suit le réglage clair ou sombre du bureau), menu, Ctrl + K, mode démo, outils de tracé |
+| Hors périmètre | Flatpak, Snap, Raspberry Pi OS 32 bits, signature des paquets, dépôt APT |
 
 ---
 
@@ -617,7 +637,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
   - La suite a été vérifiée par **mutation** : six erreurs volontaires dans le moteur (versement compté dès sa quinzaine, taux pris en fin de quinzaine, solde de départ décalé, mauvais solde de départ retenu, arrondi par troncature, solde négatif rémunéré) sont toutes détectées.
 - `tests/robustesse.rs` : entrées vides, courtes, constantes ou mal formées (analyse technique, chandeliers, dividendes, ISIN, dates) et simulation des livrets pour toute date depuis le début de l'historique des taux ; aucune fonction ne doit planter, et les indicateurs gardent la longueur de l'historique.
 - `cargo test` dans `app/src-tauri` : **55 tests** — évolution du patrimoine, PEA-PME (lignes et dividendes séparés, plafonds), import (complet, doublons, relevé de livret, modèle identique à la saisie manuelle, performance), répartition et rééquilibrage, retrait du PEA, synthèse, calendrier des dividendes, reprise de l'ancienne base, historique normalisé des livrets, sauvegarde chiffrée (aller-retour, altération d'un octet, mauvais mot de passe, en-tête démesuré, vecteur de référence indépendant), intérêts année par année, solde de départ, contrôle du plafond et du solde à la date de valeur, base SQLite (lignes, dividendes, événements), migration d'une base 0.2 avec CTO et PEA-PME, sauvegarde et restauration, ISIN, symboles, places et pays, dates, numéros de version.
-- Intégration continue (GitHub Actions) à chaque envoi : `cargo fmt --check`, `cargo clippy -D warnings`, tests du cœur sous Linux et avec Rust 1.75 (version minimale), build de l'interface et tests de l'application sous Windows.
+- Intégration continue (GitHub Actions) à chaque envoi : `cargo fmt --check`, `cargo clippy -D warnings`, tests du cœur sous Linux et avec Rust 1.75 (version minimale), build de l'interface, svelte-check et tests de l'application sous Windows et sous Linux (Ubuntu 22.04) ; sur `main`, construction des paquets Linux pour x86_64 et arm64 (§7.8).
 - Règles de robustesse de l'application :
   - aucune commande ne garde le verrou de la base pendant une requête réseau (vérifié par le compilateur : les commandes asynchrones doivent être `Send`) ;
   - si une commande plante en tenant le verrou, il est récupéré au lieu de bloquer toutes les commandes suivantes ;
@@ -643,11 +663,11 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | **0.5.0** | PEA-PME (plafond partagé de 225 000 €, jauge, page dédiée, import ; §5.11) ; évolution du patrimoine (§3.2) | Publiée |
 | **0.6.0** | Référentiel Euronext, fiche d'une valeur et fondamentaux, critères personnels et liste de surveillance, simulation d'achat, outils de tracé (§5.12 à §5.15, §5.7 bis) ; plan de versements en pause | Publiée |
 | **0.6.5** | Fondations de l'interface : menu latéral regroupé, thèmes jour et nuit, mise en page adaptée aux petits écrans, graphique agrandi pour tracer, recherche Ctrl + K, mode démo (§7.5) | Publiée |
-| 0.7 | Version Linux (AppImage et .deb), batteries de tests, points de restauration et export programmé | — |
+| 0.7 | Version Linux (AppImage et .deb, PC et Raspberry Pi, §7.8), sauvegarde chiffrée automatique avec 10 points de restauration (§7.6), tests de compatibilité des bases (§7.7) | En cours |
 | 0.7.5 | Tableau de bord unifié ; tableau de toutes les positions ; répartition par pays, secteur et entreprise ; courbe comparée aux indices et à l'inflation | — |
 | 0.8 | PER (TMI, intérêt de défiscaliser, montant à verser), page Fiscalité, Google Finance en secours de Yahoo | — |
 | 0.8.5 | Android en alpha (consultation et saisie, synchronisation chiffrée par fichier) | — |
-| 0.9 | Historique des transactions, bilan annuel, frais, alertes de prix, projection des dividendes | — |
+| 0.9 | Historique des transactions, bilan annuel, frais, projection des dividendes | — |
 | **1.0** | Android stable | — |
 | V2 | Fichier JSON signé des paramètres réglementaires, assurance-vie, graphiques complets | — |
 

@@ -1,0 +1,106 @@
+name: Release Linux
+
+# 0.7 : à l'envoi d'une étiquette v*, construit les paquets Linux pour PC (x86_64) et Raspberry Pi (arm64), sur des
+# machines natives, et les ajoute au brouillon de release créé depuis Windows (docs/PUBLIER.md). Puis recalcule
+# SHA256SUMS.txt sur tous les fichiers de la release (Windows et Linux). Ne publie jamais la release.
+
+on:
+  push:
+    tags: ["v*"]
+  # Relance à la main pour une étiquette déjà envoyée (brouillon créé trop tard, échec réseau…).
+  workflow_dispatch:
+    inputs:
+      etiquette:
+        description: "Étiquette de la release (ex. v0.7.0)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  ETIQUETTE: ${{ inputs.etiquette || github.ref_name }}
+
+jobs:
+  paquets:
+    name: Paquets ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ETIQUETTE }}
+      - name: L'étiquette correspond à la version de l'application
+        run: |
+          version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' app/src-tauri/tauri.conf.json)
+          echo "Étiquette $ETIQUETTE, version $version"
+          test "$ETIQUETTE" = "v$version"
+      - name: Dépendances système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev patchelf libfuse2 file pkg-config build-essential
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Construction (.deb et AppImage)
+        working-directory: app
+        run: |
+          npm ci
+          npm run tauri -- build --bundles deb,appimage
+      - name: Fichiers produits
+        run: ls -l app/target/release/bundle/deb/*.deb app/target/release/bundle/appimage/*.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            app/target/release/bundle/deb/*.deb
+            app/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+
+  ajout-au-brouillon:
+    name: Ajout au brouillon de release et empreintes
+    needs: paquets
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: linux
+          merge-multiple: true
+      # Le brouillon est créé depuis Windows juste après l'envoi de l'étiquette : attente de 30 minutes au plus.
+      - name: Attente du brouillon de release
+        run: |
+          for i in $(seq 1 60); do
+            if gh release view "$ETIQUETTE" --json isDraft --jq .isDraft > etat.txt 2>/dev/null; then
+              if [ "$(cat etat.txt)" = "true" ]; then echo "Brouillon trouvé."; exit 0; fi
+              echo "::error::La release $ETIQUETTE est déjà publiée : rien n'est ajouté."
+              exit 1
+            fi
+            echo "Pas encore de brouillon $ETIQUETTE ($i/60), nouvel essai dans 30 s."
+            sleep 30
+          done
+          echo "::error::Aucun brouillon $ETIQUETTE après 30 minutes. Créez-le, puis relancez ce flux (onglet Actions, Run workflow)."
+          exit 1
+      - name: Ajout des paquets Linux
+        run: |
+          ls -l linux
+          gh release upload "$ETIQUETTE" linux/* --clobber
+      - name: SHA256SUMS.txt sur tous les fichiers de la release
+        run: |
+          mkdir tous
+          gh release download "$ETIQUETTE" --dir tous --skip-existing
+          rm -f tous/SHA256SUMS.txt
+          (cd tous && sha256sum -- * | sort -k2) > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -ge 4
+          gh release upload "$ETIQUETTE" SHA256SUMS.txt --clobber

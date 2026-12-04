@@ -60,3 +60,77 @@ jobs:
       - run: cargo clippy --all-targets
       # Comprend les tests de compatibilité : bases et sauvegardes de chaque version publiée.
       - run: cargo test
+
+  # 0.7 : l'application aussi sous Linux (Ubuntu 22.04, la plus ancienne base supportée pour la glibc).
+  application-linux:
+    name: Application Linux (interface, vérification, tests)
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dépendances système (WebKitGTK, D-Bus pour le coffre)
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev pkg-config build-essential
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check
+      - run: cargo clippy --all-targets
+      - run: cargo test
+
+  # Construction des paquets Linux à chaque envoi sur main, sans publication : PC (x86_64) et Raspberry Pi (arm64),
+  # sur des machines natives. Les paquets restent téléchargeables 7 jours dans l'onglet Actions, pour une recette
+  # avant la release.
+  paquets-linux:
+    name: Paquets Linux ${{ matrix.arch }}
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dépendances système
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev patchelf libfuse2 file pkg-config build-essential
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+          key: paquets-${{ matrix.arch }}
+      - run: npm ci
+      - name: Construction (.deb et AppImage)
+        run: npm run tauri -- build --bundles deb,appimage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: escarcell-linux-${{ matrix.arch }}
+          path: |
+            app/target/release/bundle/deb/*.deb
+            app/target/release/bundle/appimage/*.AppImage
+          retention-days: 7
+          if-no-files-found: error
