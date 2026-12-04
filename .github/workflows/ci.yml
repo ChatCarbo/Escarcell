@@ -32,7 +32,7 @@ jobs:
       - run: cargo test
 
   application:
-    name: Application Windows (build de l'interface, tests)
+    name: Application Windows (interface, vérification, tests)
     runs-on: windows-latest
     defaults:
       run:
@@ -53,6 +53,10 @@ jobs:
         run: if (Test-Path package-lock.json) { npm ci } else { npm install }
       - name: Build de l'interface (Svelte)
         run: npm run build
+      # svelte-check : types, accessibilité, avertissements Svelte ; échoue au moindre avertissement.
+      - name: Vérification de l'interface (svelte-check)
+        run: npm run check
       - run: cargo fmt --check
       - run: cargo clippy --all-targets
+      # Comprend les tests de compatibilité : bases et sauvegardes de chaque version publiée.
       - run: cargo test

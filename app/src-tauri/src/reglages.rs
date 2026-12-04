@@ -207,6 +207,21 @@ struct Lecture {
     a_effacer: bool,
 }
 
+/// Une base à restaurer est-elle une base €scarcell, d'une version que celle-ci sait lire ? Rend sa version.
+pub(crate) fn verifier_base(base: &Path) -> Resultat<i64> {
+    if !Store::est_sauvegarde(base) {
+        return Err("Ce fichier n'est pas une sauvegarde €scarcell.".into());
+    }
+    let v = Store::version_schema_fichier(base).unwrap_or(0);
+    if v > Store::version_schema_connue() {
+        return Err(
+            "Cette sauvegarde vient d'une version plus récente d'€scarcell : mettez €scarcell à jour avant de la restaurer."
+                .into(),
+        );
+    }
+    Ok(v)
+}
+
 fn lire(etat: &Etat, chemin: &Path, mot_de_passe: Option<&str>) -> Resultat<Lecture> {
     let mut entete = [0u8; 4];
     let chiffree = std::fs::File::open(chemin)
@@ -237,17 +252,7 @@ fn lire(etat: &Etat, chemin: &Path, mot_de_passe: Option<&str>) -> Resultat<Lect
         (info, chemin.to_path_buf(), false)
     };
     let lecture = Lecture { info, base, a_effacer };
-    let verifier = || -> Resultat<i64> {
-        if !Store::est_sauvegarde(&lecture.base) {
-            return Err("Ce fichier n'est pas une sauvegarde €scarcell.".into());
-        }
-        let v = Store::version_schema_fichier(&lecture.base).unwrap_or(0);
-        if v > Store::version_schema_connue() {
-            return Err("Cette sauvegarde vient d'une version plus récente d'€scarcell : mettez €scarcell à jour avant de la restaurer.".into());
-        }
-        Ok(v)
-    };
-    match verifier() {
+    match verifier_base(&lecture.base) {
         Ok(v) => {
             let mut lecture = lecture;
             lecture.info.version_schema = v;

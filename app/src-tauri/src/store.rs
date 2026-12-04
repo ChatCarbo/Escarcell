@@ -1645,6 +1645,19 @@ impl Store {
         Ok(self.conn.query_row("SELECT total_changes()", [], |r| r.get(0))?)
     }
 
+    /// Base telle qu'une ancienne version l'a laissée (tests de compatibilité) : schéma arrêté à la migration
+    /// `version`, puis données de `sql`, écrites avec les colonnes de ce schéma.
+    #[cfg(test)]
+    pub fn creer_base_ancienne(chemin: &Path, version: usize, sql: &str) -> Result<(), StoreError> {
+        let conn = Connection::open(chemin)?;
+        for m in &MIGRATIONS[..version] {
+            conn.execute_batch(m)?;
+        }
+        conn.pragma_update(None, "user_version", version as i64)?;
+        conn.execute_batch(sql)?;
+        Ok(())
+    }
+
     /// Requêtes SQL brutes, pour préparer une base dans les tests des autres modules.
     #[cfg(test)]
     pub fn executer_sql(&self, sql: &str) -> Result<(), StoreError> {

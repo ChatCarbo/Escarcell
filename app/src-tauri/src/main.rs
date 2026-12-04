@@ -5,6 +5,8 @@ mod calendrier;
 mod chiffrement;
 mod coffre;
 mod commands;
+#[cfg(test)]
+mod compatibilite;
 mod cours;
 mod demo;
 mod enveloppe;

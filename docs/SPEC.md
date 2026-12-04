@@ -526,6 +526,21 @@ L'emplacement du fichier de données est affiché (sous Windows : `%APPDATA%\fr.
 
 ---
 
+### 7.7 Compatibilité des bases et des sauvegardes (0.7)
+
+Règle 7 de la charte : une base laissée par n'importe quelle version publiée s'ouvre dans la version courante, sans perte. Vérifié par des tests (`app/src-tauri/src/compatibilite.rs`), lancés par la CI à chaque envoi :
+
+| Test | Contrôle |
+| :--- | :--- |
+| Ouverture | Pour chaque version publiée (0.3 : schéma 7 ; 0.4 : 13 ; 0.5 : 14 ; 0.6 et 0.6.5 : 19), une base est construite jusqu'à ce schéma avec les colonnes de l'époque, remplie (livrets, opérations, intérêts relevés, lignes du PEA, cours, dividendes, réglages, valorisations, référentiel, surveillance, critère selon la version), puis ouverte. Les résultats (soldes et intérêts des livrets, valeur, investi et dividendes du PEA, évolution du patrimoine, réglages, contenus) doivent être **identiques** à ceux d'une base neuve contenant les mêmes données, et égaux aux valeurs attendues |
+| Restauration | Une sauvegarde de chaque version publiée se restaure dans une base existante : schéma mis à jour, données remplacées, mêmes résultats. Le déchiffrement des anciennes sauvegardes chiffrées (`.escarcelle`, `.escarcell`, même format) est couvert par le vecteur de référence de `chiffrement` |
+| Version future | Une sauvegarde d'une version plus récente est refusée avec un message ; un fichier qui n'est pas une base est refusé |
+| Table des versions | La dernière version listée doit laisser le schéma courant : ajouter une migration impose d'ajouter sa version au test |
+
+L'interface est vérifiée par `npm run check` (svelte-check, échec au moindre avertissement) dans la CI.
+
+---
+
 ## 8. Données et architecture
 
 ### 8.1 Unités
