@@ -545,7 +545,7 @@ L'interface est vérifiée par `npm run check` (svelte-check, échec au moindre 
 | :--- | :--- | :--- |
 | `Escarcell_x.y.z_amd64.deb` | PC sous Debian, Ubuntu, Linux Mint | Dépendances déclarées : WebKitGTK 4.1, GTK 3 (ajoutées par Tauri), `libdbus-1-3` (coffre) |
 | `Escarcell_x.y.z_amd64.AppImage` | PC sous toute distribution | Un seul fichier, sans installation |
-| `Escarcell_x.y.z_arm64.deb` | Raspberry Pi 4 et 5 (Raspberry Pi OS 64 bits), Ubuntu ARM | Mêmes dépendances |
+| `Escarcell_x.y.z_arm64.deb` | Raspberry Pi 3 B+, 4 et 5 (Raspberry Pi OS 64 bits), Ubuntu ARM ; vérifié sur un Pi 3 B+ (démarrage lent, utilisation fluide) | Mêmes dépendances |
 | `Escarcell_x.y.z_aarch64.AppImage` | Machines ARM 64 bits | — |
 
 | Point | Règle |
@@ -663,7 +663,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | **0.5.0** | PEA-PME (plafond partagé de 225 000 €, jauge, page dédiée, import ; §5.11) ; évolution du patrimoine (§3.2) | Publiée |
 | **0.6.0** | Référentiel Euronext, fiche d'une valeur et fondamentaux, critères personnels et liste de surveillance, simulation d'achat, outils de tracé (§5.12 à §5.15, §5.7 bis) ; plan de versements en pause | Publiée |
 | **0.6.5** | Fondations de l'interface : menu latéral regroupé, thèmes jour et nuit, mise en page adaptée aux petits écrans, graphique agrandi pour tracer, recherche Ctrl + K, mode démo (§7.5) | Publiée |
-| 0.7 | Version Linux (AppImage et .deb, PC et Raspberry Pi, §7.8), sauvegarde chiffrée automatique avec 10 points de restauration (§7.6), tests de compatibilité des bases (§7.7) | En cours |
+| 0.7 | Version Linux (AppImage et .deb, PC et Raspberry Pi, §7.8), sauvegarde chiffrée automatique avec 10 points de restauration (§7.6), tests de compatibilité des bases (§7.7) | Publiée |
 | 0.7.5 | Tableau de bord unifié ; tableau de toutes les positions ; répartition par pays, secteur et entreprise ; courbe comparée aux indices et à l'inflation | — |
 | 0.8 | PER (TMI, intérêt de défiscaliser, montant à verser), page Fiscalité, Google Finance en secours de Yahoo | — |
 | 0.8.5 | Android en alpha (consultation et saisie, synchronisation chiffrée par fichier) | — |

@@ -2,11 +2,13 @@
 
 Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaque fonction est dans la [spécification](docs/SPEC.md).
 
-## 0.7.0 — en cours
+## 0.7.0 — 04/12/2026
+
+Notes complètes : [docs/notes-de-version/0.7.0.md](docs/notes-de-version/0.7.0.md).
 
 - **Sauvegarde automatique** : à chaque fermeture, une sauvegarde chiffrée (même chiffrement que la sauvegarde manuelle) dans le dossier de votre choix ; mot de passe gardé par le coffre du système ; les 10 dernières sont gardées et restaurables depuis la page Sauvegarde ; rien n'est écrit si vos données n'ont pas changé.
 - **Tests de compatibilité** : une base et une sauvegarde de chaque version publiée (0.3 à 0.6.5) s'ouvrent sans perte et donnent les mêmes résultats ; vérification de l'interface (svelte-check) dans l'intégration continue.
-- **Version Linux** : paquets `.deb` et AppImage pour PC (x86_64) et **Raspberry Pi** 4 et 5 (Raspberry Pi OS 64 bits), construits par l'intégration continue et joints à chaque version ; tests de l'application aussi sous Linux. `SHA256SUMS.txt` couvre désormais tous les fichiers publiés.
+- **Version Linux** : paquets `.deb` et AppImage pour PC (x86_64) et **Raspberry Pi** 3 B+, 4 et 5 (Raspberry Pi OS 64 bits), construits par l'intégration continue et joints à chaque version ; tests de l'application aussi sous Linux. `SHA256SUMS.txt` couvre désormais tous les fichiers publiés.
 
 ## 0.6.5 — 02/12/2026
 

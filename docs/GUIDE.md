@@ -28,7 +28,7 @@
 - Paquet `.deb` : `sudo apt install ./Escarcell_x.y.z_amd64.deb`, puis €scarcell dans le menu des applications.
 - AppImage, sans installation : `chmod +x Escarcell_x.y.z_amd64.AppImage`, puis double-clic ou `./Escarcell_x.y.z_amd64.AppImage`. S'il manque FUSE : `sudo apt install libfuse2` (ou `libfuse2t64` sous Ubuntu 24.04).
 
-**Raspberry Pi** (Pi 4 ou 5, Raspberry Pi OS **64 bits**, 4 Go de mémoire conseillés) : `sudo apt install ./Escarcell_x.y.z_arm64.deb`, ou l'AppImage `aarch64`.
+**Raspberry Pi** (Pi 3 B+, 4 ou 5, Raspberry Pi OS **64 bits** ; démarrage lent sur un Pi 3) : `sudo apt install ./Escarcell_x.y.z_arm64.deb`, ou l'AppImage `aarch64`.
 
 Les fichiers de chaque version sont accompagnés de `SHA256SUMS.txt`, pour vérifier un téléchargement : `sha256sum -c SHA256SUMS.txt --ignore-missing` sous Linux.
 

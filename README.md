@@ -155,7 +155,7 @@ Ubuntu 22.04 ou plus récent, Debian 12, Linux Mint 21 et leurs dérivées. Sur 
 
 ### Raspberry Pi
 
-Raspberry Pi 4 ou 5 sous **Raspberry Pi OS 64 bits** (Debian 12 ou plus récent) ; 4 Go de mémoire conseillés. Le Raspberry Pi OS 32 bits n'est pas pris en charge.
+Raspberry Pi 3 B+, 4 ou 5 sous **Raspberry Pi OS 64 bits** (Debian 12 ou plus récent). Sur un Pi 3, le démarrage est lent, puis l'utilisation reste fluide ; un Pi 4 ou 5 est plus confortable. Le Raspberry Pi OS 32 bits n'est pas pris en charge.
 
 ```sh
 sudo apt install ./Escarcell_x.y.z_arm64.deb
@@ -224,7 +224,7 @@ Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€sca
 | 0.5 (publiée) | PEA-PME (plafond partagé de 225 000 €), évolution du patrimoine |
 | 0.6 (publiée) | Analyse des actions (référentiel Euronext, fiche, ratios, critères, liste de surveillance), outils de tracé |
 | **0.6.5** (publiée) | Interface : menu regroupé, thèmes clair et sombre, petits écrans, recherche Ctrl + K, mode démo |
-| **0.7** (en cours) | Version Linux (PC et Raspberry Pi), sauvegarde automatique chiffrée, tests de compatibilité |
+| **0.7** (publiée) | Version Linux (PC et Raspberry Pi), sauvegarde automatique chiffrée, tests de compatibilité |
 | 0.7.5 | Tableau de bord unifié, répartition par pays, secteur et entreprise |
 | 0.8 | PER (intérêt de défiscaliser selon la tranche d'imposition), page Fiscalité |
 | 0.8.5 | Android (première version de test) |
