@@ -40,6 +40,14 @@ export const api = {
   etatDemo: () => invoke('etat_demo'),
   entrerDemo: () => invoke('entrer_demo'),
   quitterDemo: () => invoke('quitter_demo'),
+  // Sauvegarde automatique (0.7)
+  etatSauvegardeAuto: () => invoke('etat_sauvegarde_auto'),
+  verifierDossierAuto: (dossier) => invoke('verifier_dossier_auto', { dossier }),
+  activerSauvegardeAuto: (dossier, motDePasse) => invoke('activer_sauvegarde_auto', { dossier, motDePasse }),
+  changerMotDePasseAuto: (motDePasse) => invoke('changer_mot_de_passe_auto', { motDePasse }),
+  desactiverSauvegardeAuto: () => invoke('desactiver_sauvegarde_auto'),
+  acquitterSauvegardeAuto: () => invoke('acquitter_sauvegarde_auto'),
+  restaurerPointAuto: (fichier, motDePasse) => invoke('restaurer_point_auto', { fichier, motDePasse }),
   // Réglages
   emplacementDonnees: () => invoke('emplacement_donnees'),
   sauvegarder: (chemin) => invoke('sauvegarder', { chemin }),

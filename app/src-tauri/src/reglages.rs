@@ -289,11 +289,19 @@ pub fn restaurer(etat: State<'_, Etat>, chemin: String, mot_de_passe: Option<Str
     if etat.en_demo() {
         return Err(format!("Sauvegarde et restauration : {}", crate::demo::INDISPONIBLE.to_lowercase()));
     }
-    let l = lire(&etat, Path::new(&chemin), mot_de_passe.as_deref())?;
+    restaurer_fichier(&etat, Path::new(&chemin), mot_de_passe.as_deref())
+}
+
+/// Restauration d'un fichier de sauvegarde (manuelle ou point de restauration automatique). Les réglages de la
+/// sauvegarde automatique (dossier, état) sont gardés : ils décrivent la sauvegarde, pas les données.
+pub(crate) fn restaurer_fichier(etat: &Etat, chemin: &Path, mot_de_passe: Option<&str>) -> Resultat<()> {
+    let l = lire(etat, chemin, mot_de_passe)?;
     let resultat = (|| {
         let mut db = etat.db();
         copie_de_securite(&db, &etat.chemin_db, "avant-restauration")?;
-        db.restaurer(&l.base).map_err(err)
+        let reglages = crate::sauvegarde_auto::lire_reglages(&db)?;
+        db.restaurer(&l.base).map_err(err)?;
+        crate::sauvegarde_auto::remettre_reglages(&db, &reglages)
     })();
     // Toute la base a changé : la recherche globale reconstruira son index.
     crate::recherche::invalider(&etat.recherche);
@@ -309,7 +317,11 @@ pub fn tout_effacer(etat: State<'_, Etat>, confirmation: String) -> Resultat<()>
     if confirmation.trim() != "EFFACER" {
         return Err("Tapez EFFACER en majuscules pour confirmer.".into());
     }
-    etat.db().effacer_tout().map_err(err)
+    let mut db = etat.db();
+    // La sauvegarde automatique reste réglée : son mot de passe est dans le coffre, ses fichiers ailleurs.
+    let reglages = crate::sauvegarde_auto::lire_reglages(&db)?;
+    db.effacer_tout().map_err(err)?;
+    crate::sauvegarde_auto::remettre_reglages(&db, &reglages)
 }
 
 /// Enregistre un export (CSV ou image PNG) à l'emplacement choisi par l'utilisateur.

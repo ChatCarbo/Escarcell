@@ -3,6 +3,7 @@
 mod alertes;
 mod calendrier;
 mod chiffrement;
+mod coffre;
 mod commands;
 mod cours;
 mod demo;
@@ -19,6 +20,7 @@ mod referentiel;
 mod reglages;
 mod repartition;
 mod retrait_pea;
+mod sauvegarde_auto;
 mod store;
 mod suivi;
 mod synthese;
@@ -36,6 +38,8 @@ pub struct Etat {
     http: reqwest::Client,
     /// Mode démo (0.6.5) : la base ouverte est la base de démo.
     demo: std::sync::atomic::AtomicBool,
+    /// Coffre du système : mot de passe de la sauvegarde automatique (0.7).
+    pub coffre: Box<dyn coffre::Coffre>,
     pub chemin_db: std::path::PathBuf,
     /// Index de la recherche globale (Ctrl + K), gardé entre deux frappes.
     pub recherche: recherche::CacheRecherche,
@@ -72,6 +76,9 @@ impl Etat {
     }
 }
 
+/// Fermeture en cours : la sauvegarde automatique n'est lancée qu'une fois.
+static FERMETURE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -94,8 +101,33 @@ fn main() {
                 chemin_db,
                 recherche: Mutex::new(None),
                 demo: std::sync::atomic::AtomicBool::new(false),
+                coffre: Box::new(coffre::CoffreSysteme),
             });
             Ok(())
+        })
+        // Fermeture (0.7) : la fenêtre disparaît tout de suite, la sauvegarde automatique est faite, puis
+        // l'application se termine. Au plus 10 s d'attente : un échec ou une lenteur ne bloque jamais la fermeture.
+        .on_window_event(|fenetre, evenement| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = evenement {
+                if FERMETURE.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    return; // déjà en cours : on laisse fermer
+                }
+                api.prevent_close();
+                let _ = fenetre.hide();
+                let app = fenetre.app_handle().clone();
+                std::thread::spawn(move || {
+                    let (fin, attente) = std::sync::mpsc::channel();
+                    let pour_sauvegarde = app.clone();
+                    std::thread::spawn(move || {
+                        let etat = pour_sauvegarde.state::<Etat>();
+                        let db = etat.db();
+                        sauvegarde_auto::a_la_fermeture(&db, &etat.chemin_db, etat.coffre.as_ref());
+                        let _ = fin.send(());
+                    });
+                    let _ = attente.recv_timeout(std::time::Duration::from_secs(10));
+                    app.exit(0);
+                });
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::ajouter_operation,
@@ -185,6 +217,13 @@ fn main() {
             demo::etat_demo,
             demo::entrer_demo,
             demo::quitter_demo,
+            sauvegarde_auto::etat_sauvegarde_auto,
+            sauvegarde_auto::verifier_dossier_auto,
+            sauvegarde_auto::activer_sauvegarde_auto,
+            sauvegarde_auto::changer_mot_de_passe_auto,
+            sauvegarde_auto::desactiver_sauvegarde_auto,
+            sauvegarde_auto::acquitter_sauvegarde_auto,
+            sauvegarde_auto::restaurer_point_auto,
             synthese::corriger_titre,
             calendrier::enregistrer_dividende,
             calendrier::ignorer_dividende,

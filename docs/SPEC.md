@@ -438,7 +438,7 @@ Depuis la 0.6.5, la sauvegarde, la restauration et l'effacement sont sur la page
 - Bibliothèques RustCrypto (`argon2`, `chacha20poly1305`), aléa du système (`getrandom`), clé et données en clair effacées de la mémoire après usage (`zeroize`).
 - Mot de passe faux et fichier altéré donnent le même message, sans dire lequel.
 - Le format est vérifié par un **vecteur de référence produit par une implémentation indépendante** (Python, bibliothèque `cryptography`), en plus des tests d'aller-retour.
-- Écart à la spécification 0.4 : les données ne sont pas compressées (une base €scarcell pèse quelques centaines de Kio) ; la sauvegarde automatique n'est pas encore faite (question ouverte : mémoriser le mot de passe dans le coffre Windows).
+- Écart à la spécification 0.4 : les données ne sont pas compressées (une base €scarcell pèse quelques centaines de Kio). La sauvegarde automatique (0.7) utilise ce même format : voir §7.6.
 
 ### 7.3 Import
 
@@ -505,6 +505,24 @@ L'emplacement du fichier de données est affiché (sous Windows : `%APPDATA%\fr.
 | Échap | Ferme seulement la fenêtre la plus haute (pile des fenêtres : menu sur petit écran, fiche, graphique agrandi, recherche). Corrige la 0.6, où Échap fermait aussi la fiche sous un autre élément |
 | Mode démo (lot 4) | Base séparée `escarcell-demo.db` dans le dossier de données, **recréée à chaque entrée** ; la base réelle est **fermée** pendant la démo (jamais ouverte, donc jamais écrite) et rouverte à la sortie (« Quitter la démo », retour au tableau de bord ; la base de démo est alors supprimée). Entrée : Paramètres, recherche Ctrl + K (« Ouvrir le mode démo »), ou écran de premier lancement quand la base réelle est vide (« Commencer » ou « Découvrir avec des données fictives »). Bandeau permanent « Mode démo — données fictives », de couleur propre dans les deux thèmes. **Aucun accès réseau** (le client HTTP n'est accessible que par `Etat::reseau()`, qui refuse en démo) : actualisation des cours, liste Euronext, fondamentaux automatiques, nouvelles versions désactivés (« Indisponible en mode démo ») ; courbes régénérées à partir de la graine. **Ni sauvegarde ni restauration** (refusées aussi par les commandes), ni copie de sécurité. Données : `escarcell_core::demo::generer_demo(graine)` (fonction pure, date de fin fixe ; l'application passe la date du jour à `generer_demo_au`) : Livret A, LDDS et LEP sur 3 ans (versements le 14, retraits le 16, contrôlés comme une saisie), 8 lignes au PEA et 3 au PEA-PME sous les plafonds, 5 ans de cours journaliers (marche aléatoire déterministe, bornée, jamais négative), dividendes annuels, relevés de fin de mois cohérents avec les cours, 30 valeurs fictives au référentiel, fondamentaux de 2 sociétés, 3 critères d'exemple, 3 valeurs surveillées. Noms « Démo … », mnémoniques `DEMO1`…, ISIN au préfixe réservé `ZZDEMO` avec clé de contrôle valide, **refusés hors de la base de démo** (déclencheurs temporaires de la connexion, sans migration) |
 | Préférences | Commandes `preferences_interface` et `definir_preference_interface` ; seules les clés `theme` (systeme, clair, sombre) et `page` (minuscules et tirets, 32 caractères au plus) sont acceptées |
+
+---
+
+### 7.6 Sauvegarde chiffrée automatique (0.7)
+
+| Point | Règle |
+| :--- | :--- |
+| Moment | **Une seule sauvegarde, à la fermeture** de la fenêtre : elle est masquée tout de suite, la sauvegarde est faite, puis l'application se termine. Attente bornée à **10 s** : un échec ou une lenteur ne bloque jamais la fermeture |
+| Dossier | Choisi par l'utilisateur (page Sauvegarde) ; désactivée tant qu'aucun dossier n'est choisi. Le dossier des données d'€scarcell est **déconseillé** (avertissement, choix possible) : il ne protège ni d'une panne du disque ni d'un vol |
+| Chiffrement | Celui de la sauvegarde manuelle (§7.2) : même format `.escarcell`, mêmes paramètres ; un point de restauration se restaure aussi comme une sauvegarde manuelle |
+| Mot de passe | Saisi deux fois à l'activation (12 caractères au moins), confié au **coffre du système** (crate `keyring` : Gestionnaire d'identification de Windows, Secret Service sous Linux), service `fr.chatcarbo.escarcell`, nom `sauvegarde-automatique`. **Jamais écrit par €scarcell** ; sans coffre, la fonction ne peut pas être activée (aucun repli en clair). Effacé du coffre à la désactivation. Changer de mot de passe ne réchiffre pas les anciennes sauvegardes |
+| Fichiers | `escarcell-auto-AAAA-MM-JJ-HHMMSS.escarcell` (heure locale, suffixe `-2`… dans la même seconde). Les **10** plus récents sont gardés (non réglable). **Aucun autre fichier du dossier n'est touché** |
+| Pas de sauvegarde | Fonction désactivée ; **mode démo** ; **données inchangées** depuis la dernière sauvegarde automatique (empreinte FNV-1a de toutes les tables, hors préférences d'affichage `interface.*`, `affichage.*` et état de la sauvegarde) |
+| Écriture | Copie cohérente de la base dans le dossier de données (jamais en clair dans le dossier de sauvegarde), chiffrement, écriture d'un fichier temporaire, **relecture et déchiffrement de contrôle**, puis renommage. Un fichier temporaire laissé par une écriture interrompue est supprimé à la sauvegarde suivante |
+| Échec | Dossier absent (clé USB retirée), coffre vide, disque plein… : enregistré (`sauvegarde.auto.erreur`), affiché **une fois au lancement suivant** dans un bandeau, et sur la page Sauvegarde jusqu'à la réussite suivante. Aucune notification système |
+| Activation | Une sauvegarde est faite immédiatement ; si elle échoue, rien n'est activé (mot de passe retiré du coffre) |
+| Restauration | Liste des points de restauration du dossier (date, taille) ; mot de passe pris dans le coffre, demandé s'il ne convient pas (sauvegarde antérieure à un changement). Même procédure que §7.2 : copie de sécurité, vérification complète avant remplacement |
+| Réglages | Clés `sauvegarde.auto.*` de la table `parametres` (aucune migration). Ils sont **conservés** lors d'une restauration et de « Tout effacer » : ils décrivent la sauvegarde, pas les données |
 
 ---
 

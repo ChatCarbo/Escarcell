@@ -73,6 +73,7 @@
 
 ### Vos données
 - **Sauvegarde chiffrée** par mot de passe (Argon2id et XChaCha20-Poly1305), restauration, effacement.
+- **Sauvegarde automatique** à chaque fermeture, chiffrée, dans le dossier de votre choix (clé USB, OneDrive…), avec les 10 derniers points de restauration.
 - **Copie de sécurité automatique** avant chaque import, restauration et mise à jour de la base.
 - **Exports** en CSV (Excel) et en image PNG.
 

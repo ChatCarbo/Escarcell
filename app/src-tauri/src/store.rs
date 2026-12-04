@@ -615,6 +615,57 @@ impl Store {
         Ok(())
     }
 
+    /// Empreinte des données (0.7) : change dès qu'une donnée change, mais pas pour les préférences d'affichage
+    /// (thème, dernière page, masquage des montants) ni pour l'état de la sauvegarde automatique elle-même.
+    /// Sert à ne pas refaire une sauvegarde automatique d'une base inchangée. Hachage FNV-1a 64 bits, stable
+    /// d'une version à l'autre (pas de sécurité en jeu : seulement détecter un changement).
+    pub fn empreinte_donnees(&self) -> Result<u64, StoreError> {
+        const BASE: u64 = 0xcbf2_9ce4_8422_2325;
+        const PREMIER: u64 = 0x0000_0100_0000_01b3;
+        let mut h = BASE;
+        let mut melanger = |octets: &[u8]| {
+            for o in octets.iter().chain(std::iter::once(&0xff)) {
+                h ^= u64::from(*o);
+                h = h.wrapping_mul(PREMIER);
+            }
+        };
+        let tables: Vec<String> = {
+            let mut st = self.conn.prepare(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+            )?;
+            let lignes = st.query_map([], |r| r.get::<_, String>(0))?;
+            lignes.collect::<Result<_, _>>()?
+        };
+        for t in tables {
+            let colonnes: Vec<String> = {
+                let mut st = self.conn.prepare(&format!("PRAGMA table_info(\"{t}\")"))?;
+                let lignes = st.query_map([], |r| r.get::<_, String>(1))?;
+                lignes.collect::<Result<_, _>>()?
+            };
+            if colonnes.is_empty() {
+                continue;
+            }
+            let valeurs = colonnes.iter().map(|c| format!("quote(\"{c}\")")).collect::<Vec<_>>().join(" || '|' || ");
+            let filtre = if t == "parametres" {
+                " WHERE cle NOT LIKE 'interface.%' AND cle NOT LIKE 'affichage.%' AND cle NOT LIKE 'sauvegarde.auto.%'"
+            } else {
+                ""
+            };
+            melanger(t.as_bytes());
+            let mut st = self.conn.prepare(&format!("SELECT {valeurs} FROM \"{t}\"{filtre} ORDER BY 1"))?;
+            let lignes = st.query_map([], |r| r.get::<_, String>(0))?;
+            for l in lignes {
+                melanger(l?.as_bytes());
+            }
+        }
+        Ok(h)
+    }
+
+    /// Date et heure locales de l'ordinateur, selon SQLite : « AAAA-MM-JJ-HHMMSS ».
+    pub fn horodatage_local(&self) -> Result<String, StoreError> {
+        Ok(self.conn.query_row("SELECT strftime('%Y-%m-%d-%H%M%S', 'now', 'localtime')", [], |r| r.get(0))?)
+    }
+
     /// Version du schéma que cette version d'€scarcell sait lire (nombre de migrations).
     pub fn version_schema_connue() -> i64 {
         MIGRATIONS.len() as i64

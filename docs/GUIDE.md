@@ -451,6 +451,16 @@ Choisissez un outil : **Ligne horizontale** (un clic), **Droite**, **Fibonacci**
 
 Sauvegarde, restauration et effacement se font sur la page **Sauvegarde** ; le thème, la règle de diversification et les retenues à la source dans **Paramètres** ; les nouvelles versions dans **Aide et à propos**. Ces trois entrées sont en bas du menu.
 
+### Sauvegarde automatique
+
+En haut de la page **Sauvegarde** : choisissez un dossier (de préférence une clé USB, un disque externe ou un dossier synchronisé comme OneDrive ou Google Drive), puis un mot de passe. Ensuite, **à chaque fermeture d'€scarcell**, une sauvegarde chiffrée de vos données y est écrite, sans rien vous demander.
+
+- Le mot de passe est gardé par Windows (Gestionnaire d'identification ; sous Linux, le trousseau du système), pas par €scarcell. **Notez-le aussi ailleurs** : après une réinstallation, il faudra le retrouver.
+- Les **10 dernières** sauvegardes sont gardées : ce sont vos points de restauration, listés sur la page avec leur date. **Restaurer…** remplace vos données par l'une d'elles, après une copie de sécurité.
+- Rien n'est écrit si vos données n'ont pas changé, ni en mode démo.
+- Si la sauvegarde n'a pas pu être faite (clé USB retirée, par exemple), un bandeau vous le dit au lancement suivant. La fermeture n'est jamais bloquée.
+- Les autres fichiers du dossier ne sont jamais touchés.
+
 ### Sauvegarder (chiffré)
 
 1. Dans **Sauvegarde chiffrée**, choisissez un mot de passe d'au moins 12 caractères (une phrase de quatre ou cinq mots est facile à retenir et solide), tapez-le deux fois.

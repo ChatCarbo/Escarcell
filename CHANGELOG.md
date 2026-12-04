@@ -2,6 +2,10 @@
 
 Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaque fonction est dans la [spécification](docs/SPEC.md).
 
+## 0.7.0 — en cours
+
+- **Sauvegarde automatique** : à chaque fermeture, une sauvegarde chiffrée (même chiffrement que la sauvegarde manuelle) dans le dossier de votre choix ; mot de passe gardé par le coffre du système ; les 10 dernières sont gardées et restaurables depuis la page Sauvegarde ; rien n'est écrit si vos données n'ont pas changé.
+
 ## 0.6.5 — 02/12/2026
 
 Notes complètes : [docs/notes-de-version/0.6.5.md](docs/notes-de-version/0.6.5.md).

@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { open, save } from '@tauri-apps/plugin-dialog';
   import { api } from '../lib/api.js';
+  import SauvegardeAuto from '../lib/SauvegardeAuto.svelte';
 
   let emplacement = $state('');
   let message = $state(null); // { classe, texte }
@@ -126,6 +127,8 @@
 <header class="entete"><h1>Sauvegarde</h1></header>
 {#if demo.actif}<p class="message attention">{INDISPONIBLE} : la sauvegarde et la restauration sont désactivées, pour qu'une sauvegarde de la démo ne remplace jamais une vraie sauvegarde.</p>{/if}
 {#if message}<p class="message {message.classe}">{message.texte}</p>{/if}
+
+<SauvegardeAuto />
 
 <section class="carte">
   <h3>Sauvegarde chiffrée</h3>

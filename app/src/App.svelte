@@ -37,6 +37,16 @@
     }
     await lireEtatDemo();
     pret = true;
+    // Échec de la sauvegarde automatique à la dernière fermeture : signalé une fois, au lancement (0.7).
+    try {
+      const s = await api.etatSauvegardeAuto();
+      if (s.a_signaler && s.erreur) {
+        navigation.notice = { classe: 'alerte', texte: `La sauvegarde automatique n'a pas pu être faite à la dernière fermeture : ${s.erreur}`, page: 'sauvegarde' };
+        await api.acquitterSauvegardeAuto();
+      }
+    } catch {
+      // Sans conséquence : l'état reste visible sur la page Sauvegarde.
+    }
     affichage.masquer = await api.masquerMontants().catch(() => false);
     try {
       if (await api.verificationAuto(null)) {
@@ -143,6 +153,7 @@
       {#if navigation.notice}
         <p class="message {navigation.notice.classe} bandeau-maj">
           {navigation.notice.texte}
+          {#if navigation.notice.page}<button class="lien" onclick={() => aller(navigation.notice.page)}>Ouvrir la page {libellePage(navigation.notice.page)}</button>{/if}
           <button class="discret" onclick={() => (navigation.notice = null)} aria-label="Fermer">✕</button>
         </p>
       {/if}

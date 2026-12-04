@@ -49,7 +49,7 @@ export const navigation = $state({
   fiche: /** @type {{ isin: string, analyse: boolean } | null} */ (null),
   livret: /** @type {string | null} */ (null),
   requeteAnalyse: /** @type {string | null} */ (null),
-  notice: /** @type {{ classe: string, texte: string } | null} */ (null),
+  notice: /** @type {{ classe: string, texte: string, page?: string } | null} */ (null),
 });
 
 const depuisAdresse = () => {
