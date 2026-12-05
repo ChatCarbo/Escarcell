@@ -16,6 +16,7 @@
   import Parametres from './pages/Parametres.svelte';
   import Recherche from './pages/Recherche.svelte';
   import PageRepartition from './pages/PageRepartition.svelte';
+  import Positions from './pages/Positions.svelte';
   import PageDividendes from './pages/PageDividendes.svelte';
   import PageEvolution from './pages/PageEvolution.svelte';
   import PageRetrait from './pages/PageRetrait.svelte';
@@ -177,6 +178,8 @@
           {#key navigation.page}<Portefeuille enveloppe="PEA" />{/key}
         {:else if navigation.page === 'pea-pme'}
           {#key navigation.page}<Portefeuille enveloppe="PEA_PME" />{/key}
+        {:else if navigation.page === 'positions'}
+          <Positions />
         {:else if navigation.page === 'analyse-actions'}
           <Recherche />
         {:else if navigation.page === 'repartition'}

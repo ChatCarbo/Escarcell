@@ -35,3 +35,14 @@ export const aujourdHui = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+// Variations (0.7.5) : signe toujours affiché, sauf pour zéro.
+const fmtEurosSigne = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', signDisplay: 'exceptZero' });
+export const eurosSigne = (cents) => (affichage.masquer ? '•••• €' : fmtEurosSigne.format((cents ?? 0) / 100));
+export const pctSigne = (micro, decimales = 2) =>
+  new Intl.NumberFormat('fr-FR', {
+    style: 'percent',
+    signDisplay: 'exceptZero',
+    minimumFractionDigits: decimales,
+    maximumFractionDigits: decimales,
+  }).format((micro ?? 0) / 1e6);

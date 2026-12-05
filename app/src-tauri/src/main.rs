@@ -17,6 +17,7 @@ mod interface;
 mod livrets;
 mod patrimoine;
 mod portefeuille;
+mod positions;
 mod recherche;
 mod referentiel;
 mod reglages;
@@ -27,6 +28,7 @@ mod store;
 mod suivi;
 mod synthese;
 mod traces;
+mod variation_jour;
 mod versements;
 
 use std::sync::{Mutex, MutexGuard};
@@ -204,6 +206,8 @@ fn main() {
             traces::supprimer_trace,
             traces::aimanter,
             repartition::repartition_pea,
+            repartition::repartition_globale,
+            positions::positions_tous_plans,
             repartition::definir_reglages_repartition,
             repartition::definir_ventilation,
             repartition::proposer_reequilibrage,

@@ -2,6 +2,13 @@
 
 Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaque fonction est dans la [spécification](docs/SPEC.md).
 
+## 0.7.5 — en cours
+
+- **Tableau de bord unifié** : patrimoine, montant investi, plus-value latente et **variation du jour** en tête ; une carte par enveloppe (Livrets, PEA, PEA-PME) qui ouvre sa page, à la place du camembert.
+- **Variation du jour exacte** : cours et clôture précédente lus dans la même réponse de Yahoo Finance ; les lignes à cours saisi ou d'une séance antérieure sont écartées et listées ; « indisponible » plutôt qu'un chiffre faux. Migration de la base (schéma 20), couverte par les tests de compatibilité.
+- **Page Positions** (menu Patrimoine) : toutes les lignes du PEA et du PEA-PME dans un seul tableau (plan, cours, valeur et poids, plus-value, variation du jour, secteur et pays), tri par colonne, filtre par plan, export CSV ; lecture seule.
+- **Répartition « Tous les plans »** (par défaut) : PEA et PEA-PME ensemble par classe, secteur, pays et **entreprise** (même société dans les deux plans comptée une fois) ; livrets en option ; concentration (première entreprise, 5 premières, nombre d'entreprises pour la moitié des titres). La cible et le rééquilibrage restent par plan.
+
 ## 0.7.0 — 04/12/2026
 
 Notes complètes : [docs/notes-de-version/0.7.0.md](docs/notes-de-version/0.7.0.md).

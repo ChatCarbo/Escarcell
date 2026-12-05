@@ -13,7 +13,9 @@ use crate::enveloppe::Enveloppe;
 use crate::store::Store;
 
 /// Versions publiées et version de schéma qu'elles laissent (nombre de migrations).
-const VERSIONS: [(&str, usize); 5] = [("0.3", 7), ("0.4", 13), ("0.5", 14), ("0.6", 19), ("0.6.5", 19)];
+/// La dernière ligne est la version en cours de développement.
+const VERSIONS: [(&str, usize); 7] =
+    [("0.3", 7), ("0.4", 13), ("0.5", 14), ("0.6", 19), ("0.6.5", 19), ("0.7", 19), ("0.7.5", 20)];
 
 fn jour() -> Date {
     Date::new(2026, 12, 1).unwrap()
@@ -64,6 +66,13 @@ fn donnees(version: usize) -> String {
                VALUES ('PER raisonnable', 'valeur', 'per', 'le', '20000000', 'TOUS', 1, '2026-12-01');",
         );
     }
+    // 0.7.5 (schéma 20) : clôture de la séance précédente, lue avec le cours (variation du jour).
+    if version >= 20 {
+        sql.push_str(
+            "UPDATE cours SET horodatage = 1795887000, cloture_precedente_micro = 168000000 WHERE isin = 'AI.PA';
+             UPDATE cours SET horodatage = 1795887000, cloture_precedente_micro = 640000000 WHERE isin = 'MC.PA';",
+        );
+    }
     sql
 }
 
@@ -86,6 +95,7 @@ fn reference(d: &Path, nom: &str, version: usize) -> Store {
 struct Resultats {
     livrets: Vec<(String, i64, i64)>,
     pea: (i64, i64, i64, usize),
+    variation_jour: Option<i64>,
     evolution: Vec<Option<i64>>,
     valorisations: usize,
     parametres: Vec<Option<String>>,
@@ -111,6 +121,7 @@ fn resultats(db: &Store) -> Resultats {
     Resultats {
         livrets,
         pea: (pf.valeur_cents, pf.investi_cents, pf.div_brut_cents, pf.lignes.len()),
+        variation_jour: pf.variation_jour.cents,
         evolution: evolution.total,
         valorisations: evolution.valorisations.len(),
         parametres: ["retenue.DE", "pea.versements_cents", "pea.ouverture"]
@@ -137,6 +148,9 @@ fn chaque_version_publiee_s_ouvre_sans_perte() {
         assert_eq!(r.pea.0, 300_000, "{version_app} : 10 × 170 € + 2 × 650 €");
         assert_eq!(r.pea.1, 270_000, "{version_app} : 10 × 150 € + 2 × 600 €");
         assert_eq!(r.pea.3, 2);
+        // Variation du jour : seulement à partir du schéma 20 ; avant, la clôture précédente n'existait pas.
+        let attendue = (schema >= 20).then_some(4_000); // 10 × 2 € + 2 × 10 €
+        assert_eq!(r.variation_jour, attendue, "{version_app}");
         assert_eq!(r.livrets.len(), 2);
         assert!(r.livrets.iter().all(|(_, solde, _)| *solde > 0));
         assert_eq!(r.parametres[0].as_deref(), Some("263750"));

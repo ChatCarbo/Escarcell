@@ -280,6 +280,8 @@ pub struct LigneDemo {
 pub struct CoursDemo {
     pub numero: usize,
     pub dernier_micro: i64,
+    /// Clôture de la séance précédente (variation du jour).
+    pub precedent_micro: i64,
     pub date: Date,
     pub un_an_micro: Option<i64>,
     /// Dividendes détachés : (date, montant par action en millionièmes).
@@ -399,6 +401,7 @@ pub fn generer_demo_au(graine: u64, fin: Date) -> Demo {
         cours.push(CoursDemo {
             numero: v.numero,
             dernier_micro: dernier.4,
+            precedent_micro: c[c.len() - 2].4,
             date: dernier.0,
             un_an_micro: un_an,
             dividendes,
@@ -606,6 +609,7 @@ mod tests {
             }
             let c = d.cours.iter().find(|c| c.numero == v.numero).unwrap();
             assert_eq!(c.dernier_micro as f64 / 1e6, b.last().unwrap().cloture);
+            assert_eq!(c.precedent_micro as f64 / 1e6, b[b.len() - 2].cloture);
             assert!(c.dividendes.iter().all(|(date, m)| *m > 0 && *date <= d.fin));
         }
         // Les valeurs à dividende en ont un par an.

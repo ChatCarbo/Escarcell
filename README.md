@@ -38,7 +38,7 @@
 ### Tableau de bord
 - **Mon épargne** : épargne de précaution par rapport à votre objectif, versements du PEA par rapport au plafond de 150 000 €, livrets bien ou mal répartis selon leur taux, composition et diversification du PEA. Des faits vérifiables, chacun avec sa règle, pas de conseil.
 - **Évolution du patrimoine** mois par mois (livrets, PEA, PEA-PME), sans aucune valeur inventée.
-- Patrimoine suivi, intérêts estimés de l'année, plus-value latente, dividendes nets des 12 derniers mois, répartition par enveloppe.
+- **Chiffres clés** : patrimoine, montant investi, plus-value latente et **variation du jour**, exacte ou « indisponible », avec sa séance ; une carte par enveloppe (intérêts estimés de l'année, plus-value, dividendes nets).
 - **À venir** : détachements de dividendes et assemblées générales des 45 prochains jours.
 - **Masquer les montants** en un clic, pour partager une capture d'écran.
 
@@ -53,7 +53,9 @@
 - Lignes, cours automatiques, plus ou moins-values, dividende net après retenue à la source du pays.
 - **Import en un clic** des exports Moning, BoursoBank et Fortuneo (CSV ou Excel), ou d'un historique d'opérations : les PRU sont recalculés, frais compris.
 - **Calendrier des dividendes** : détachements des 12 prochains mois (annoncés ou estimés), dividendes perçus, histogramme par mois.
-- **Répartition et rééquilibrage** par classe d'actifs, secteur, pays ou ligne ; allocation cible avec tolérance ; répartition de votre prochain versement en nombre entier de titres, frais compris (ventes en option).
+- **Positions** : toutes les lignes du PEA et du PEA-PME dans un seul tableau, triable et exportable, avec la variation du jour.
+- **Répartition de tous les plans** par classe, secteur, pays et **entreprise** (une société détenue dans les deux plans comptée une fois), livrets en option, et concentration en trois chiffres.
+- **Répartition et rééquilibrage** par plan : classe d'actifs, secteur, pays ou ligne ; allocation cible avec tolérance ; répartition de votre prochain versement en nombre entier de titres, frais compris (ventes en option).
 - **Simulation d'un retrait** : part de gain, impôt sur le revenu, prélèvements sociaux, net perçu, et conséquences (clôture avant 5 ans).
 - **Courbes et analyse technique** : ligne, chandeliers, barres, Heikin Ashi ; moyennes mobiles, Bollinger, RSI, MACD, volumes, supports et résistances ; signaux expliqués en clair.
 
@@ -245,8 +247,8 @@ docs/                   Documentation
 
 ```sh
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo test                       # cœur de calcul : 230 tests, sans réseau
-cd app/src-tauri && cargo test   # application : 96 tests, dont la compatibilité des bases de chaque version publiée
+cargo test                       # cœur de calcul : 237 tests, sans réseau
+cd app/src-tauri && cargo test   # application : 101 tests, dont la compatibilité des bases de chaque version publiée
 cd .. && npm install && npm run tauri dev
 ```
 

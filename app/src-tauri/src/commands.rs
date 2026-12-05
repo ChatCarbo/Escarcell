@@ -1,7 +1,6 @@
 //! Commandes générales appelées par l'interface : virements des livrets et tableau de bord.
 //! Tous les calculs passent par `escarcell-core`. Montants en centimes, taux en millionièmes.
 
-use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use escarcell_core::{Date, Money};
@@ -117,48 +116,56 @@ pub struct LigneCompte {
     pub complement_cents: i64,
 }
 
+/// Carte d'une enveloppe sous le bandeau (0.7.5) : remplace le camembert par enveloppe.
 #[derive(Serialize)]
-pub struct Part {
-    pub cle: String,
+pub struct CarteEnveloppe {
+    /// « LIVRETS », « PEA » ou « PEA_PME ».
+    pub code: String,
     pub libelle: String,
-    pub montant_cents: i64,
-    pub couleur: Option<String>,
+    /// Page de l'interface ouverte par la carte.
+    pub page: String,
+    pub couleur: String,
+    pub valeur_cents: i64,
+    /// Part du patrimoine, en millionièmes.
+    pub part_micro: i64,
+    /// Livrets : intérêts estimés de l'année.
+    pub interets_estimes_cents: Option<i64>,
+    /// PEA, PEA-PME : plus-value latente (euros et millionièmes de l'investi), dividendes nets sur 12 mois,
+    /// variation du jour.
+    pub pv_cents: Option<i64>,
+    pub pv_micro: Option<i64>,
+    pub dividendes_nets_cents: Option<i64>,
+    pub variation_jour: Option<crate::variation_jour::VariationJourDto>,
 }
 
 #[derive(Serialize)]
 pub struct TableauDeBord {
     pub date: String,
+    /// Patrimoine : livrets + titres.
     pub total_cents: i64,
     pub livrets_cents: i64,
+    /// Valeur des titres du PEA et du PEA-PME.
+    pub titres_cents: i64,
+    /// Coût d'acquisition des titres (quantité × PRU), ce n'est pas le total des versements.
+    pub investi_cents: i64,
     pub interets_estimes_cents: i64,
     pub pv_latente_cents: i64,
+    /// Plus-value latente en millionièmes de l'investi.
+    pub pv_latente_micro: i64,
     /// Dividendes annuels estimés du PEA et du PEA-PME, nets de retenues.
     pub dividendes_nets_cents: i64,
-    pub par_enveloppe: Vec<Part>,
+    /// Variation du jour de tous les titres.
+    pub variation_jour: crate::variation_jour::VariationJourDto,
+    pub cartes: Vec<CarteEnveloppe>,
     pub comptes: Vec<LigneCompte>,
     pub alertes: Vec<crate::alertes::AlerteDto>,
 }
 
-fn libelle_enveloppe(t: &str) -> &'static str {
-    match t {
-        "LIVRET_A" => "Livret A",
-        "LDDS" => "LDDS",
-        "LEP" => "LEP",
-        "PEA" => "PEA",
-        "PEA_PME" => "PEA-PME",
-        _ => "Autre",
-    }
-}
-
-/// Couleur d'une enveloppe : variable CSS du thème (clair ou sombre).
-fn couleur_enveloppe(t: &str) -> &'static str {
-    match t {
-        "LIVRET_A" => "var(--env-livret-a)",
-        "LDDS" => "var(--env-ldds)",
-        "LEP" => "var(--env-lep)",
-        "PEA" => "var(--env-pea)",
-        "PEA_PME" => "var(--env-pea-pme)",
-        _ => "var(--serie-neutre)",
+fn part(valeur: i64, total: i64) -> i64 {
+    if total > 0 {
+        (valeur as i128 * 1_000_000 / total as i128) as i64
+    } else {
+        0
     }
 }
 
@@ -167,73 +174,103 @@ pub fn tableau_de_bord(etat: State<'_, Etat>) -> Resultat<TableauDeBord> {
     let jour = aujourd_hui();
     let comptes = etat.db().comptes().map_err(err)?;
     let mut lignes = Vec::new();
-    let (mut livrets, mut interets, mut pv_latente) = (Money::ZERO, Money::ZERO, Money::ZERO);
-    let mut par_env: BTreeMap<&'static str, (Money, &'static str)> = BTreeMap::new();
+    let (mut livrets, mut interets) = (Money::ZERO, Money::ZERO);
 
     for c in &comptes {
+        if !["LIVRET_A", "LDDS", "LEP"].contains(&c.type_.as_str()) {
+            continue;
+        }
         let ops = etat.db().operations(c.id).map_err(err)?;
-        let (valeur, complement) = match c.type_.as_str() {
-            "LIVRET_A" | "LDDS" | "LEP" => {
-                let releves = etat.db().interets_releves(c.id).map_err(err)?;
-                let (v, i) = crate::livrets::valoriser(&c.type_, &ops, &releves, jour)?;
-                livrets += v;
-                interets += i;
-                (v, i)
-            }
-            _ => continue,
-        };
-        let e = par_env.entry(libelle_enveloppe(&c.type_)).or_insert((Money::ZERO, couleur_enveloppe(&c.type_)));
-        e.0 += valeur;
+        let releves = etat.db().interets_releves(c.id).map_err(err)?;
+        let (v, i) = crate::livrets::valoriser(&c.type_, &ops, &releves, jour)?;
+        livrets += v;
+        interets += i;
         lignes.push(LigneCompte {
             id: c.id,
             nom: c.nom.clone(),
             type_: c.type_.clone(),
-            valeur_cents: valeur.cents(),
-            complement_cents: complement.cents(),
+            valeur_cents: v.cents(),
+            complement_cents: i.cents(),
         });
     }
 
     // PEA et PEA-PME : suivi de lignes, sans établissement.
-    let mut dividendes_nets = Money::ZERO;
-    for (env, id) in [(Enveloppe::Pea, -1), (Enveloppe::PeaPme, -2)] {
-        let (valeur, pv, div) = crate::portefeuille::totaux(&etat, env)?;
-        dividendes_nets += div;
-        if valeur > Money::ZERO {
-            pv_latente += pv;
-            par_env.insert(libelle_enveloppe(env.code()), (valeur, couleur_enveloppe(env.code())));
-            lignes.push(LigneCompte {
-                // Identifiant négatif : il ne peut pas se confondre avec un compte de livret (l'interface s'en sert
-                // comme clé de liste).
-                id,
-                nom: env.libelle().into(),
-                type_: env.code().into(),
-                valeur_cents: valeur.cents(),
-                complement_cents: pv.cents(),
-            });
+    let (mut titres, mut investi, mut dividendes_nets) = (0i64, 0i64, 0i64);
+    let mut plans = Vec::new();
+    for (env, id, page, couleur) in
+        [(Enveloppe::Pea, -1, "pea", "var(--env-pea)"), (Enveloppe::PeaPme, -2, "pea-pme", "var(--env-pea-pme)")]
+    {
+        let p = crate::portefeuille::portefeuille(&etat, env)?;
+        dividendes_nets += p.div_net_cents;
+        if p.lignes.is_empty() {
+            continue;
         }
+        titres += p.valeur_cents;
+        investi += p.investi_cents;
+        lignes.push(LigneCompte {
+            // Identifiant négatif : il ne peut pas se confondre avec un compte de livret (l'interface s'en sert
+            // comme clé de liste).
+            id,
+            nom: env.libelle().into(),
+            type_: env.code().into(),
+            valeur_cents: p.valeur_cents,
+            complement_cents: p.pv_cents,
+        });
+        plans.push((env, page, couleur, p));
     }
-    let alertes = crate::alertes::calculer(&etat)?;
+    let total = livrets.cents() + titres;
 
-    let total: Money = lignes.iter().map(|l| Money::from_cents(l.valeur_cents)).sum();
-    let mut par_enveloppe: Vec<Part> = par_env
-        .into_iter()
-        .map(|(lib, (m, col))| Part {
-            cle: lib.into(),
-            libelle: lib.into(),
-            montant_cents: m.cents(),
-            couleur: Some(col.into()),
-        })
-        .collect();
-    par_enveloppe.sort_by_key(|p| std::cmp::Reverse(p.montant_cents));
+    let mut cartes = Vec::new();
+    if lignes.iter().any(|l| l.id > 0) {
+        cartes.push(CarteEnveloppe {
+            code: "LIVRETS".into(),
+            libelle: "Livrets réglementés".into(),
+            page: "livrets".into(),
+            couleur: "var(--env-livret-a)".into(),
+            valeur_cents: livrets.cents(),
+            part_micro: part(livrets.cents(), total),
+            interets_estimes_cents: Some(interets.cents()),
+            pv_cents: None,
+            pv_micro: None,
+            dividendes_nets_cents: None,
+            variation_jour: None,
+        });
+    }
+    for (env, page, couleur, p) in plans {
+        cartes.push(CarteEnveloppe {
+            code: env.code().into(),
+            libelle: env.libelle().into(),
+            page: page.into(),
+            couleur: couleur.into(),
+            valeur_cents: p.valeur_cents,
+            part_micro: part(p.valeur_cents, total),
+            interets_estimes_cents: None,
+            pv_cents: Some(p.pv_cents),
+            pv_micro: Some(p.pv_micro),
+            dividendes_nets_cents: Some(p.div_net_cents),
+            variation_jour: Some(p.variation_jour),
+        });
+    }
+
+    let variation_jour = {
+        let db = etat.db();
+        let ids: Vec<i64> = db.toutes_positions().map_err(err)?.iter().map(|p| p.id).collect();
+        crate::variation_jour::Variations::calculer(&db)?.ensemble(ids)
+    };
+    let alertes = crate::alertes::calculer(&etat)?;
 
     Ok(TableauDeBord {
         date: jour.to_string(),
-        total_cents: total.cents(),
+        total_cents: total,
         livrets_cents: livrets.cents(),
+        titres_cents: titres,
+        investi_cents: investi,
         interets_estimes_cents: interets.cents(),
-        pv_latente_cents: pv_latente.cents(),
-        dividendes_nets_cents: dividendes_nets.cents(),
-        par_enveloppe,
+        pv_latente_cents: titres - investi,
+        pv_latente_micro: part(titres - investi, investi),
+        dividendes_nets_cents: dividendes_nets,
+        variation_jour,
+        cartes,
         comptes: lignes,
         alertes,
     })

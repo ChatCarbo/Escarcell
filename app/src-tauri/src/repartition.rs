@@ -259,6 +259,7 @@ pub fn definir_ventilation(etat: State<'_, Etat>, symbole: String, axe: String, 
 /// Ligne du PEA réduite à ce dont la répartition a besoin.
 #[derive(Clone, Debug)]
 pub struct Ligne {
+    pub isin: Option<String>,
     pub symbole: String,
     pub nom: String,
     pub pays: Option<String>,
@@ -271,6 +272,7 @@ pub struct Ligne {
 impl From<&LigneDto> for Ligne {
     fn from(l: &LigneDto) -> Self {
         Ligne {
+            isin: l.isin.clone(),
             symbole: l.symbole.clone(),
             nom: l.nom.clone(),
             pays: l.pays.clone(),
@@ -281,7 +283,7 @@ impl From<&LigneDto> for Ligne {
     }
 }
 
-fn est_etf(db: &Store, l: &Ligne) -> Resultat<bool> {
+pub(crate) fn est_etf(db: &Store, l: &Ligne) -> Resultat<bool> {
     let p = db.profil(&l.symbole).map_err(err)?.unwrap_or_default();
     Ok(match p.type_.as_deref() {
         Some(t) => t == "ETF",
@@ -296,6 +298,8 @@ fn parts(db: &Store, l: &Ligne, axe: &str) -> Resultat<Vec<(String, Rate)>> {
     Ok(match axe {
         "classe" => seule(if etf { "ETF".into() } else { "Actions".into() }),
         "ligne" => seule(l.symbole.clone()),
+        // Même société dans le PEA et le PEA-PME : même ISIN, une seule entreprise.
+        "entreprise" => seule(cle_entreprise(l)),
         "secteur" | "pays" if etf => {
             let v = db
                 .parametre(&cle_ventilation(axe, &l.symbole))
@@ -383,12 +387,18 @@ pub struct RepartitionDto {
     pub ecarts: Option<Vec<EcartDto>>,
 }
 
+fn cle_entreprise(l: &Ligne) -> String {
+    l.isin.clone().unwrap_or_else(|| l.symbole.clone())
+}
+
 fn libelle(lignes: &[Ligne], axe: &str, cle: &str) -> String {
-    if axe == "ligne" {
-        lignes.iter().find(|l| l.symbole == cle).map(|l| l.nom.clone()).unwrap_or_else(|| cle.to_string())
-    } else {
-        cle.to_string()
+    let nom = |f: &dyn Fn(&Ligne) -> bool| lignes.iter().find(|l| f(l)).map(|l| l.nom.clone());
+    match axe {
+        "ligne" => nom(&|l| l.symbole == cle),
+        "entreprise" => nom(&|l| cle_entreprise(l) == cle),
+        _ => None,
     }
+    .unwrap_or_else(|| cle.to_string())
 }
 
 fn categories(total: i64, valeurs: Vec<(String, Money)>, lignes: &[Ligne], axe: &str) -> Vec<CategorieDto> {
@@ -402,7 +412,7 @@ fn categories(total: i64, valeurs: Vec<(String, Money)>, lignes: &[Ligne], axe: 
         })
         .collect();
     c.sort_by(|a, b| nom_reserve(&a.cle).cmp(&nom_reserve(&b.cle)).then(b.valeur_cents.cmp(&a.valeur_cents)));
-    if axe != "classe" && axe != "ligne" && axe != "enveloppe" && !c.iter().any(|x| x.cle == INCONNU) {
+    if ["secteur", "pays"].contains(&axe) && !c.iter().any(|x| x.cle == INCONNU) {
         // La part « inconnu » est toujours montrée.
         c.push(CategorieDto { cle: INCONNU.into(), libelle: INCONNU.into(), valeur_cents: 0, part_micro: 0 });
     }
@@ -499,9 +509,7 @@ fn lignes_de(etat: &Etat, env: Enveloppe) -> Resultat<Vec<Ligne>> {
 pub fn repartition_pea(etat: State<'_, Etat>, enveloppe: Option<String>) -> Resultat<RepartitionDto> {
     let env = Enveloppe::lire(enveloppe.as_deref())?;
     let lignes = lignes_de(&etat, env)?;
-    let livrets: i64 =
-        crate::livrets::tous(&etat)?.iter().filter(|l| l.compte_id.is_some()).map(|l| l.solde_cents).sum();
-    let mut enveloppes = vec![("Livrets", livrets)];
+    let mut enveloppes = vec![("Livrets", total_livrets(&etat)?)];
     for e in [Enveloppe::Pea, Enveloppe::PeaPme] {
         let v = crate::portefeuille::portefeuille(&etat, e)?.valeur_cents;
         if e == Enveloppe::Pea || v > 0 {
@@ -509,6 +517,103 @@ pub fn repartition_pea(etat: State<'_, Etat>, enveloppe: Option<String>) -> Resu
         }
     }
     calculer(&etat.db(), env, &lignes, &enveloppes)
+}
+
+// ---------- Tous les plans (0.7.5) ----------
+
+/// Axes de la répartition de tous les plans, en lecture seule : la cible et le rééquilibrage restent par enveloppe,
+/// car un versement se fait dans un plan précis.
+const AXES_GLOBAUX: [(&str, &str); 4] =
+    [("classe", "Classe d'actifs"), ("secteur", "Secteur"), ("pays", "Pays"), ("entreprise", "Entreprise")];
+/// Catégorie ajoutée sur chaque axe quand on inclut les livrets.
+pub const LIVRETS: &str = "Livrets réglementés";
+
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct ConcentrationDto {
+    /// Entreprise la plus présente et sa part des titres.
+    pub premiere: String,
+    pub premiere_micro: i64,
+    pub cinq_premieres_micro: i64,
+    /// Nombre d'entreprises qui font la moitié des titres.
+    pub pour_moitie: usize,
+    pub nombre: usize,
+}
+
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct RepartitionGlobaleDto {
+    pub axes: Vec<AxeDto>,
+    pub titres_cents: i64,
+    pub livrets_cents: i64,
+    pub avec_livrets: bool,
+    /// Concentration des titres par entreprise (livrets jamais compris).
+    pub concentration: Option<ConcentrationDto>,
+    /// Nombre d'ETF détenus : chacun compte pour une seule « entreprise ».
+    pub etfs: usize,
+}
+
+/// Répartition de toutes les lignes du PEA et du PEA-PME, avec ou sans les livrets.
+pub fn calculer_globale(
+    db: &Store,
+    lignes: &[Ligne],
+    livrets_cents: i64,
+    avec_livrets: bool,
+) -> Resultat<RepartitionGlobaleDto> {
+    let livrets_cents = livrets_cents.max(0);
+    let mut axes = Vec::new();
+    let mut concentration = None;
+    for (axe, lib) in AXES_GLOBAUX {
+        let mut v = rep::repartir(&titres(db, lignes, axe)?).map_err(err)?;
+        if axe == "entreprise" {
+            let c = rep::concentration(&v.iter().map(|(_, m)| *m).collect::<Vec<_>>());
+            concentration = c.map(|c| {
+                let premiere =
+                    v.iter().max_by_key(|(_, m)| *m).map(|(k, _)| libelle(lignes, axe, k)).unwrap_or_default();
+                ConcentrationDto {
+                    premiere,
+                    premiere_micro: c.premiere.micro(),
+                    cinq_premieres_micro: c.cinq_premieres.micro(),
+                    pour_moitie: c.pour_moitie,
+                    nombre: c.nombre,
+                }
+            });
+        }
+        if avec_livrets && livrets_cents > 0 {
+            v.push((LIVRETS.into(), Money::from_cents(livrets_cents)));
+        }
+        let total = v.iter().map(|(_, m)| m.cents()).sum();
+        axes.push(AxeDto {
+            axe: axe.into(),
+            libelle: lib.into(),
+            categories: categories(total, v, lignes, axe),
+            reequilibrable: false,
+        });
+    }
+    let mut etfs = 0;
+    for l in lignes {
+        if est_etf(db, l)? {
+            etfs += 1;
+        }
+    }
+    Ok(RepartitionGlobaleDto {
+        axes,
+        titres_cents: lignes.iter().map(|l| l.valeur_cents.max(0)).sum(),
+        livrets_cents,
+        avec_livrets,
+        concentration,
+        etfs,
+    })
+}
+
+/// Total des livrets (comptes ouverts).
+pub(crate) fn total_livrets(etat: &Etat) -> Resultat<i64> {
+    Ok(crate::livrets::tous(etat)?.iter().filter(|l| l.compte_id.is_some()).map(|l| l.solde_cents).sum())
+}
+
+#[tauri::command]
+pub fn repartition_globale(etat: State<'_, Etat>, avec_livrets: bool) -> Resultat<RepartitionGlobaleDto> {
+    let mut lignes = lignes_de(&etat, Enveloppe::Pea)?;
+    lignes.extend(lignes_de(&etat, Enveloppe::PeaPme)?);
+    calculer_globale(&etat.db(), &lignes, total_livrets(&etat)?, avec_livrets)
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -614,6 +719,7 @@ mod tests {
 
     fn ligne(symbole: &str, nom: &str, pays: Option<&str>, quantite: i64, prix: i64) -> Ligne {
         Ligne {
+            isin: None,
             symbole: symbole.into(),
             nom: nom.into(),
             pays: pays.map(String::from),
@@ -726,5 +832,37 @@ mod tests {
         let ecart = |v: &[EcartDto]| v.iter().map(|e| e.ecart_micro.abs()).sum::<i64>();
         assert!(ecart(&p.ecarts_apres) <= ecart(&p.ecarts_avant));
         assert!(proposer(&db, Enveloppe::Pea, &l, -1, false, None).is_err());
+    }
+
+    #[test]
+    fn tous_les_plans_entreprise_et_concentration() {
+        let (db, mut l) = base();
+        // Air Liquide aussi dans le PEA-PME (même ISIN) : une seule entreprise.
+        l[2].isin = Some("FR0000120073".into());
+        let mut pme = ligne("AI.PA", "Air Liquide", Some("FR"), 5, 170);
+        pme.isin = Some("FR0000120073".into());
+        l.push(pme);
+        let r = calculer_globale(&db, &l, 1_000_000, false).unwrap();
+        let e = r.axes.iter().find(|a| a.axe == "entreprise").unwrap();
+        assert_eq!(e.categories.len(), 3);
+        let ai = e.categories.iter().find(|c| c.cle == "FR0000120073").unwrap();
+        assert_eq!((ai.libelle.as_str(), ai.valeur_cents), ("Air Liquide", 255_000));
+        assert!(e.categories.iter().all(|c| c.cle != INCONNU), "pas de « Inconnu » sur l'axe entreprise");
+        assert!(r.axes.iter().all(|a| !a.reequilibrable));
+        assert_eq!((r.titres_cents, r.livrets_cents, r.etfs), (1_055_000, 1_000_000, 1));
+        // 5 000 € d'ETF sur 10 550 € : 47,4 % ; il faut l'ETF et TotalEnergies pour atteindre la moitié.
+        let c = r.concentration.as_ref().unwrap();
+        assert_eq!((c.premiere.as_str(), c.premiere_micro), ("Amundi MSCI World UCITS ETF", 473_933));
+        assert_eq!((c.cinq_premieres_micro, c.pour_moitie, c.nombre), (1_000_000, 2, 3));
+        // Avec les livrets : une catégorie de plus sur chaque axe, la concentration ne change pas.
+        let r2 = calculer_globale(&db, &l, 1_000_000, true).unwrap();
+        for a in &r2.axes {
+            let liv = a.categories.iter().find(|c| c.cle == LIVRETS).unwrap();
+            assert_eq!(liv.valeur_cents, 1_000_000, "{}", a.axe);
+            assert_eq!(a.categories.iter().map(|c| c.valeur_cents).sum::<i64>(), 2_055_000, "{}", a.axe);
+        }
+        assert_eq!(r2.concentration, r.concentration);
+        // Sans titres : pas de concentration.
+        assert_eq!(calculer_globale(&db, &[], 1_000_000, true).unwrap().concentration, None);
     }
 }

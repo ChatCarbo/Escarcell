@@ -58,8 +58,8 @@ La première compilation prend plusieurs minutes. L'installateur est créé dans
 
 | Groupe | Entrées | À quoi ça sert |
 | :--- | :--- | :--- |
-| | **Tableau de bord** | Vue d'ensemble : patrimoine suivi, intérêts de l'année, plus-values, dividendes nets, évolution, répartition, événements à venir |
-| Patrimoine | **Livrets** · **PEA** · **PEA-PME** | Une page par enveloppe : virements et conseils de dates pour les livrets ; lignes, cours, dividendes et courbes pour les plans |
+| | **Tableau de bord** | Vue d'ensemble : patrimoine, montant investi, plus-value, variation du jour, une carte par enveloppe, évolution, événements à venir |
+| Patrimoine | **Livrets** · **PEA** · **PEA-PME** · **Positions** | Une page par enveloppe : virements et conseils de dates pour les livrets ; lignes, cours, dividendes et courbes pour les plans. Positions : toutes les lignes des deux plans dans un seul tableau |
 | Analyses | **Analyse des actions** · **Répartition** · **Dividendes** · **Évolution du patrimoine** | Recherche et fiche des valeurs ; répartition et rééquilibrage ; calendrier des dividendes ; courbe mois par mois |
 | Outils | **Retrait du PEA** | Simulation de l'impôt d'un retrait |
 | *(en bas)* | **Paramètres** · **Sauvegarde** · **Aide et à propos** | Thème et réglages ; sauvegarde, restauration et effacement ; version, nouvelles versions et documentation |
@@ -68,7 +68,7 @@ La page affichée est mise en évidence dans le menu, et son nom est rappelé da
 
 **Fenêtre étroite** (moins de 1 024 pixels de large) : le menu se replie, et les cartes passent sur deux colonnes, puis sur une seule sous 640 pixels. Les grands tableaux (lignes du PEA, comptes, historique des livrets, recherche, liste de surveillance) n'affichent alors que leurs colonnes principales : touchez une ligne pour voir les autres en dessous. Le bouton ☰, en haut à gauche, l'ouvre par-dessus la page ; il se referme quand vous choisissez une page, en cliquant à côté, avec la touche Échap ou en le faisant glisser vers la gauche.
 
-Les pages **Répartition**, **Dividendes** et **Retrait du PEA** portent sur le PEA ou le PEA-PME : choisissez l'enveloppe en haut à droite. Depuis la page PEA ou PEA-PME, les boutons sous les lignes ouvrent ces pages directement sur la bonne enveloppe.
+Les pages **Dividendes** et **Retrait du PEA** portent sur le PEA ou le PEA-PME : choisissez l'enveloppe en haut à droite. La page **Répartition** propose en plus **Tous les plans**, son choix par défaut. Depuis la page PEA ou PEA-PME, les boutons sous les lignes ouvrent ces pages directement sur la bonne enveloppe.
 
 **Rechercher partout** : **Ctrl + K**, ou la loupe en haut à droite, ouvre une fenêtre de recherche. Tapez quelques lettres : une page (« impôt » trouve *Retrait du PEA*, « réglages » trouve *Paramètres*), une de vos lignes (nom, mnémonique ou ISIN : sa fiche s'ouvre), un de vos livrets, une valeur de la liste Euronext déjà téléchargée (sa fiche s'ouvre dans Analyse des actions), ou une action rapide : **Actualiser les cours**, **Faire une sauvegarde**, **Basculer le thème**. Flèches ↑ ↓ pour choisir, Entrée pour ouvrir, Échap pour fermer. La recherche porte sur vos données, sur l'ordinateur : rien n'est envoyé sur Internet. Au-delà de 5 valeurs trouvées, **Voir tout dans Analyse des actions** reprend la recherche sur cette page.
 
@@ -87,9 +87,19 @@ Tous les montants sont en euros, au format français (1 234,56 €). Les gains a
 
 ---
 
+### Chiffres clés et enveloppes
+
+En haut du tableau de bord :
+- **Patrimoine** : vos livrets et vos titres (PEA, PEA-PME) au dernier cours connu.
+- **Investi dans les titres** : ce que vos titres vous ont coûté (quantité × prix de revient). Ce n'est pas le total de vos versements.
+- **Plus-value latente** : ce que vos titres ont gagné ou perdu par rapport à ce coût, en euros et en %.
+- **Variation du jour** : l'écart entre le dernier cours de chaque titre et la clôture de la séance précédente, avec la date et l'heure de la séance. Les livrets ne varient pas d'un jour à l'autre. Une ligne dont le cours est saisi à la main, ou dont la séance est plus ancienne, est mise de côté : « sur 12 lignes sur 14 » le signale, et passer la souris dessus en donne la liste. Juste après la mise à jour vers la 0.7.5, cliquez sur **Actualiser les cours** (page PEA) : la variation apparaît.
+
+Dessous, une carte par enveloppe (Livrets réglementés, PEA, PEA-PME) donne sa valeur, sa part du patrimoine et, selon le cas, les intérêts estimés de l'année ou la plus-value, les dividendes nets et la variation du jour. Cliquez sur une carte pour ouvrir sa page.
+
 ### Mon épargne
 
-En haut du tableau de bord, le bloc **Mon épargne** résume la situation en faits vérifiables, chacun avec le critère qui le produit. Il ne donne ni note ni conseil.
+Sous les cartes, le bloc **Mon épargne** résume la situation en faits vérifiables, chacun avec le critère qui le produit. Il ne donne ni note ni conseil.
 
 | Ligne | Ce qui est affiché |
 | :--- | :--- |
@@ -265,6 +275,14 @@ La page **Évolution du patrimoine** (menu Analyses) trace la valeur de votre é
 - La variation affichée compte vos versements : ce n'est pas un rendement.
 - Le tableau de bord en affiche la courbe seule ; le lien **Détail, valeurs passées et export** ouvre la page.
 
+### Toutes les positions
+
+La page **Positions** (menu Patrimoine) réunit les lignes du PEA et du PEA-PME dans un seul tableau : plan, quantité, PRU, cours (« saisi » s'il est manuel), valeur et poids dans les titres, plus-value, variation du jour, secteur et pays (ceux de la répartition). Elle est en **lecture seule** : cliquez sur le plan d'une ligne pour la modifier sur sa page, et sur son nom pour ouvrir sa fiche.
+
+- **Trier** : cliquez sur l'en-tête d'une colonne (Titre, Plan, Valeur, Plus-value, Jour, Secteur) ; un second clic inverse l'ordre. Par défaut, les plus grosses lignes en premier.
+- **Filtrer** : Tous les plans, PEA ou PEA-PME ; le total sous le tableau suit le filtre.
+- **Exporter en CSV** : les lignes affichées, avec leurs poids dans les titres et dans le patrimoine.
+
 ### Le PEA-PME
 
 La page **PEA-PME** fonctionne exactement comme la page PEA, sur ses propres lignes : import de l'export de votre courtier, cours, dividendes. Le calendrier des dividendes, la répartition et la simulation d'un retrait s'ouvrent sur le PEA-PME depuis les boutons de la page, ou en choisissant PEA-PME sur ces pages.
@@ -316,7 +334,11 @@ La page **Dividendes** (menu Analyses) rassemble ce que vos lignes vous ont rapp
 
 ### Répartition et rééquilibrage
 
-La page **Répartition** (menu Analyses) montre votre épargne selon cinq axes : **Enveloppe** (livrets, PEA), **Classe d'actifs** (actions, ETF), **Secteur**, **Pays** et **Ligne**. La part *Inconnu* est toujours affichée.
+En haut de la page **Répartition** (menu Analyses), choisissez **Tous les plans** (par défaut), **PEA** ou **PEA-PME**.
+
+**Tous les plans** additionne le PEA et le PEA-PME, en lecture seule, selon quatre axes : **Classe d'actifs**, **Secteur**, **Pays** et **Entreprise**. Une même société détenue dans les deux plans (même ISIN) ne compte qu'une fois ; un ETF compte pour une seule entreprise, à son nom. **Inclure les livrets** ajoute une catégorie « Livrets réglementés » sur chaque axe (décoché par défaut). Sur l'axe Entreprise, trois faits mesurent la **concentration** des titres : la part de la première entreprise, celle des 5 premières, et le nombre d'entreprises qui font la moitié des titres. Ce ne sont pas des jugements. Pour fixer une cible ou préparer un versement, choisissez un plan : un versement se fait toujours dans un plan précis.
+
+Sur un plan, la page montre votre épargne selon cinq axes : **Enveloppe** (livrets, PEA), **Classe d'actifs** (actions, ETF), **Secteur**, **Pays** et **Ligne**. La part *Inconnu* est toujours affichée.
 
 - **Secteur** : celui des actions vient de Yahoo Finance ; corrigez-le dans « Mon épargne » (tableau de bord). **Pays** : d'après l'ISIN ou la place de cotation ; corrigez-le en modifiant la ligne.
 - **ETF** : un ETF n'a ni secteur ni pays unique. Sur l'onglet Secteur ou Pays, **Ventiler…** permet de saisir ses parts d'après sa fiche (MSCI World : 70 % États-Unis, 15 % Europe…). Le reste jusqu'à 100 % est compté *Non ventilé*.
@@ -514,7 +536,7 @@ Au premier lancement après le changement de nom (Escarcelle → €scarcell), l
 ### Exporter
 
 - **Exporter en CSV** (tableau de bord, livrets, PEA) : un fichier qui s'ouvre directement dans Excel ou LibreOffice, avec toutes les colonnes et un total.
-- **Exporter en image** (courbe d'un titre, répartition du tableau de bord) : une image PNG nette, prête à coller dans un document ou un message.
+- **Exporter en image** (courbe d'un titre) : une image PNG nette, prête à coller dans un document ou un message.
 
 Une fenêtre vous demande où enregistrer le fichier.
 

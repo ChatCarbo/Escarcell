@@ -323,6 +323,11 @@ CREATE TABLE traces (
 );
 CREATE INDEX traces_par_cle ON traces(cle);
 "#,
+    r#"
+-- Version 0.7.5 : clôture de la séance précédente, lue avec le cours dans la même réponse de la source (variation
+-- du jour). Vide pour un cours saisi à la main et pour les cours enregistrés avant la 0.7.5.
+ALTER TABLE cours ADD COLUMN cloture_precedente_micro INTEGER;
+"#,
 ];
 
 /// Tracé enregistré sur un graphique.
@@ -515,7 +520,12 @@ pub struct DernierCours {
     /// Heure du cours (secondes Unix), 0 si inconnue.
     pub horodatage: i64,
     pub source: String,
+    /// Clôture de la séance précédente, lue avec ce cours (0.7.5).
+    pub cloture_precedente_micro: Option<i64>,
 }
+
+/// Source d'un cours saisi par l'utilisateur.
+pub const SOURCE_SAISIE: &str = "saisie manuelle";
 
 pub struct Store {
     conn: Connection,
@@ -793,15 +803,22 @@ impl Store {
         Ok(self
             .conn
             .query_row(
-                "SELECT cours_micro, COALESCE(horodatage, 0), source FROM cours WHERE isin = ?1
+                "SELECT cours_micro, COALESCE(horodatage, 0), source, cloture_precedente_micro FROM cours WHERE isin = ?1
                  ORDER BY date DESC, COALESCE(horodatage, 0) DESC LIMIT 1",
                 [cle],
-                |r| Ok(DernierCours { cours_micro: r.get(0)?, horodatage: r.get(1)?, source: r.get(2)? }),
+                |r| {
+                    Ok(DernierCours {
+                        cours_micro: r.get(0)?,
+                        horodatage: r.get(1)?,
+                        source: r.get(2)?,
+                        cloture_precedente_micro: r.get(3)?,
+                    })
+                },
             )
             .optional()?)
     }
 
-    /// Enregistre un cours horodaté ; un seul cours conservé par jour et par titre.
+    /// Enregistre un cours horodaté, sans clôture précédente (saisie, tests) ; un seul cours par jour et par titre.
     pub fn enregistrer_cotation(
         &self,
         cle: &str,
@@ -809,11 +826,26 @@ impl Store {
         horodatage: i64,
         source: &str,
     ) -> Result<(), StoreError> {
+        self.enregistrer_cotation_complete(cle, cours_micro, None, horodatage, source)
+    }
+
+    /// Enregistre un cours et la clôture de la séance précédente lue dans la même réponse. Le cours du jour
+    /// remplace le précédent du même jour, clôture comprise (jamais un mélange de deux réponses).
+    pub fn enregistrer_cotation_complete(
+        &self,
+        cle: &str,
+        cours_micro: i64,
+        cloture_precedente_micro: Option<i64>,
+        horodatage: i64,
+        source: &str,
+    ) -> Result<(), StoreError> {
         self.conn.execute(
-            "INSERT INTO cours (isin, date, cours_micro, source, horodatage) VALUES (?1, date(?3, 'unixepoch'), ?2, ?4, ?3)
+            "INSERT INTO cours (isin, date, cours_micro, source, horodatage, cloture_precedente_micro)
+             VALUES (?1, date(?3, 'unixepoch'), ?2, ?4, ?3, ?5)
              ON CONFLICT(isin, date) DO UPDATE SET cours_micro = excluded.cours_micro, source = excluded.source,
-                                                   horodatage = excluded.horodatage",
-            params![cle, cours_micro, horodatage, source],
+                                                   horodatage = excluded.horodatage,
+                                                   cloture_precedente_micro = excluded.cloture_precedente_micro",
+            params![cle, cours_micro, horodatage, source, cloture_precedente_micro],
         )?;
         Ok(())
     }

@@ -12,6 +12,7 @@
 //! - [`calendrier`] : calendrier des dividendes (à venir, à rapprocher, par mois) ;
 //! - [`patrimoine`] : évolution du patrimoine, une valeur par fin de mois ;
 //! - [`plafonds_pea`] : plafonds de versements du PEA et du PEA-PME ;
+//! - [`variation_jour`] : variation du jour des titres, exacte ou indisponible ;
 //! - [`json`] : lecture minimale de JSON, nombres convertis exactement en entiers ;
 //! - [`ratios`] : données fondamentales des sociétés et ratios (PER, marges, endettement, croissance) ;
 //! - [`referentiel`] : référentiel des valeurs Euronext (éligibilité indicative, recherche, séances) ;
@@ -58,6 +59,7 @@ pub mod repartition;
 pub mod retrait_pea;
 pub mod synthese;
 pub mod traces;
+pub mod variation_jour;
 pub mod versements;
 
 pub use date::Date;

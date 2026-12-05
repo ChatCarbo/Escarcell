@@ -12,6 +12,7 @@ export const MENU = [
       { id: 'livrets', libelle: 'Livrets', icone: 'livret', synonymes: ['épargne réglementée', 'quinzaines', 'virements'] },
       { id: 'pea', libelle: 'PEA', icone: 'pea', synonymes: ["plan d'épargne en actions", 'portefeuille', 'lignes', 'cours'] },
       { id: 'pea-pme', libelle: 'PEA-PME', icone: 'pme', synonymes: ['pme', 'eti'] },
+      { id: 'positions', libelle: 'Positions', icone: 'positions', synonymes: ['toutes les lignes', 'lignes', 'portefeuille', 'titres', 'actions détenues'] },
     ],
   },
   {
@@ -45,6 +46,8 @@ export const navigation = $state({
   page: ACCUEIL,
   menuOuvert: false,
   enveloppe: 'PEA',
+  /** Répartition (0.7.5) : tous les plans (par défaut) ou l'enveloppe choisie. */
+  repartitionTous: true,
   recherche: false,
   fiche: /** @type {{ isin: string, analyse: boolean } | null} */ (null),
   livret: /** @type {string | null} */ (null),
@@ -64,7 +67,10 @@ const depuisAdresse = () => {
  */
 export function aller(id, { enveloppe } = {}) {
   if (!existe(id)) return;
-  if (enveloppe === 'PEA' || enveloppe === 'PEA_PME') navigation.enveloppe = enveloppe;
+  if (enveloppe === 'PEA' || enveloppe === 'PEA_PME') {
+    navigation.enveloppe = enveloppe;
+    navigation.repartitionTous = false; // arrivée depuis une page de plan : ce plan
+  }
   navigation.menuOuvert = false;
   if (navigation.page !== id) {
     navigation.notice = null;

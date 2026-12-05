@@ -361,6 +361,46 @@ pub fn proposer(
     })
 }
 
+/// Concentration d'un ensemble de valeurs (0.7.5) : des faits, pas un verdict.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Concentration {
+    /// Part de la plus grande valeur dans le total.
+    pub premiere: Rate,
+    /// Part des 5 plus grandes (toutes s'il y en a moins).
+    pub cinq_premieres: Rate,
+    /// Nombre minimal de valeurs, des plus grandes aux plus petites, qui font au moins la moitié du total.
+    pub pour_moitie: usize,
+    /// Nombre de valeurs non nulles.
+    pub nombre: usize,
+}
+
+/// Concentration de valeurs (par exemple par entreprise). `None` si le total n'est pas positif. Parts tronquées au
+/// millionième : elles ne dépassent jamais la réalité.
+pub fn concentration(valeurs: &[Money]) -> Option<Concentration> {
+    let mut v: Vec<i64> = valeurs.iter().map(|m| m.cents()).filter(|c| *c > 0).collect();
+    let total: i64 = v.iter().sum();
+    if total <= 0 {
+        return None;
+    }
+    v.sort_unstable_by(|a, b| b.cmp(a));
+    let part = |x: i64| Rate::from_micro((x as i128 * UN as i128 / total as i128) as i64);
+    let mut cumul = 0i64;
+    let mut pour_moitie = v.len();
+    for (i, x) in v.iter().enumerate() {
+        cumul += x;
+        if cumul as i128 * 2 >= total as i128 {
+            pour_moitie = i + 1;
+            break;
+        }
+    }
+    Some(Concentration {
+        premiere: part(v[0]),
+        cinq_premieres: part(v.iter().take(5).sum()),
+        pour_moitie,
+        nombre: v.len(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -559,5 +599,26 @@ mod tests {
         assert!(r.ordres.iter().all(|o| o.titre != 0), "{:?}", r.ordres);
         // Classé final 6 000 € : 3 000 / 3 000 → 40 titres États-Unis.
         assert_eq!(r.ordres, vec![Ordre { titre: 2, quantite: 40, montant: e(2_000), frais: Money::ZERO }]);
+    }
+
+    #[test]
+    fn concentration_par_entreprise() {
+        let m = |e: i64| Money::from_cents(e * 100);
+        // 40 + 25 + 15 + 10 + 5 + 3 + 2 = 100.
+        let c = concentration(&[m(10), m(40), m(2), m(25), m(15), m(5), m(3), m(0)]).unwrap();
+        assert_eq!(c.premiere, Rate::from_micro(400_000));
+        assert_eq!(c.cinq_premieres, Rate::from_micro(950_000));
+        // 40 + 25 ≥ 50.
+        assert_eq!(c.pour_moitie, 2);
+        // La valeur nulle ne compte pas.
+        assert_eq!(c.nombre, 7);
+        // Exactement la moitié : une seule valeur suffit.
+        assert_eq!(concentration(&[m(50), m(30), m(20)]).unwrap().pour_moitie, 1);
+        // Moins de 5 valeurs : les « 5 premières » font tout.
+        assert_eq!(concentration(&[m(1), m(2)]).unwrap().cinq_premieres, Rate::from_micro(1_000_000));
+        // Tiers : tronqué, jamais arrondi au-dessus.
+        assert_eq!(concentration(&[m(1), m(1), m(1)]).unwrap().premiere, Rate::from_micro(333_333));
+        assert_eq!(concentration(&[]), None);
+        assert_eq!(concentration(&[m(0)]), None);
     }
 }

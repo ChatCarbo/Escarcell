@@ -14,6 +14,8 @@ pub struct Cotation {
     pub cours_micro: i64,
     /// Devise de cotation : €scarcell ne gère que l'euro (choix de périmètre, pas une règle du PEA).
     pub devise: String,
+    /// Clôture de la séance précédente, en millionièmes, lue dans la même réponse (variation du jour).
+    pub cloture_precedente_micro: Option<i64>,
     /// Heure du cours, secondes Unix.
     pub horodatage: i64,
     /// Source qui a fourni le cours.
@@ -108,6 +110,10 @@ struct Meta {
     regular_market_price: Option<f64>,
     currency: Option<String>,
     regular_market_time: Option<i64>,
+    /// Clôture de la séance précédente (variation du jour) : ce champ, sinon `chartPreviousClose`, qui pour une
+    /// période d'un jour est la clôture de la séance d'avant.
+    regular_market_previous_close: Option<f64>,
+    chart_previous_close: Option<f64>,
 }
 
 /// Symbole de cotation Yahoo : lettres, chiffres, point, tiret, accent circonflexe ou égal (1 à 20 caractères).
@@ -186,8 +192,10 @@ pub async fn coter(http: &reqwest::Client, symbole: &str) -> Result<Cotation, St
         .ok_or_else(|| format!("{symbole} : titre introuvable"))?;
     let prix =
         meta.regular_market_price.filter(|p| cours_valide(*p)).ok_or_else(|| format!("{symbole} : pas de cours"))?;
+    let precedente = meta.regular_market_previous_close.or(meta.chart_previous_close).filter(|p| cours_valide(*p));
     Ok(Cotation {
         cours_micro: (prix * 1_000_000.0).round() as i64,
+        cloture_precedente_micro: precedente.map(|p| (p * 1_000_000.0).round() as i64),
         devise: devise(meta.currency.as_deref()),
         // Sans heure de cotation, on date le cours de maintenant : un horodatage nul le classerait en 1970,
         // derrière les cours plus anciens.

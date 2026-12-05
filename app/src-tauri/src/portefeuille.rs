@@ -5,7 +5,7 @@
 //! euros), pas une règle du PEA.
 
 use escarcell_core::dividendes::{self as div, Versement};
-use escarcell_core::{Date, Money, Price, Rate};
+use escarcell_core::{Date, Price, Rate};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -15,6 +15,7 @@ use crate::cours::{
 };
 use crate::enveloppe::Enveloppe;
 use crate::store::{Position, Store};
+use crate::variation_jour::Variations;
 use crate::Etat;
 use escarcell_core::analyse::{analyser, Tendance, TypeNiveau};
 
@@ -88,6 +89,10 @@ pub struct LigneDto {
     pub pv_micro: i64,
     /// Variation du cours sur un an (millionièmes), si connue.
     pub variation_un_an_micro: Option<i64>,
+    /// Variation du jour (0.7.5) : en centimes et en millionièmes, ou la raison de son absence.
+    pub variation_jour_cents: Option<i64>,
+    pub variation_jour_micro: Option<i64>,
+    pub variation_jour_exclusion: Option<String>,
     // Dividendes
     pub div_par_action_micro: i64,
     pub div_frequence: usize,
@@ -121,6 +126,8 @@ pub struct PortefeuilleDto {
     pub div_rendement_pru_micro: i64,
     /// Croissance moyenne du dividende, pondérée par les montants.
     pub div_croissance_micro: Option<i64>,
+    /// Variation du jour des lignes de l'enveloppe (0.7.5).
+    pub variation_jour: crate::variation_jour::VariationJourDto,
 }
 
 fn ratio(num: i64, den: i64) -> i64 {
@@ -132,7 +139,7 @@ fn ratio(num: i64, den: i64) -> i64 {
 }
 
 /// Calcul d'une ligne : investi = quantité × PRU, valeur = quantité × cours.
-fn ligne(db: &Store, p: Position, jour: Date) -> Resultat<LigneDto> {
+fn ligne(db: &Store, p: Position, jour: Date, variations: &Variations) -> Resultat<LigneDto> {
     let dernier = db.dernier_cours(&p.symbole).map_err(err)?;
     let investi = Price::from_micro(p.pru_micro).valeur(p.quantite_micro);
     let cours = dernier.as_ref().map(|c| c.cours_micro).filter(|c| *c > 0);
@@ -158,6 +165,12 @@ fn ligne(db: &Store, p: Position, jour: Date) -> Resultat<LigneDto> {
         _ => None,
     };
 
+    let (variation_jour_cents, variation_jour_micro, variation_jour_exclusion) = match variations.ligne(p.id) {
+        Some(Ok(v)) => (Some(v.variation.cents()), v.taux().map(|t| t.micro()), None),
+        Some(Err(e)) => (None, None, Some(e.libelle().to_string())),
+        None => (None, None, None),
+    };
+
     Ok(LigneDto {
         id: p.id,
         referentiel: crate::referentiel::lien(db, p.isin.as_deref(), &p.symbole)?,
@@ -176,6 +189,9 @@ fn ligne(db: &Store, p: Position, jour: Date) -> Resultat<LigneDto> {
         pv_cents: pv.cents(),
         pv_micro: ratio(pv.cents(), investi.cents()),
         variation_un_an_micro: variation,
+        variation_jour_cents,
+        variation_jour_micro,
+        variation_jour_exclusion,
         div_par_action_micro: syn.annuel_par_action.micro(),
         div_frequence: syn.frequence,
         div_rendement_micro: cours
@@ -197,12 +213,14 @@ fn ligne(db: &Store, p: Position, jour: Date) -> Resultat<LigneDto> {
 
 /// Calcul du portefeuille d'une enveloppe à partir de la base (sans accès réseau).
 pub fn calculer(db: &Store, env: Enveloppe, jour: Date) -> Resultat<PortefeuilleDto> {
+    let variations = Variations::calculer(db)?;
     let lignes = db
         .positions(env.code())
         .map_err(err)?
         .into_iter()
-        .map(|p| ligne(db, p, jour))
+        .map(|p| ligne(db, p, jour, &variations))
         .collect::<Resultat<Vec<LigneDto>>>()?;
+    let variation_jour = variations.ensemble(lignes.iter().map(|l| l.id));
     let somme = |f: fn(&LigneDto) -> i64| lignes.iter().map(f).sum::<i64>();
     let investi = somme(|l: &LigneDto| l.investi_cents);
     let valeur = somme(|l: &LigneDto| l.valeur_cents);
@@ -225,18 +243,13 @@ pub fn calculer(db: &Store, env: Enveloppe, jour: Date) -> Resultat<Portefeuille
         div_rendement_micro: ratio(div_brut, valeur),
         div_rendement_pru_micro: ratio(div_brut, investi),
         div_croissance_micro: div_croissance,
+        variation_jour,
         lignes,
     })
 }
 
 pub fn portefeuille(etat: &Etat, env: Enveloppe) -> Resultat<PortefeuilleDto> {
     calculer(&etat.db(), env, crate::commands::aujourd_hui())
-}
-
-/// Valeur, plus-value latente et dividendes nets annuels d'une enveloppe, pour le tableau de bord.
-pub fn totaux(etat: &Etat, env: Enveloppe) -> Resultat<(Money, Money, Money)> {
-    let p = portefeuille(etat, env)?;
-    Ok((Money::from_cents(p.valeur_cents), Money::from_cents(p.pv_cents), Money::from_cents(p.div_net_cents)))
 }
 
 /// Met à jour les dividendes et le cours d'il y a un an d'un titre, au plus une fois par jour.
@@ -345,7 +358,14 @@ pub async fn ajouter_position(etat: State<'_, Etat>, saisie: SaisieLigne) -> Res
         })
         .map_err(err)?;
         if let Some(c) = cotation {
-            db.enregistrer_cotation(&symbole, c.cours_micro, c.horodatage, c.source).map_err(err)?;
+            db.enregistrer_cotation_complete(
+                &symbole,
+                c.cours_micro,
+                c.cloture_precedente_micro,
+                c.horodatage,
+                c.source,
+            )
+            .map_err(err)?;
         }
     }
     let _ = actualiser_dividendes(&etat, &symbole, false).await;
@@ -414,7 +434,13 @@ pub async fn actualiser_cours(etat: State<'_, Etat>, enveloppe: Option<String>) 
                 erreurs.push(format!("{s} : coté en {}, €scarcell ne gère que les titres cotés en euros", c.devise));
             }
             Ok(c) => {
-                if let Err(e) = etat.db().enregistrer_cotation(&s, c.cours_micro, c.horodatage, c.source) {
+                if let Err(e) = etat.db().enregistrer_cotation_complete(
+                    &s,
+                    c.cours_micro,
+                    c.cloture_precedente_micro,
+                    c.horodatage,
+                    c.source,
+                ) {
                     erreurs.push(format!("{s} : {e}"));
                 }
             }
@@ -455,7 +481,7 @@ pub fn saisir_cours(
     if cours_micro <= 0 || cours_micro > PRIX_MAX_MICRO {
         return Err("Le cours doit être compris entre 0 et 1 000 000 €.".into());
     }
-    etat.db().enregistrer_cotation(&symbole, cours_micro, maintenant(), "saisie manuelle").map_err(err)?;
+    etat.db().enregistrer_cotation(&symbole, cours_micro, maintenant(), crate::store::SOURCE_SAISIE).map_err(err)?;
     portefeuille(&etat, env)
 }
 

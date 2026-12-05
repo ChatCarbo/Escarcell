@@ -42,15 +42,16 @@ Mention affichée en permanence : *« Simulations à titre informatif. Ne rempla
 
 ## 3. Tableau de bord
 
-| Indicateur | Calcul |
-| :--- | :--- |
-| Patrimoine suivi | Somme des soldes des livrets + valeur du PEA |
-| Livrets réglementés | Somme des soldes des livrets |
-| Intérêts estimés cette année | Intérêts calculés par quinzaines jusqu'au 31 décembre, en supposant qu'aucun autre virement n'aura lieu |
-| Plus-value latente | Valeur des lignes du PEA − (quantité × PRU) |
-| Dividendes nets par an | Somme des dividendes annuels nets du PEA (§5.6) |
+Tableau de bord unifié (0.7.5). En haut, quatre chiffres :
 
-Camembert par enveloppe (Livret A, LDDS, LEP, PEA), couleurs fixes. Bloc **« À venir (45 jours) »** : détachements de dividendes estimés et assemblées générales (§6).
+| Chiffre | Calcul |
+| :--- | :--- |
+| Patrimoine | Soldes des livrets + valeur des titres du PEA et du PEA-PME (rappel : livrets, titres) |
+| Investi dans les titres | Coût d'acquisition : somme des quantité × PRU (PEA et PEA-PME). Ce n'est pas le total des versements |
+| Plus-value latente | Valeur des titres − investi, en euros et en % de l'investi |
+| Variation du jour | Titres seulement, exacte ou indisponible (§3.3) |
+
+Sous ces chiffres, une **carte par enveloppe** (Livrets réglementés, PEA, PEA-PME, seulement si elle contient quelque chose), qui ouvre sa page : valeur et part du patrimoine ; pour les livrets, intérêts estimés de l'année (calculés par quinzaines jusqu'au 31 décembre, sans autre virement) ; pour les plans, plus-value latente, dividendes nets sur 12 mois (§5.6) et variation du jour. Les cartes remplacent le camembert par enveloppe. Suivent « Mon épargne » (§3.1), le bloc **« À venir (45 jours) »** (détachements de dividendes estimés et assemblées générales, §6), la courbe d'évolution (§3.2) et le tableau des comptes (export CSV).
 
 
 ### 3.1 Synthèse « Mon épargne » (0.4)
@@ -68,6 +69,18 @@ Courbe sur le tableau de bord, une valeur par **fin de mois** (le dernier point 
 | PEA, PEA-PME | **Relevés de valeur** (table `valorisations`) : enregistré automatiquement à chaque actualisation des cours, seulement si chaque ligne a un cours (`auto`, remplacé par l'actualisation suivante du même jour) ; ou saisi par l'utilisateur pour une date passée, par exemple la valeur au 31/12 d'un relevé annuel (`saisie`, jamais remplacé par `auto`). Valeur d'une fin de mois : dernier relevé du mois, au plus tard ce jour-là |
 
 Règles : un point sans relevé dans le mois reste **vide** (jamais inventé ni interpolé) ; une enveloppe est suivie à partir de son premier point connu ; le **total** n'est tracé qu'aux dates où toutes les enveloppes suivies sont connues. Variation affichée entre le premier et le dernier total connus de la période, versements compris (ce n'est pas une performance). Export CSV des points ; liste des relevés de valeur, avec suppression.
+
+### 3.3 Variation du jour (0.7.5)
+
+Module `escarcell-core::variation_jour`, exact ou rien.
+
+| Règle | Fonctionnement |
+| :--- | :--- |
+| Par ligne | Valeur au dernier cours − valeur à la clôture de la séance précédente (même arrondi que la valorisation). Les deux cours viennent de la **même réponse** de Yahoo Finance (`regularMarketPreviousClose`, sinon `chartPreviousClose`), enregistrés ensemble (colonne `cours.cloture_precedente_micro`, migration 20) ; un nouveau cours du même jour remplace les deux |
+| Lignes écartées | Sans cours ; cours saisi à la main ; clôture précédente inconnue (cours enregistré avant la 0.7.5, en attendant la prochaine actualisation) ; cours d'une séance antérieure à la plus récente des autres lignes (titre suspendu, non trouvé). Elles sont listées avec leur raison (« sur 12 lignes sur 14 ») |
+| Total | Somme des lignes retenues ; en % de leur valeur à la clôture précédente. Sans ligne retenue : « indisponible », jamais 0 % |
+| Séance | La plus récente parmi les lignes retenues, calculée sur toutes les lignes du PEA et du PEA-PME à la fois (même séance partout) ; affichée avec l'heure du cours. Le week-end, c'est celle du vendredi |
+| Mode démo | Clôture de la séance précédente des cours fictifs |
 
 ---
 
@@ -292,7 +305,9 @@ En bas de la page PEA : détachements des 12 prochains mois annoncés ou estimé
 
 ### 5.9 Répartition et rééquilibrage (0.4)
 
-Module `escarcell-core::repartition`. axes enveloppe, classe (Actions / ETF), secteur (profil Yahoo, correction manuelle), pays (ISIN ou place, sinon saisie de la ligne), ligne ; ETF ventilés à la main sur le secteur et le pays (reste « Non ventilé ») ; part « Inconnu » toujours montrée ; valeurs par catégorie au centime, plus fort reste par titre. Cible sur un axe du PEA (total 100 %, catégories modifiables et supprimables sur les axes secteur et pays ; « Inconnu » et « Non ventilé » exclus de la cible et neutres : parts et écarts calculés sur la partie classée, part non classée d'un titre hors objectif, valeur finale = partie classée + versement ; masquables à l'affichage par axe), tolérance de 5 points par défaut, catégories hors tolérance signalées. Proposition pas à pas, en entiers exacts : achat d'un titre de la ligne qui réduit le plus la somme des carrés des écarts sur la valeur finale (valeur + versement), tant que le versement couvre le titre et le supplément de frais (frais d'un ordre = max(minimum, % du montant)) ; option « avec ventes » : ventes d'abord, des seules lignes des catégories en excès au-delà de la tolérance, jusqu'à les y ramener, jamais au-delà de la quantité détenue. Signalés : catégories visées sans ligne, dépassement du plafond de versements. Aucun ordre transmis. Hors 0.4 : composition automatique des ETF, cibles sur plusieurs axes à la fois, liquidités du PEA.
+**Tous les plans (0.7.5)**, choix par défaut de la page Répartition (sinon PEA ou PEA-PME) : lignes du PEA et du PEA-PME ensemble, en **lecture seule** (ni cible ni rééquilibrage : un versement se fait dans un plan précis). Axes classe, secteur, pays (mêmes règles que ci-dessous : ventilation des ETF, « Inconnu » toujours montré) et **entreprise** (clé : ISIN, sinon symbole ; une société détenue dans les deux plans est additionnée ; un ETF est une seule entreprise, sans transparence). Option « inclure les livrets », décochée par défaut : catégorie « Livrets réglementés » sur chaque axe. **Concentration** des titres par entreprise (`escarcell-core::repartition::concentration`, livrets jamais compris) : part de la première, part des 5 premières, nombre minimal d'entreprises qui font la moitié des titres ; parts tronquées au millionième. Commande `repartition_globale`.
+
+Par plan : module `escarcell-core::repartition`. axes enveloppe, classe (Actions / ETF), secteur (profil Yahoo, correction manuelle), pays (ISIN ou place, sinon saisie de la ligne), ligne ; ETF ventilés à la main sur le secteur et le pays (reste « Non ventilé ») ; part « Inconnu » toujours montrée ; valeurs par catégorie au centime, plus fort reste par titre. Cible sur un axe du PEA (total 100 %, catégories modifiables et supprimables sur les axes secteur et pays ; « Inconnu » et « Non ventilé » exclus de la cible et neutres : parts et écarts calculés sur la partie classée, part non classée d'un titre hors objectif, valeur finale = partie classée + versement ; masquables à l'affichage par axe), tolérance de 5 points par défaut, catégories hors tolérance signalées. Proposition pas à pas, en entiers exacts : achat d'un titre de la ligne qui réduit le plus la somme des carrés des écarts sur la valeur finale (valeur + versement), tant que le versement couvre le titre et le supplément de frais (frais d'un ordre = max(minimum, % du montant)) ; option « avec ventes » : ventes d'abord, des seules lignes des catégories en excès au-delà de la tolérance, jusqu'à les y ramener, jamais au-delà de la quantité détenue. Signalés : catégories visées sans ligne, dépassement du plafond de versements. Aucun ordre transmis. Hors 0.4 : composition automatique des ETF, cibles sur plusieurs axes à la fois, liquidités du PEA.
 
 ### 5.10 Simulation d'un retrait (0.4)
 
@@ -381,6 +396,22 @@ Des calculs au dernier cours connu, **sans aucune écriture** dans le portefeuil
 | Résultat | Actions et montant estimé par ligne, poids avant et après, lignes reportées, non investi, plus grand écart restant ; projection du nombre de versements pour être à moins de la tolérance de chaque cible (à cours constants, 600 au plus) ; date d'atteinte du plafond au rythme du plan (versements bruts), dernier versement plafonné ; un versement au-delà de la capacité restante est plafonné et signalé |
 
 ---
+
+### 5.16 Positions (0.7.5)
+
+Page **Positions** (menu Patrimoine, après PEA-PME ; commande `positions_tous_plans`) : toutes les lignes du PEA et du PEA-PME, calculées comme sur les pages des plans, en **lecture seule** (lien vers la page du plan pour modifier, vers la fiche par le nom).
+
+| Colonne | Contenu |
+| :--- | :--- |
+| Titre | Nom (fiche si l'ISIN est connu), symbole et plan |
+| Plan | PEA ou PEA-PME ; une même société détenue dans les deux occupe deux lignes |
+| Quantité, PRU, cours | Cours marqué « saisi » s'il est manuel |
+| Valeur | Avec le poids dans les titres ; poids dans le patrimoine (livrets compris) dans l'export |
+| Plus-value | En euros et en % de l'investi |
+| Jour | Variation du jour de la ligne (§3.3), sinon « — » avec la raison au survol |
+| Secteur, pays | Ceux de la répartition (correction manuelle comprise) ; « ETF » pour un ETF |
+
+Tri par colonne (valeur décroissante par défaut), filtre par plan avec total de la sélection, export CSV. En haut : valeur des titres et part du patrimoine, investi, plus-value latente, variation du jour. Fenêtre étroite : Titre (avec symbole et plan), Valeur et Plus-value restent visibles, les autres colonnes se déplient.
 
 ## 6. Alertes et nouvelles versions
 
@@ -532,7 +563,7 @@ Règle 7 de la charte : une base laissée par n'importe quelle version publiée 
 
 | Test | Contrôle |
 | :--- | :--- |
-| Ouverture | Pour chaque version publiée (0.3 : schéma 7 ; 0.4 : 13 ; 0.5 : 14 ; 0.6 et 0.6.5 : 19), une base est construite jusqu'à ce schéma avec les colonnes de l'époque, remplie (livrets, opérations, intérêts relevés, lignes du PEA, cours, dividendes, réglages, valorisations, référentiel, surveillance, critère selon la version), puis ouverte. Les résultats (soldes et intérêts des livrets, valeur, investi et dividendes du PEA, évolution du patrimoine, réglages, contenus) doivent être **identiques** à ceux d'une base neuve contenant les mêmes données, et égaux aux valeurs attendues |
+| Ouverture | Pour chaque version publiée (0.3 : schéma 7 ; 0.4 : 13 ; 0.5 : 14 ; 0.6, 0.6.5 et 0.7 : 19) et la version en cours (0.7.5 : 20), une base est construite jusqu'à ce schéma avec les colonnes de l'époque, remplie (livrets, opérations, intérêts relevés, lignes du PEA, cours, dividendes, réglages, valorisations, référentiel, surveillance, critère selon la version), puis ouverte. Les résultats (soldes et intérêts des livrets, valeur, investi et dividendes du PEA, évolution du patrimoine, réglages, contenus) doivent être **identiques** à ceux d'une base neuve contenant les mêmes données, et égaux aux valeurs attendues |
 | Restauration | Une sauvegarde de chaque version publiée se restaure dans une base existante : schéma mis à jour, données remplacées, mêmes résultats. Le déchiffrement des anciennes sauvegardes chiffrées (`.escarcelle`, `.escarcell`, même format) est couvert par le vecteur de référence de `chiffrement` |
 | Version future | Une sauvegarde d'une version plus récente est refusée avec un message ; un fichier qui n'est pas une base est refusé |
 | Table des versions | La dernière version listée doit laisser le schéma courant : ajouter une migration impose d'ajouter sa version au test |
@@ -589,7 +620,7 @@ Les conversions depuis la saisie (« 1 234,56 ») se font une seule fois, à l'e
 
 ### 8.3 Stockage
 
-Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). Migrations de la 0.4 : 8 (imports, journal des lignes), 9 (genre d'import), 10 (fin de l'annulation des imports), 11 (dividendes ignorés, symbole des opérations), 12 (profils des titres), 13 (intérêts relevés). Migration de la 0.5 : 14 (relevés de valeur). Migrations de la 0.6 : 15 (référentiel des valeurs Euronext), 16 (données fondamentales, profils des sociétés, notes), 17 (critères personnels, liste de surveillance), 18 (plan de versements, en pause), 19 (tracés sur les graphiques). Chaque migration d'une base existante est précédée d'une copie complète (§7.4). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
+Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). Migrations de la 0.4 : 8 (imports, journal des lignes), 9 (genre d'import), 10 (fin de l'annulation des imports), 11 (dividendes ignorés, symbole des opérations), 12 (profils des titres), 13 (intérêts relevés). Migration de la 0.5 : 14 (relevés de valeur). Migrations de la 0.6 : 15 (référentiel des valeurs Euronext), 16 (données fondamentales, profils des sociétés, notes), 17 (critères personnels, liste de surveillance), 18 (plan de versements, en pause), 19 (tracés sur les graphiques). Migration de la 0.7.5 : 20 (clôture de la séance précédente, variation du jour). Chaque migration d'une base existante est précédée d'une copie complète (§7.4). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
 
 | Table | Contenu |
 | :--- | :--- |
@@ -664,7 +695,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | **0.6.0** | Référentiel Euronext, fiche d'une valeur et fondamentaux, critères personnels et liste de surveillance, simulation d'achat, outils de tracé (§5.12 à §5.15, §5.7 bis) ; plan de versements en pause | Publiée |
 | **0.6.5** | Fondations de l'interface : menu latéral regroupé, thèmes jour et nuit, mise en page adaptée aux petits écrans, graphique agrandi pour tracer, recherche Ctrl + K, mode démo (§7.5) | Publiée |
 | 0.7 | Version Linux (AppImage et .deb, PC et Raspberry Pi, §7.8), sauvegarde chiffrée automatique avec 10 points de restauration (§7.6), tests de compatibilité des bases (§7.7) | Publiée |
-| 0.7.5 | Tableau de bord unifié ; tableau de toutes les positions ; répartition par pays, secteur et entreprise ; courbe comparée aux indices et à l'inflation | — |
+| 0.7.5 | Tableau de bord unifié et variation du jour (§3, §3.3) ; page Positions (§5.16) ; répartition de tous les plans par pays, secteur et entreprise, concentration (§5.9) ; inflation et repères de marché | En cours |
 | 0.8 | PER (TMI, intérêt de défiscaliser, montant à verser), page Fiscalité, Google Finance en secours de Yahoo | — |
 | 0.8.5 | Android en alpha (consultation et saisie, synchronisation chiffrée par fichier) | — |
 | 0.9 | Historique des transactions, bilan annuel, frais, projection des dividendes | — |

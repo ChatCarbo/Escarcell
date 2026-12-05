@@ -114,6 +114,8 @@ export const api = {
   supprimerTrace: (id) => invoke('supprimer_trace', { id }),
   aimanter: (ouverture, haut, bas, cloture, curseur) => invoke('aimanter', { ouverture, haut, bas, cloture, curseur }),
   repartitionPea: (enveloppe = 'PEA') => invoke('repartition_pea', { enveloppe }),
+  repartitionGlobale: (avecLivrets = false) => invoke('repartition_globale', { avecLivrets }),
+  positionsTousPlans: () => invoke('positions_tous_plans'),
   definirReglagesRepartition: (reglages, enveloppe = 'PEA') => invoke('definir_reglages_repartition', { reglages, enveloppe }),
   definirVentilation: (symbole, axe, parts) => invoke('definir_ventilation', { symbole, axe, parts }),
   proposerReequilibrage: (montantCents, avecVentes, enveloppe = 'PEA') =>

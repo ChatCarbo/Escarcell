@@ -1,9 +1,10 @@
 <script>
   import { onMount } from 'svelte';
   import { api, TYPES } from '../lib/api.js';
-  import { euros } from '../lib/format.js';
-  import { exporterCsv, exporterImage, eurosCsv } from '../lib/export.js';
-  import Donut from '../lib/Donut.svelte';
+  import { euros, eurosSigne, pct, pctSigne } from '../lib/format.js';
+  import { exporterCsv, eurosCsv } from '../lib/export.js';
+  import VariationJour from '../lib/VariationJour.svelte';
+  import { aller } from '../lib/navigation.svelte.js';
   import MonEpargne from '../lib/MonEpargne.svelte';
   import EvolutionPatrimoine from '../lib/EvolutionPatrimoine.svelte';
   import { affichage } from '../lib/affichage.svelte.js';
@@ -12,7 +13,6 @@
   let tdb = $state(null);
   let erreur = $state('');
 
-  let racine = $state(null);
   let messageExport = $state('');
 
   async function exporterComptes() {
@@ -22,21 +22,6 @@
     try {
       const chemin = await exporterCsv('escarcell-tableau-de-bord', ['Compte', 'Type', 'Valeur (€)', 'Intérêts estimés / plus-value latente (€)'], lignes);
       if (chemin) messageExport = `Export enregistré : ${chemin}`;
-    } catch (e) {
-      erreur = String(e);
-    }
-  }
-
-  async function exporterRepartition() {
-    messageExport = '';
-    try {
-      const chemin = await exporterImage(
-        'escarcell-repartition',
-        `Répartition de l'épargne au ${new Date(tdb.date + 'T00:00:00').toLocaleDateString('fr-FR')} : ${euros(tdb.total_cents)}`,
-        [racine.querySelector('.donut svg')],
-        tdb.par_enveloppe.filter((p) => p.montant_cents > 0).map((p) => `${p.libelle} ${euros(p.montant_cents)}`).join(' · '),
-      );
-      if (chemin) messageExport = `Image enregistrée : ${chemin}`;
     } catch (e) {
       erreur = String(e);
     }
@@ -67,29 +52,59 @@
     <div class="boutons">
       <button onclick={basculerMasquage} aria-pressed={affichage.masquer} title="Remplace tous les montants par « •••• € » (capture d'écran, écran partagé)">{affichage.masquer ? 'Afficher les montants' : 'Masquer les montants'}</button>
       <button onclick={exporterComptes} disabled={!tdb.comptes.length}>Exporter en CSV</button>
-      <button onclick={exporterRepartition} disabled={!tdb.total_cents}>Exporter la répartition en image</button>
     </div>
   {/if}
 </header>
 {#if messageExport}<p class="discret petit">{messageExport}</p>{/if}
 
-<MonEpargne />
-
 {#if erreur}<p class="erreur">{erreur}</p>{/if}
 
 {#if tdb}
-  <div class="kpis">
-    <div class="kpi"><span>Patrimoine suivi</span><strong>{euros(tdb.total_cents)}</strong></div>
-    <div class="kpi"><span>Livrets réglementés</span><strong>{euros(tdb.livrets_cents)}</strong></div>
-    <div class="kpi"><span>Intérêts estimés cette année</span><strong>{euros(tdb.interets_estimes_cents)}</strong></div>
-    <div class="kpi">
-      <span>Plus-value latente du PEA</span>
-      <strong class:positif={tdb.pv_latente_cents > 0} class:negatif={tdb.pv_latente_cents < 0}>{euros(tdb.pv_latente_cents)}</strong>
+  <div class="kpis chiffres-cles">
+    <div class="kpi" title="Soldes des livrets et valeur des titres du PEA et du PEA-PME, au dernier cours connu.">
+      <span>Patrimoine</span><strong>{euros(tdb.total_cents)}</strong>
+      <span class="petit">Livrets {euros(tdb.livrets_cents)} · titres {euros(tdb.titres_cents)}</span>
     </div>
-    <div class="kpi" title="Somme des dividendes détachés ces 12 derniers mois, après retenues étrangères. Une hausse annoncée mais pas encore détachée n'est pas comptée.">
-      <span>Dividendes nets des 12 derniers mois</span><strong class="positif">{euros(tdb.dividendes_nets_cents)}</strong>
+    <div class="kpi" title="Coût d'acquisition des titres : quantité × prix de revient unitaire. Ce n'est pas le total de vos versements, qui compte aussi les liquidités et les dividendes réinvestis.">
+      <span>Investi dans les titres</span><strong>{euros(tdb.investi_cents)}</strong>
+      <span class="petit">Quantité × PRU, PEA et PEA-PME</span>
+    </div>
+    <div class="kpi" title="Valeur des titres moins le montant investi.">
+      <span>Plus-value latente</span>
+      <strong class:positif={tdb.pv_latente_cents > 0} class:negatif={tdb.pv_latente_cents < 0}>
+        {eurosSigne(tdb.pv_latente_cents)}{#if tdb.investi_cents > 0} <span class="taux">({pctSigne(tdb.pv_latente_micro)})</span>{/if}
+      </strong>
+      <span class="petit">Sur le montant investi</span>
+    </div>
+    <div class="kpi" title="Écart entre le dernier cours et la clôture de la séance précédente, lus dans la même réponse de Yahoo Finance. Les livrets ne varient pas d'un jour à l'autre.">
+      <span>Variation du jour</span>
+      <VariationJour v={tdb.variation_jour} />
     </div>
   </div>
+
+  {#if tdb.cartes.length}
+    <div class="enveloppes">
+      {#each tdb.cartes as c (c.code)}
+        <button class="enveloppe" style="--accent: {c.couleur}" onclick={() => aller(c.page)} title="Ouvrir la page {c.libelle}">
+          <span class="nom">{c.libelle} <span class="discret petit">{pct(c.part_micro, 1)} du patrimoine</span></span>
+          <strong>{euros(c.valeur_cents)}</strong>
+          {#if c.interets_estimes_cents !== null}
+            <span class="petit">Intérêts estimés cette année : {euros(c.interets_estimes_cents)}</span>
+          {:else}
+            <span class="petit">
+              Plus-value <b class:positif={c.pv_cents > 0} class:negatif={c.pv_cents < 0}>{eurosSigne(c.pv_cents)} ({pctSigne(c.pv_micro)})</b>
+            </span>
+            {#if c.dividendes_nets_cents}
+              <span class="petit">Dividendes nets sur 12 mois : {euros(c.dividendes_nets_cents)}</span>
+            {/if}
+            <span class="petit jour">Aujourd'hui : <VariationJour v={c.variation_jour} detail={false} /></span>
+          {/if}
+        </button>
+      {/each}
+    </div>
+  {/if}
+
+  <MonEpargne />
 
   {#if tdb.alertes.length}
     <section class="carte">
@@ -108,8 +123,6 @@
   {/if}
 
   <EvolutionPatrimoine reduite />
-
-  <div bind:this={racine}><Donut titre="Répartition par enveloppe" parts={tdb.par_enveloppe} /></div>
 
   <section class="carte">
     <h3>Comptes</h3>
@@ -133,3 +146,18 @@
   </section>
 
 {/if}
+
+<style>
+  .chiffres-cles .taux { font-size: 0.7em; font-weight: 500; }
+  .chiffres-cles .petit { color: var(--discret); }
+  .enveloppes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 12px 0; }
+  .enveloppe {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left;
+    background: var(--surface); color: inherit; font: inherit;
+    border: 1px solid var(--bord); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; cursor: pointer;
+  }
+  .enveloppe:hover, .enveloppe:focus-visible { border-color: var(--accent); }
+  .enveloppe .nom { font-weight: 600; }
+  .enveloppe strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .enveloppe .jour :global(strong) { font-size: inherit; }
+</style>

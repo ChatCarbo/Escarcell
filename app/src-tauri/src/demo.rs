@@ -108,7 +108,14 @@ pub fn remplir(db: &mut Store, d: &Demo) -> Resultat<()> {
         .collect();
     db.remplacer_referentiel(&lignes_ref, &jour).map_err(err)?;
     for (v, c) in d.valeurs.iter().zip(&d.cours) {
-        db.enregistrer_cotation(&v.symbole, c.dernier_micro, cloture(c.date), "Démo (cours fictifs)").map_err(err)?;
+        db.enregistrer_cotation_complete(
+            &v.symbole,
+            c.dernier_micro,
+            Some(c.precedent_micro),
+            cloture(c.date),
+            "Démo (cours fictifs)",
+        )
+        .map_err(err)?;
         let divs: Vec<(String, i64)> = c.dividendes.iter().map(|(dt, m)| (dt.to_string(), *m)).collect();
         db.remplacer_dividendes(&v.symbole, &divs).map_err(err)?;
         db.definir_infos_titre(&v.symbole, c.un_an_micro, maj).map_err(err)?;

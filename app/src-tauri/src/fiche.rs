@@ -87,6 +87,9 @@ pub struct CoursDto {
     pub devise: String,
     pub horodatage: i64,
     pub source: String,
+    /// Clôture précédente lue avec ce cours : enregistrée avec lui, jamais affichée dans la fiche.
+    #[serde(skip)]
+    pub cloture_precedente_micro: Option<i64>,
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -212,6 +215,7 @@ pub(crate) fn construire(db: &Store, isin: &str, cours_en_direct: Option<CoursDt
                 devise: "EUR".into(),
                 horodatage: c.horodatage,
                 source: c.source,
+                cloture_precedente_micro: c.cloture_precedente_micro,
             }),
             None => None,
         },
@@ -426,6 +430,7 @@ pub async fn fiche_valeur(etat: State<'_, Etat>, isin: String, actualiser: Optio
             devise: c.devise,
             horodatage: c.horodatage,
             source: c.source.to_string(),
+            cloture_precedente_micro: c.cloture_precedente_micro,
         }),
         _ => None,
     };
@@ -439,7 +444,8 @@ pub async fn fiche_valeur(etat: State<'_, Etat>, isin: String, actualiser: Optio
     // Cours enregistré : la liste de suivi l'utilise ensuite sans appel réseau.
     if let (Some(s), Some(c)) = (&symbole, &direct) {
         if c.devise == "EUR" {
-            db.enregistrer_cotation(s, c.cours_micro, c.horodatage, &c.source).map_err(err)?;
+            db.enregistrer_cotation_complete(s, c.cours_micro, c.cloture_precedente_micro, c.horodatage, &c.source)
+                .map_err(err)?;
         }
     }
     if let Some((secteur, industrie)) = profil_yahoo {
@@ -658,7 +664,13 @@ mod tests {
     fn fiche_avec_saisie_et_ratios() {
         let db = base();
         db.enregistrer_exercice(ISIN, "manuel", &valider(&saisie(2025), jour()).unwrap(), "2026-12-01").unwrap();
-        let cours = CoursDto { cours_micro: 40_000_000, devise: "EUR".into(), horodatage: 0, source: "test".into() };
+        let cours = CoursDto {
+            cours_micro: 40_000_000,
+            devise: "EUR".into(),
+            horodatage: 0,
+            source: "test".into(),
+            cloture_precedente_micro: None,
+        };
         let f = construire(&db, ISIN, Some(cours)).unwrap();
         assert_eq!((f.nom.as_str(), f.symbole.as_deref()), ("NEURONES", Some("NRO.PA")));
         assert_eq!(f.exercices.len(), 1);
