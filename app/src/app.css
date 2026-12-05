@@ -435,6 +435,9 @@ a { color: var(--accent); }
 .courbe-evolution .curseur { stroke: var(--discret); stroke-dasharray: 3 3; }
 .evolution .legende { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.9em; }
 .evolution .legende i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.evolution .legende i.tirets { height: 0; border-radius: 0; border-top: 2px dashed var(--discret); }
+.evolution .inflation { margin-top: 8px; }
+.evolution .inflation .case { display: inline-flex; align-items: center; gap: 6px; }
 .valeurs-passees { margin-top: 12px; }
 .valeurs-passees summary { cursor: pointer; font-weight: 600; }
 

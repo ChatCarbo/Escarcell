@@ -94,10 +94,14 @@ pub fn calculer(db: &Store, livrets_cents: i64) -> Resultat<PositionsDto> {
     })
 }
 
+pub fn tous_plans(etat: &Etat) -> Resultat<PositionsDto> {
+    let livrets = crate::repartition::total_livrets(etat)?;
+    calculer(&etat.db(), livrets)
+}
+
 #[tauri::command]
 pub fn positions_tous_plans(etat: State<'_, Etat>) -> Resultat<PositionsDto> {
-    let livrets = crate::repartition::total_livrets(&etat)?;
-    calculer(&etat.db(), livrets)
+    tous_plans(&etat)
 }
 
 #[cfg(test)]

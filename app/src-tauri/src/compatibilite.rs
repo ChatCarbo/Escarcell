@@ -15,7 +15,7 @@ use crate::store::Store;
 /// Versions publiées et version de schéma qu'elles laissent (nombre de migrations).
 /// La dernière ligne est la version en cours de développement.
 const VERSIONS: [(&str, usize); 7] =
-    [("0.3", 7), ("0.4", 13), ("0.5", 14), ("0.6", 19), ("0.6.5", 19), ("0.7", 19), ("0.7.5", 20)];
+    [("0.3", 7), ("0.4", 13), ("0.5", 14), ("0.6", 19), ("0.6.5", 19), ("0.7", 19), ("0.7.5", 21)];
 
 fn jour() -> Date {
     Date::new(2026, 12, 1).unwrap()
@@ -73,6 +73,13 @@ fn donnees(version: usize) -> String {
              UPDATE cours SET horodatage = 1795887000, cloture_precedente_micro = 640000000 WHERE isin = 'MC.PA';",
         );
     }
+    // 0.7.5 (schéma 21) : indice des prix et repères gardés hors ligne.
+    if version >= 21 {
+        sql.push_str(
+            "INSERT INTO ipc (mois, valeur_micro) VALUES ('2026-09', 122000000), ('2026-10', 122610000);
+             INSERT INTO reperes (code, date, cloture_micro) VALUES ('cac40', '2026-11-27', 8000000000);",
+        );
+    }
     sql
 }
 
@@ -96,6 +103,8 @@ struct Resultats {
     livrets: Vec<(String, i64, i64)>,
     pea: (i64, i64, i64, usize),
     variation_jour: Option<i64>,
+    ipc: usize,
+    reperes: usize,
     evolution: Vec<Option<i64>>,
     valorisations: usize,
     parametres: Vec<Option<String>>,
@@ -122,6 +131,8 @@ fn resultats(db: &Store) -> Resultats {
         livrets,
         pea: (pf.valeur_cents, pf.investi_cents, pf.div_brut_cents, pf.lignes.len()),
         variation_jour: pf.variation_jour.cents,
+        ipc: db.ipc().unwrap().len(),
+        reperes: db.repere("cac40").unwrap().len(),
         evolution: evolution.total,
         valorisations: evolution.valorisations.len(),
         parametres: ["retenue.DE", "pea.versements_cents", "pea.ouverture"]

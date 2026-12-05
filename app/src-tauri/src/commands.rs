@@ -171,6 +171,10 @@ fn part(valeur: i64, total: i64) -> i64 {
 
 #[tauri::command]
 pub fn tableau_de_bord(etat: State<'_, Etat>) -> Resultat<TableauDeBord> {
+    tableau(&etat)
+}
+
+pub fn tableau(etat: &Etat) -> Resultat<TableauDeBord> {
     let jour = aujourd_hui();
     let comptes = etat.db().comptes().map_err(err)?;
     let mut lignes = Vec::new();
@@ -200,7 +204,7 @@ pub fn tableau_de_bord(etat: State<'_, Etat>) -> Resultat<TableauDeBord> {
     for (env, id, page, couleur) in
         [(Enveloppe::Pea, -1, "pea", "var(--env-pea)"), (Enveloppe::PeaPme, -2, "pea-pme", "var(--env-pea-pme)")]
     {
-        let p = crate::portefeuille::portefeuille(&etat, env)?;
+        let p = crate::portefeuille::portefeuille(etat, env)?;
         dividendes_nets += p.div_net_cents;
         if p.lignes.is_empty() {
             continue;
@@ -257,7 +261,7 @@ pub fn tableau_de_bord(etat: State<'_, Etat>) -> Resultat<TableauDeBord> {
         let ids: Vec<i64> = db.toutes_positions().map_err(err)?.iter().map(|p| p.id).collect();
         crate::variation_jour::Variations::calculer(&db)?.ensemble(ids)
     };
-    let alertes = crate::alertes::calculer(&etat)?;
+    let alertes = crate::alertes::calculer(etat)?;
 
     Ok(TableauDeBord {
         date: jour.to_string(),

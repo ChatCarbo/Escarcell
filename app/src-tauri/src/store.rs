@@ -328,6 +328,20 @@ CREATE INDEX traces_par_cle ON traces(cle);
 -- du jour). Vide pour un cours saisi à la main et pour les cours enregistrés avant la 0.7.5.
 ALTER TABLE cours ADD COLUMN cloture_precedente_micro INTEGER;
 "#,
+    r#"
+-- Version 0.7.5 : inflation et repères de marché, gardés hors ligne. Indice des prix de l'Insee (mois AAAA-MM,
+-- valeur en millionièmes) ; clôtures journalières des repères (code du repère, symbole qui les a fournies).
+CREATE TABLE ipc (
+    mois         TEXT PRIMARY KEY,
+    valeur_micro INTEGER NOT NULL CHECK (valeur_micro > 0)
+);
+CREATE TABLE reperes (
+    code          TEXT NOT NULL,
+    date          TEXT NOT NULL,
+    cloture_micro INTEGER NOT NULL CHECK (cloture_micro > 0),
+    PRIMARY KEY (code, date)
+);
+"#,
 ];
 
 /// Tracé enregistré sur un graphique.
@@ -718,7 +732,7 @@ impl Store {
         tx.execute_batch(
             "DELETE FROM operations; DELETE FROM imports; DELETE FROM positions; \
              DELETE FROM comptes; DELETE FROM cours; DELETE FROM parametres; \
-             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations; DELETE FROM instruments; DELETE FROM fondamentaux; DELETE FROM profils_societes; DELETE FROM notes_recherche; DELETE FROM criteres; DELETE FROM surveillance; DELETE FROM cibles_versement; DELETE FROM plans_versement; DELETE FROM traces;",
+             DELETE FROM dividendes; DELETE FROM dividendes_ignores; DELETE FROM profils_titres; DELETE FROM infos_titres; DELETE FROM evenements; DELETE FROM valorisations; DELETE FROM instruments; DELETE FROM fondamentaux; DELETE FROM profils_societes; DELETE FROM notes_recherche; DELETE FROM criteres; DELETE FROM surveillance; DELETE FROM cibles_versement; DELETE FROM plans_versement; DELETE FROM traces; DELETE FROM ipc; DELETE FROM reperes;",
         )?;
         tx.commit()?;
         self.conn.execute_batch("VACUUM;")?;
@@ -848,6 +862,40 @@ impl Store {
             params![cle, cours_micro, horodatage, source, cloture_precedente_micro],
         )?;
         Ok(())
+    }
+
+    /// Indice des prix de l'Insee : remplacé en entier par une lecture complète (0.7.5).
+    pub fn remplacer_ipc(&mut self, valeurs: &[(String, i64)]) -> Result<(), StoreError> {
+        let tx = self.conn.transaction()?;
+        tx.execute("DELETE FROM ipc", [])?;
+        for (mois, v) in valeurs {
+            tx.execute("INSERT INTO ipc (mois, valeur_micro) VALUES (?1, ?2)", params![mois, v])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn ipc(&self) -> Result<Vec<(String, i64)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT mois, valeur_micro FROM ipc ORDER BY mois")?;
+        let lignes = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(lignes.collect::<Result<_, _>>()?)
+    }
+
+    /// Clôtures d'un repère : remplacées en entier par un historique complet (0.7.5).
+    pub fn remplacer_repere(&mut self, code: &str, points: &[(String, i64)]) -> Result<(), StoreError> {
+        let tx = self.conn.transaction()?;
+        tx.execute("DELETE FROM reperes WHERE code = ?1", [code])?;
+        for (date, v) in points {
+            tx.execute("INSERT INTO reperes (code, date, cloture_micro) VALUES (?1, ?2, ?3)", params![code, date, v])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn repere(&self, code: &str) -> Result<Vec<(String, i64)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT date, cloture_micro FROM reperes WHERE code = ?1 ORDER BY date")?;
+        let lignes = st.query_map([code], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(lignes.collect::<Result<_, _>>()?)
     }
 
     /// Lignes d'une enveloppe (« PEA » ou « PEA_PME »). La colonne `devise` (toujours « EUR ») est conservée

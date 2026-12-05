@@ -505,18 +505,23 @@ fn lignes_de(etat: &Etat, env: Enveloppe) -> Resultat<Vec<Ligne>> {
     Ok(crate::portefeuille::portefeuille(etat, env)?.lignes.iter().map(Ligne::from).collect())
 }
 
-#[tauri::command]
-pub fn repartition_pea(etat: State<'_, Etat>, enveloppe: Option<String>) -> Resultat<RepartitionDto> {
+/// Répartition d'un plan, avec la cible et le rééquilibrage.
+pub fn par_plan(etat: &Etat, enveloppe: Option<String>) -> Resultat<RepartitionDto> {
     let env = Enveloppe::lire(enveloppe.as_deref())?;
-    let lignes = lignes_de(&etat, env)?;
-    let mut enveloppes = vec![("Livrets", total_livrets(&etat)?)];
+    let lignes = lignes_de(etat, env)?;
+    let mut enveloppes = vec![("Livrets", total_livrets(etat)?)];
     for e in [Enveloppe::Pea, Enveloppe::PeaPme] {
-        let v = crate::portefeuille::portefeuille(&etat, e)?.valeur_cents;
+        let v = crate::portefeuille::portefeuille(etat, e)?.valeur_cents;
         if e == Enveloppe::Pea || v > 0 {
             enveloppes.push((e.libelle(), v));
         }
     }
     calculer(&etat.db(), env, &lignes, &enveloppes)
+}
+
+#[tauri::command]
+pub fn repartition_pea(etat: State<'_, Etat>, enveloppe: Option<String>) -> Resultat<RepartitionDto> {
+    par_plan(&etat, enveloppe)
 }
 
 // ---------- Tous les plans (0.7.5) ----------
@@ -609,11 +614,18 @@ pub(crate) fn total_livrets(etat: &Etat) -> Resultat<i64> {
     Ok(crate::livrets::tous(etat)?.iter().filter(|l| l.compte_id.is_some()).map(|l| l.solde_cents).sum())
 }
 
+/// Répartition de tous les plans. Chaque accès à la base est pris puis rendu avant le suivant : le total des livrets
+/// est calculé avant de verrouiller la base pour la répartition (un second verrou bloquerait l'application).
+pub fn globale(etat: &Etat, avec_livrets: bool) -> Resultat<RepartitionGlobaleDto> {
+    let mut lignes = lignes_de(etat, Enveloppe::Pea)?;
+    lignes.extend(lignes_de(etat, Enveloppe::PeaPme)?);
+    let livrets = total_livrets(etat)?;
+    calculer_globale(&etat.db(), &lignes, livrets, avec_livrets)
+}
+
 #[tauri::command]
 pub fn repartition_globale(etat: State<'_, Etat>, avec_livrets: bool) -> Resultat<RepartitionGlobaleDto> {
-    let mut lignes = lignes_de(&etat, Enveloppe::Pea)?;
-    lignes.extend(lignes_de(&etat, Enveloppe::PeaPme)?);
-    calculer_globale(&etat.db(), &lignes, total_livrets(&etat)?, avec_livrets)
+    globale(&etat, avec_livrets)
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]

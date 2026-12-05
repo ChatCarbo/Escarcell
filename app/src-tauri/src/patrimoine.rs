@@ -2,6 +2,7 @@
 //! opérations), le PEA et le PEA-PME (relevés de valeur enregistrés à l'actualisation des cours ou saisis).
 
 use escarcell_core::patrimoine::{fins_de_mois, totaux, valeurs_aux_dates, variation};
+use escarcell_core::reperes;
 use escarcell_core::{Date, Money};
 use serde::Serialize;
 use tauri::State;
@@ -41,17 +42,30 @@ pub struct ValorisationDto {
     pub origine: String,
 }
 
+/// Hausse des prix sur la période (0.7.5), d'après l'indice des prix de l'Insee.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct InflationDto {
+    /// Premier mois de la période dont l'indice est publié (AAAA-MM).
+    pub debut: String,
+    /// Mois de référence des euros constants : dernier indice publié (AAAA-MM).
+    pub reference: String,
+    pub hausse_micro: i64,
+}
+
 #[derive(Serialize, Debug, PartialEq, Eq)]
 pub struct EvolutionDto {
     pub dates: Vec<String>,
     pub series: Vec<SerieDto>,
     pub total: Vec<Option<i64>>,
+    /// Total en euros constants, aux prix du mois de référence ; vide pour un mois sans indice publié.
+    pub total_constant: Vec<Option<i64>>,
+    pub inflation: Option<InflationDto>,
     pub variation: Option<VariationDto>,
     pub valorisations: Vec<ValorisationDto>,
 }
 
 /// Premier mois montré selon la période (« 1a », « 3a », « 5a », sinon tout).
-fn debut_periode(periode: Option<&str>, jour: Date) -> Option<Date> {
+pub(crate) fn debut_periode(periode: Option<&str>, jour: Date) -> Option<Date> {
     let ans = match periode? {
         "1a" => 1,
         "3a" => 3,
@@ -118,6 +132,28 @@ pub fn calculer(db: &Store, jour: Date, periode: Option<&str>) -> Resultat<Evolu
     let valeurs: Vec<Vec<Option<Money>>> = series.iter().map(|s| s.3.clone()).collect();
     let total = totaux(&valeurs);
     let var = variation(&dates, &total);
+
+    // Euros constants (0.7.5) : chaque point aux prix du dernier mois publié par l'Insee.
+    let ipc = db.ipc().map_err(err)?;
+    let fin_mois = dates.last().map(|d| format!("{:04}-{:02}", d.year(), d.month()));
+    let reference = ipc.iter().rev().find(|(m, _)| fin_mois.as_ref().is_some_and(|f| m <= f)).cloned();
+    let total_constant: Vec<Option<i64>> = dates
+        .iter()
+        .zip(&total)
+        .map(|(d, t)| {
+            let (_, r) = reference.as_ref()?;
+            reperes::euros_constants(t.as_ref()?.cents(), reperes::ipc_du_mois(&ipc, *d)?, *r)
+        })
+        .collect();
+    let inflation = reference.as_ref().and_then(|(mois_ref, r)| {
+        let (d, i) = dates.iter().find_map(|d| Some((d, reperes::ipc_du_mois(&ipc, *d)?)))?;
+        Some(InflationDto {
+            debut: format!("{:04}-{:02}", d.year(), d.month()),
+            reference: mois_ref.clone(),
+            hausse_micro: reperes::inflation(i, *r)?.micro(),
+        })
+    });
+
     Ok(EvolutionDto {
         dates: dates.iter().map(Date::to_string).collect(),
         series: series
@@ -130,6 +166,8 @@ pub fn calculer(db: &Store, jour: Date, periode: Option<&str>) -> Resultat<Evolu
             })
             .collect(),
         total: total.into_iter().map(|x| x.map(|m| m.cents())).collect(),
+        total_constant,
+        inflation,
         variation: var.map(|(d, a, b)| VariationDto {
             depuis: d.to_string(),
             debut_cents: a.cents(),

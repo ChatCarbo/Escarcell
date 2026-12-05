@@ -70,6 +70,8 @@ Courbe sur le tableau de bord, une valeur par **fin de mois** (le dernier point 
 
 Règles : un point sans relevé dans le mois reste **vide** (jamais inventé ni interpolé) ; une enveloppe est suivie à partir de son premier point connu ; le **total** n'est tracé qu'aux dates où toutes les enveloppes suivies sont connues. Variation affichée entre le premier et le dernier total connus de la période, versements compris (ce n'est pas une performance). Export CSV des points ; liste des relevés de valeur, avec suppression.
 
+**Euros constants (0.7.5)**, page Évolution : case « Montrer le total en euros constants ». Chaque total est ramené aux prix du dernier mois publié par l'Insee (référence) : valeur × IPC(référence) / IPC(mois du point), au centime (`escarcell-core::reperes::euros_constants`). Un mois sans indice publié (l'indice paraît vers le milieu du mois suivant) reste vide. Phrase : « Les prix à la consommation ont augmenté de x % entre <premier mois publié de la période> et <référence> ». Aucun versement n'est nécessaire : le calcul est exact.
+
 ### 3.3 Variation du jour (0.7.5)
 
 Module `escarcell-core::variation_jour`, exact ou rien.
@@ -81,6 +83,19 @@ Module `escarcell-core::variation_jour`, exact ou rien.
 | Total | Somme des lignes retenues ; en % de leur valeur à la clôture précédente. Sans ligne retenue : « indisponible », jamais 0 % |
 | Séance | La plus récente parmi les lignes retenues, calculée sur toutes les lignes du PEA et du PEA-PME à la fois (même séance partout) ; affichée avec l'heure du cours. Le week-end, c'est celle du vendredi |
 | Mode démo | Clôture de la séance précédente des cours fictifs |
+
+### 3.4 Repères de marché et inflation (0.7.5)
+
+Page Évolution, sous la courbe, même période. Module `escarcell-core::reperes`, commandes `reperes`, `choisir_reperes`, `actualiser_reperes`.
+
+| Point | Règle |
+| :--- | :--- |
+| Indice des prix | Insee, série 001759970 (indice des prix à la consommation, ensemble des ménages, France, mensuel), service SDMX en accès direct sans compte (`https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001759970?startPeriod=1996-01`). Seul l'identifiant de la série est envoyé. Réponse lue sans nombre à virgule ; une réponse inattendue est refusée en entier. Table `ipc` (migration 21) |
+| Repères | CAC 40 GR (`^PX1GR`, sinon CAC 40 `^FCHI` : indice de prix, hors dividendes, mentionné), Euro Stoxx 50 (`^STOXX50E`), STOXX Europe 600 (`^STOXX`), MSCI World par l'ETF Amundi CW8 (`CW8.PA`), S&P 500 par l'ETF BNP Paribas Easy ESE (`ESE.PA`), tous cotés en euros. Historique journalier de Yahoo Finance sur 10 ans (seul le symbole est envoyé). Table `reperes` (migration 21), symbole utilisé dans `parametres` |
+| Téléchargement | À la demande (bouton), au plus une fois par jour et par source ; une source en échec garde ses données précédentes. Rien en mode démo |
+| Affichage | Graphique **séparé**, base 100 au premier point de la période ; repères cochés (CAC 40 par défaut, choix mémorisé dans `affichage.reperes`), indice des prix en option (tirets, aux fins de mois publiées). Une phrase par repère : « +x % du JJ/MM/AAAA au JJ/MM/AAAA ». Mention de chaque cotation (hors dividendes, ou ETF frais déduits), sources et date des données |
+| Jamais | Superposé à la courbe du patrimoine : elle contient les versements, la comparaison serait fausse (charte, règle 2). Une phrase sous le graphique le rappelle |
+| Effacement | « Tout effacer » vide aussi `ipc` et `reperes` |
 
 ---
 
@@ -563,10 +578,12 @@ Règle 7 de la charte : une base laissée par n'importe quelle version publiée 
 
 | Test | Contrôle |
 | :--- | :--- |
-| Ouverture | Pour chaque version publiée (0.3 : schéma 7 ; 0.4 : 13 ; 0.5 : 14 ; 0.6, 0.6.5 et 0.7 : 19) et la version en cours (0.7.5 : 20), une base est construite jusqu'à ce schéma avec les colonnes de l'époque, remplie (livrets, opérations, intérêts relevés, lignes du PEA, cours, dividendes, réglages, valorisations, référentiel, surveillance, critère selon la version), puis ouverte. Les résultats (soldes et intérêts des livrets, valeur, investi et dividendes du PEA, évolution du patrimoine, réglages, contenus) doivent être **identiques** à ceux d'une base neuve contenant les mêmes données, et égaux aux valeurs attendues |
+| Ouverture | Pour chaque version publiée (0.3 : schéma 7 ; 0.4 : 13 ; 0.5 : 14 ; 0.6, 0.6.5 et 0.7 : 19) et la version en cours (0.7.5 : 21), une base est construite jusqu'à ce schéma avec les colonnes de l'époque, remplie (livrets, opérations, intérêts relevés, lignes du PEA, cours, dividendes, réglages, valorisations, référentiel, surveillance, critère selon la version), puis ouverte. Les résultats (soldes et intérêts des livrets, valeur, investi et dividendes du PEA, évolution du patrimoine, réglages, contenus) doivent être **identiques** à ceux d'une base neuve contenant les mêmes données, et égaux aux valeurs attendues |
 | Restauration | Une sauvegarde de chaque version publiée se restaure dans une base existante : schéma mis à jour, données remplacées, mêmes résultats. Le déchiffrement des anciennes sauvegardes chiffrées (`.escarcelle`, `.escarcell`, même format) est couvert par le vecteur de référence de `chiffrement` |
 | Version future | Une sauvegarde d'une version plus récente est refusée avec un message ; un fichier qui n'est pas une base est refusé |
 | Table des versions | La dernière version listée doit laisser le schéma courant : ajouter une migration impose d'ajouter sa version au test |
+
+**Commandes (0.7.5)** : les pages qui assemblent plusieurs calculs (tableau de bord, Positions, Répartition, pages des plans, repères) sont testées par leurs commandes elles-mêmes, avec l'état complet de l'application, sur une base vide et en mode démo (`verrous.rs`). En test, un second verrou de la base dans la même commande échoue au lieu de bloquer l'application.
 
 L'interface est vérifiée par `npm run check` (svelte-check, échec au moindre avertissement) dans la CI.
 
@@ -620,7 +637,7 @@ Les conversions depuis la saisie (« 1 234,56 ») se font une seule fois, à l'e
 
 ### 8.3 Stockage
 
-Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). Migrations de la 0.4 : 8 (imports, journal des lignes), 9 (genre d'import), 10 (fin de l'annulation des imports), 11 (dividendes ignorés, symbole des opérations), 12 (profils des titres), 13 (intérêts relevés). Migration de la 0.5 : 14 (relevés de valeur). Migrations de la 0.6 : 15 (référentiel des valeurs Euronext), 16 (données fondamentales, profils des sociétés, notes), 17 (critères personnels, liste de surveillance), 18 (plan de versements, en pause), 19 (tracés sur les graphiques). Migration de la 0.7.5 : 20 (clôture de la séance précédente, variation du jour). Chaque migration d'une base existante est précédée d'une copie complète (§7.4). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
+Un seul fichier SQLite, schéma versionné et migré automatiquement à l'ouverture (et après une restauration). Migrations de la 0.4 : 8 (imports, journal des lignes), 9 (genre d'import), 10 (fin de l'annulation des imports), 11 (dividendes ignorés, symbole des opérations), 12 (profils des titres), 13 (intérêts relevés). Migration de la 0.5 : 14 (relevés de valeur). Migrations de la 0.6 : 15 (référentiel des valeurs Euronext), 16 (données fondamentales, profils des sociétés, notes), 17 (critères personnels, liste de surveillance), 18 (plan de versements, en pause), 19 (tracés sur les graphiques). Migrations de la 0.7.5 : 20 (clôture de la séance précédente, variation du jour), 21 (indice des prix et repères). Chaque migration d'une base existante est précédée d'une copie complète (§7.4). La migration 7 (version 0.3) efface les cours d'il y a un an déjà enregistrés, pour qu'ils soient recalculés sur l'historique journalier. La migration 6 (version 0.3) supprime les lignes du compte-titres et du PEA-PME, la table `pea_pme`, les taux de change, les retenues des pays hors PEA, ainsi que les dividendes, informations et événements des titres qui ne sont plus détenus.
 
 | Table | Contenu |
 | :--- | :--- |
@@ -695,7 +712,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | **0.6.0** | Référentiel Euronext, fiche d'une valeur et fondamentaux, critères personnels et liste de surveillance, simulation d'achat, outils de tracé (§5.12 à §5.15, §5.7 bis) ; plan de versements en pause | Publiée |
 | **0.6.5** | Fondations de l'interface : menu latéral regroupé, thèmes jour et nuit, mise en page adaptée aux petits écrans, graphique agrandi pour tracer, recherche Ctrl + K, mode démo (§7.5) | Publiée |
 | 0.7 | Version Linux (AppImage et .deb, PC et Raspberry Pi, §7.8), sauvegarde chiffrée automatique avec 10 points de restauration (§7.6), tests de compatibilité des bases (§7.7) | Publiée |
-| 0.7.5 | Tableau de bord unifié et variation du jour (§3, §3.3) ; page Positions (§5.16) ; répartition de tous les plans par pays, secteur et entreprise, concentration (§5.9) ; inflation et repères de marché | En cours |
+| 0.7.5 | Tableau de bord unifié et variation du jour (§3, §3.3) ; page Positions (§5.16) ; répartition de tous les plans par pays, secteur et entreprise, concentration (§5.9) ; euros constants et repères de marché (§3.2, §3.4) | Publiée |
 | 0.8 | PER (TMI, intérêt de défiscaliser, montant à verser), page Fiscalité, Google Finance en secours de Yahoo | — |
 | 0.8.5 | Android en alpha (consultation et saisie, synchronisation chiffrée par fichier) | — |
 | 0.9 | Historique des transactions, bilan annuel, frais, projection des dividendes | — |

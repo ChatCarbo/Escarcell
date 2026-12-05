@@ -3,17 +3,18 @@
   // PEA-PME d'après les relevés de valeur (enregistrés à l'actualisation des cours, ou saisis).
   import { onMount } from 'svelte';
   import { api } from './api.js';
-  import { euros, versCents, aujourdHui } from './format.js';
+  import { euros, pct, versCents, aujourdHui } from './format.js';
   import { exporterCsv, eurosCsv } from './export.js';
   import { affichage } from './affichage.svelte.js';
   import { aller } from './navigation.svelte.js';
 
   // reduite : courbe seule, sur le tableau de bord ; le détail et les valeurs passées sont sur la page Évolution (0.6.5).
-  let { reduite = false } = $props();
+  // periode : partagée avec le graphique des repères de la page Évolution (0.7.5).
+  let { reduite = false, periode = $bindable('3a') } = $props();
 
   let e = $state(null);
   let erreur = $state(null);
-  let periode = $state('3a');
+  let constants = $state(false); // courbe du total en euros constants (0.7.5)
   let survol = $state(null); // indice du point survolé
   let saisie = $state(null); // { date, enveloppe, valeur }
   let message = $state('');
@@ -39,6 +40,7 @@
   }
 
   const dateFr = (iso) => iso.split('-').reverse().join('/');
+  const moisLong = (am) => new Date(`${am}-01T00:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   const moisCourt = (iso) => {
     const [a, m] = iso.split('-');
     return `${['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][+m - 1]} ${a.slice(2)}`;
@@ -47,7 +49,7 @@
   // Échelle : de 0 au maximum des valeurs connues (total compris).
   const echelle = $derived.by(() => {
     if (!e || !e.dates.length) return null;
-    const toutes = [...e.total, ...e.series.flatMap((s) => s.valeurs)].filter((v) => v !== null);
+    const toutes = [...e.total, ...e.series.flatMap((s) => s.valeurs), ...(constants ? e.total_constant : [])].filter((v) => v !== null);
     const max = Math.max(1, ...toutes);
     const pas = Math.pow(10, Math.floor(Math.log10(max / 100 / 4)));
     const unite = [1, 2, 5, 10].map((k) => k * pas * 100).find((u) => max / u <= 5) ?? max / 4;
@@ -145,6 +147,9 @@
         <path d={chemin(s.valeurs)} fill="none" stroke={s.couleur} stroke-width="2" />
       {/each}
       <path d={chemin(e.total)} fill="none" stroke="var(--texte)" stroke-width="2.5" stroke-dasharray={e.series.length > 1 ? '' : '4 3'} />
+      {#if constants && e.inflation}
+        <path d={chemin(e.total_constant)} fill="none" stroke="var(--discret)" stroke-width="2" stroke-dasharray="6 4" />
+      {/if}
       {#if survol !== null}
         <line x1={echelle.x(survol)} x2={echelle.x(survol)} y1={HAUT} y2={H - BAS} class="curseur" />
       {/if}
@@ -156,8 +161,25 @@
       {#if e.series.length > 1}
         <span><i style:background="var(--texte)"></i><b>Total</b>{survol !== null ? ` : ${e.total[survol] === null ? 'incomplet' : euros(e.total[survol])}` : ''}</span>
       {/if}
+      {#if constants && e.inflation}
+        <span><i class="tirets"></i>Total en euros de {moisLong(e.inflation.reference)}{survol !== null ? ` : ${e.total_constant[survol] === null ? 'indice non publié' : euros(e.total_constant[survol])}` : ''}</span>
+      {/if}
       {#if survol !== null}<span class="discret">{dateFr(e.dates[survol])}</span>{/if}
     </div>
+    {#if !reduite}
+      <div class="inflation">
+        {#if e.inflation}
+          <label class="case"><input type="checkbox" bind:checked={constants} /> Montrer le total en euros constants</label>
+          <p class="petit">
+            Les prix à la consommation ont augmenté de <b>{pct(e.inflation.hausse_micro, 1)}</b> entre {moisLong(e.inflation.debut)} et {moisLong(e.inflation.reference)}
+            (Insee, indice des prix à la consommation, ensemble des ménages).
+            {#if constants}En euros constants, chaque point est ramené aux prix de {moisLong(e.inflation.reference)} : valeur × indice de {moisLong(e.inflation.reference)} / indice du mois du point. Un mois dont l'indice n'est pas encore publié reste vide.{/if}
+          </p>
+        {:else}
+          <p class="petit discret">Pour voir le patrimoine en euros constants, téléchargez l'indice des prix de l'Insee dans « Repères » ci-dessous.</p>
+        {/if}
+      </div>
+    {/if}
     {#if reduite}
       <p class="petit"><button class="lien" onclick={() => aller('evolution')}>Détail, valeurs passées et export</button></p>
     {:else}

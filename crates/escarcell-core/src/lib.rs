@@ -15,6 +15,7 @@
 //! - [`variation_jour`] : variation du jour des titres, exacte ou indisponible ;
 //! - [`json`] : lecture minimale de JSON, nombres convertis exactement en entiers ;
 //! - [`ratios`] : données fondamentales des sociétés et ratios (PER, marges, endettement, croissance) ;
+//! - [`reperes`] : inflation (Insee) et repères de marché en base 100 ;
 //! - [`referentiel`] : référentiel des valeurs Euronext (éligibilité indicative, recherche, séances) ;
 //! - [`releve_livret`] : relevés de livret exportés par les banques ;
 //! - [`repartition`] : répartition du PEA par axe et rééquilibrage vers une cible ;
@@ -56,6 +57,7 @@ pub mod recherche;
 pub mod referentiel;
 pub mod releve_livret;
 pub mod repartition;
+pub mod reperes;
 pub mod retrait_pea;
 pub mod synthese;
 pub mod traces;

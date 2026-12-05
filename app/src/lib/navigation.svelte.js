@@ -21,7 +21,7 @@ export const MENU = [
       { id: 'analyse-actions', libelle: 'Analyse des actions', icone: 'analyse', synonymes: ['recherche', 'valeurs', 'euronext', 'fiche', 'critères', 'surveillance', 'éligibilité', 'fondamentaux', 'ratios'] },
       { id: 'repartition', libelle: 'Répartition', icone: 'repartition', synonymes: ['allocation', 'rééquilibrage', 'diversification', 'secteurs', 'pays'] },
       { id: 'dividendes', libelle: 'Dividendes', icone: 'dividendes', synonymes: ['calendrier', 'coupons', 'détachement', 'rendement'] },
-      { id: 'evolution', libelle: 'Évolution du patrimoine', icone: 'evolution', synonymes: ['historique', 'courbe', 'valeurs passées'] },
+      { id: 'evolution', libelle: 'Évolution du patrimoine', icone: 'evolution', synonymes: ['historique', 'courbe', 'valeurs passées', 'inflation', 'euros constants', 'repères', 'indices', 'cac 40', 'msci world', 's&p 500'] },
     ],
   },
   { groupe: 'Outils', entrees: [{ id: 'retrait-pea', libelle: 'Retrait du PEA', icone: 'retrait', synonymes: ['impôt', 'fiscalité', 'prélèvements sociaux', 'clôture', 'simulateur'] }] },

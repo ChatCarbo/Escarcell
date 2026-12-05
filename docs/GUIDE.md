@@ -274,6 +274,16 @@ La page **Évolution du patrimoine** (menu Analyses) trace la valeur de votre é
 - Un mois sans valeur reste vide : rien n'est inventé. Le total n'est tracé que lorsque toutes les enveloppes sont connues.
 - La variation affichée compte vos versements : ce n'est pas un rendement.
 - Le tableau de bord en affiche la courbe seule ; le lien **Détail, valeurs passées et export** ouvre la page.
+- **Euros constants** : une fois l'indice des prix téléchargé (voir *Repères* ci-dessous), €scarcell indique de combien les prix ont augmenté sur la période, et la case **Montrer le total en euros constants** trace votre patrimoine ramené aux prix du dernier mois publié par l'Insee. On voit ainsi si l'épargne a suivi la hausse des prix. Le mois en cours reste vide : son indice paraît le mois suivant.
+
+### Repères : marchés et inflation
+
+Sous la courbe du patrimoine, le graphique **Repères** montre, sur la même période, des indices et des ETF en euros : **CAC 40** (dividendes réinvestis s'il est disponible, sinon sans dividendes, et c'est indiqué), **Euro Stoxx 50**, **STOXX Europe 600**, **MSCI World** (ETF Amundi CW8) et **S&P 500** (ETF BNP Paribas Easy ESE), ainsi que les **prix à la consommation** (Insee).
+
+- **Télécharger les repères** récupère l'indice des prix et 10 ans d'historique, puis les garde sur votre ordinateur ; **Actualiser** les met à jour, au plus une fois par jour. Seul l'identifiant de la série est envoyé à l'Insee, et le symbole de chaque repère à Yahoo Finance.
+- Cochez les repères à afficher (le choix est mémorisé). Chacun part de 100 au début de la période ; une phrase donne son évolution (« MSCI World : +34,9 % du 01/12/2023 au 04/12/2026 »).
+- Ces courbes ne sont **jamais superposées à votre patrimoine** : votre courbe contient vos versements, et un versement n'est pas une performance. Pour comparer, regardez plutôt la plus-value de vos lignes.
+- Un indice « hors dividendes » (CAC 40, Euro Stoxx 50, STOXX 600) progresse moins qu'un placement réel dans ces actions, qui touche les dividendes ; un ETF a ses frais déjà déduits.
 
 ### Toutes les positions
 
@@ -521,7 +531,7 @@ Le tableau liste le taux retenu par chaque pays sur les dividendes. Les valeurs 
 
 Dans **Aide et à propos**, la case **Vérifier au démarrage** est **décochée par défaut** : €scarcell ne contacte pas GitHub sans votre accord. Cochez-la pour être prévenu des nouvelles versions, ou cliquez de temps en temps sur **Vérifier maintenant**. €scarcell ne fait que lire la liste des versions publiées : aucune de vos données n'est envoyée, et rien n'est téléchargé ni installé sans vous.
 
-> **Connexions à Internet.** €scarcell communique avec l'extérieur pour lire des données publiques, sans jamais transmettre vos données : Yahoo Finance pour les cours et les dividendes (seul le nom, l'ISIN ou le symbole du titre est envoyé, jamais vos quantités ou montants), et GitHub uniquement pour la vérification des versions. Les livrets et le tableau de bord fonctionnent hors ligne.
+> **Connexions à Internet.** €scarcell communique avec l'extérieur pour lire des données publiques, sans jamais transmettre vos données : Yahoo Finance pour les cours, les dividendes et les repères (seul le nom, l'ISIN ou le symbole du titre est envoyé, jamais vos quantités ou montants), l'Insee pour l'indice des prix (seul l'identifiant de la série est envoyé, quand vous téléchargez les repères), et GitHub uniquement pour la vérification des versions. Les livrets et le tableau de bord fonctionnent hors ligne.
 
 ### Où sont mes données ?
 

@@ -37,7 +37,8 @@
 
 ### Tableau de bord
 - **Mon épargne** : épargne de précaution par rapport à votre objectif, versements du PEA par rapport au plafond de 150 000 €, livrets bien ou mal répartis selon leur taux, composition et diversification du PEA. Des faits vérifiables, chacun avec sa règle, pas de conseil.
-- **Évolution du patrimoine** mois par mois (livrets, PEA, PEA-PME), sans aucune valeur inventée.
+- **Évolution du patrimoine** mois par mois (livrets, PEA, PEA-PME), sans aucune valeur inventée, et en **euros constants** (indice des prix de l'Insee).
+- **Repères** en base 100 sur la même période : CAC 40, Euro Stoxx 50, STOXX Europe 600, MSCI World et S&P 500 (ETF en euros), prix à la consommation ; sur leur propre graphique, jamais superposés à votre patrimoine.
 - **Chiffres clés** : patrimoine, montant investi, plus-value latente et **variation du jour**, exacte ou « indisponible », avec sa séance ; une carte par enveloppe (intérêts estimés de l'année, plus-value, dividendes nets).
 - **À venir** : détachements de dividendes et assemblées générales des 45 prochains jours.
 - **Masquer les montants** en un clic, pour partager une capture d'écran.
@@ -195,7 +196,8 @@ Le [guide d'utilisation](docs/GUIDE.md) détaille chaque écran.
 
 | Service | Quand | Ce qui est envoyé |
 | :--- | :--- | :--- |
-| Yahoo Finance | Pages PEA et PEA-PME, fiche d'une valeur : recherche d'un titre, cours, dividendes, courbes, secteur, données fondamentales | Le nom, l'ISIN ou le symbole du titre (par exemple `MC.PA`). Jamais vos quantités, PRU ni montants. |
+| Yahoo Finance | Pages PEA et PEA-PME, fiche d'une valeur : recherche d'un titre, cours, dividendes, courbes, secteur, données fondamentales. Page Évolution : historique des repères, seulement si vous cliquez sur « Télécharger les repères » ou « Actualiser » | Le nom, l'ISIN ou le symbole du titre (par exemple `MC.PA`), ou du repère (par exemple `^STOXX50E`). Jamais vos quantités, PRU ni montants. |
+| Insee | Page Évolution, seulement si vous cliquez sur « Télécharger les repères » ou « Actualiser » (au plus une fois par jour) | L'identifiant de la série de l'indice des prix (001759970). |
 | Euronext | Seulement si vous cliquez sur « Télécharger la liste » ou « Mettre à jour » (page Analyse des actions) | Une demande de la liste des actions. |
 | GitHub | Seulement si vous activez « Vérifier les nouvelles versions » (**désactivé par défaut**), ou si vous cliquez sur « Vérifier maintenant » | Une demande de la liste des versions publiées. |
 
@@ -227,7 +229,7 @@ Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€sca
 | 0.6 (publiée) | Analyse des actions (référentiel Euronext, fiche, ratios, critères, liste de surveillance), outils de tracé |
 | **0.6.5** (publiée) | Interface : menu regroupé, thèmes clair et sombre, petits écrans, recherche Ctrl + K, mode démo |
 | **0.7** (publiée) | Version Linux (PC et Raspberry Pi), sauvegarde automatique chiffrée, tests de compatibilité |
-| 0.7.5 | Tableau de bord unifié, répartition par pays, secteur et entreprise |
+| **0.7.5** (publiée) | Tableau de bord unifié et variation du jour, page Positions, répartition de tous les plans par entreprise, euros constants et repères de marché |
 | 0.8 | PER (intérêt de défiscaliser selon la tranche d'imposition), page Fiscalité |
 | 0.8.5 | Android (première version de test) |
 | 0.9 | Historique des opérations, bilan annuel, projection des dividendes |
@@ -247,8 +249,8 @@ docs/                   Documentation
 
 ```sh
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo test                       # cœur de calcul : 237 tests, sans réseau
-cd app/src-tauri && cargo test   # application : 101 tests, dont la compatibilité des bases de chaque version publiée
+cargo test                       # cœur de calcul : 242 tests, sans réseau
+cd app/src-tauri && cargo test   # application : 106 tests, dont la compatibilité des bases de chaque version publiée
 cd .. && npm install && npm run tauri dev
 ```
 

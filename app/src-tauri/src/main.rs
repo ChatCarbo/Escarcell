@@ -22,6 +22,7 @@ mod recherche;
 mod referentiel;
 mod reglages;
 mod repartition;
+mod reperes;
 mod retrait_pea;
 mod sauvegarde_auto;
 mod store;
@@ -29,6 +30,8 @@ mod suivi;
 mod synthese;
 mod traces;
 mod variation_jour;
+#[cfg(test)]
+mod verrous;
 mod versements;
 
 use std::sync::{Mutex, MutexGuard};
@@ -54,7 +57,30 @@ impl Etat {
     /// on le récupère quand même, car chaque écriture est une requête ou une transaction SQLite complète,
     /// et la base reste cohérente. Sans cela, toutes les commandes suivantes échoueraient.
     pub fn db(&self) -> MutexGuard<'_, store::Store> {
+        // En test, un second verrou pris par la même commande échoue au lieu de bloquer l'application pour toujours.
+        #[cfg(test)]
+        return match self.db.try_lock() {
+            Ok(g) => g,
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                panic!("base déjà verrouillée : une commande la verrouille deux fois (l'application resterait bloquée)")
+            }
+        };
+        #[cfg(not(test))]
         self.db.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// État complet sur une base en mémoire, pour tester les commandes elles-mêmes (verrous compris).
+    #[cfg(test)]
+    pub fn pour_test() -> Self {
+        Etat {
+            db: Mutex::new(store::Store::en_memoire().unwrap()),
+            http: reqwest::Client::builder().build().unwrap(),
+            demo: std::sync::atomic::AtomicBool::new(false),
+            coffre: Box::new(coffre::CoffreMemoire::default()),
+            chemin_db: std::path::PathBuf::from("escarcell-test.db"),
+            recherche: Mutex::new(None),
+        }
     }
 
     /// Base ouverte (réelle ou de démo), pour l'échanger à l'entrée et à la sortie du mode démo.
@@ -208,6 +234,9 @@ fn main() {
             repartition::repartition_pea,
             repartition::repartition_globale,
             positions::positions_tous_plans,
+            reperes::reperes,
+            reperes::choisir_reperes,
+            reperes::actualiser_reperes,
             repartition::definir_reglages_repartition,
             repartition::definir_ventilation,
             repartition::proposer_reequilibrage,
