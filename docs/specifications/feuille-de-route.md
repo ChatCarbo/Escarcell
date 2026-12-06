@@ -38,7 +38,7 @@
 * Conséquences :
   * plus de « synchronisation entre appareils » dans la 2.0, ni d'« appareil principal » dans la 0.8.5 ;
   * une restauration **remplace** toute la base : il n'y a pas de fusion. L'écran de restauration doit donc montrer clairement la date de la sauvegarde, l'appareil d'origine et les données qu'elle contient, avant de remplacer quoi que ce soit, avec copie de sécurité de la base actuelle (existant) ;
-  * la sauvegarde automatique sous Android demande un coffre propre à Android (Keystore) et un choix de dossier propre à Android : à spécifier avec la 0.8.5.
+  * **Android : pas de sauvegarde automatique** (décision du 06/12/2026), seulement la **sauvegarde chiffrée à la demande**. L'emplacement est choisi avec le sélecteur de fichiers d'Android : stockage du téléphone ou de la tablette, ou **Google Drive** (proposé par le système si l'application Drive est installée). €scarcell n'utilise aucune API de Google et ne se connecte à aucun compte : c'est Android qui écrit le fichier. Le mot de passe est saisi à chaque sauvegarde et n'est jamais gardé : pas besoin du coffre d'Android. Même format `.escarcell` : une sauvegarde faite sur Android se restaure sur PC, et inversement.
 
 | Version | Contenu |
 | :--- | :--- |
@@ -47,7 +47,7 @@
 | 0.7 | **Publiée le 04/12/2026** : version Linux (AppImage et .deb, PC x86_64 et Raspberry Pi arm64, construits par la CI ; vérifiée sur un Pi 3 B+ : démarrage lent, puis fluide), sauvegarde chiffrée automatique à la fermeture avec 10 points de restauration, tests de compatibilité des bases et des sauvegardes, svelte-check et tests Linux dans la CI |
 | 0.7.5 | **Publiée le 05/12/2026** : tableau de bord unifié et variation du jour exacte ; page Positions ; répartition de tous les plans (entreprise, concentration) ; euros constants (Insee) et repères en base 100 sur un graphique séparé (CAC 40, Euro Stoxx 50, STOXX 600, ETF MSCI World et S&P 500) ; tests des commandes avec détection des doubles verrous de la base |
 | **0.8** | Spécification en cours de rédaction. Ventilation des ETF (secteurs Yahoo, exposition des indices en cases prêtes) ; plan de versements (DCA) refait et formules de frais des courtiers ; PER (TMI, intérêt de défiscaliser, montant à verser) et page Fiscalité (simulateurs PEA et PER) |
-| **0.8.5** | Android en alpha : application **autonome** (consultation et saisie, sa propre base) ; données échangées avec les autres appareils par la sauvegarde chiffrée (restauration), sans synchronisation |
+| **0.8.5** | Android en alpha : application **autonome** (consultation et saisie, sa propre base) ; sauvegarde chiffrée **à la demande** (stockage local ou Google Drive, par le sélecteur de fichiers d'Android), sans sauvegarde automatique ; données échangées avec les autres appareils par cette sauvegarde (restauration), sans synchronisation |
 | **0.9** | Historique : transactions, bilan annuel, frais, heatmap ; projection des dividendes ; batteries de tests |
 | **0.9.5** | Imports Finary, Portfolio Performance et tableurs (association des colonnes par l'utilisateur, aperçu obligatoire), guide intégré et visite guidée |
 | **1.0** | Android stable, présentation publique (hardware.fr, Reddit) |

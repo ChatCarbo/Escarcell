@@ -736,7 +736,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
 | 0.7 | Version Linux (AppImage et .deb, PC et Raspberry Pi, §7.8), sauvegarde chiffrée automatique avec 10 points de restauration (§7.6), tests de compatibilité des bases (§7.7) | Publiée |
 | 0.7.5 | Tableau de bord unifié et variation du jour (§3, §3.3) ; page Positions (§5.16) ; répartition de tous les plans par pays, secteur et entreprise, concentration (§5.9) ; euros constants et repères de marché (§3.2, §3.4) | Publiée |
 | 0.8 | Ventilation des ETF (exposition des indices), plan de versements refait et formules de frais des courtiers, PER (TMI, intérêt de défiscaliser, montant à verser), page Fiscalité. Google Finance retiré (pas d'accès officiel) | — |
-| 0.8.5 | Android en alpha : application autonome (consultation et saisie). Pas de synchronisation entre appareils : les données passent d'un appareil à l'autre par la sauvegarde chiffrée, restaurée sur l'autre appareil (décision du 06/12/2026) | — |
+| 0.8.5 | Android en alpha : application autonome (consultation et saisie). Pas de synchronisation entre appareils ni de sauvegarde automatique : sauvegarde chiffrée à la demande, vers le stockage de l'appareil ou Google Drive (sélecteur de fichiers d'Android), restaurée sur l'autre appareil (décisions du 06/12/2026) | — |
 | 0.9 | Historique des transactions, bilan annuel, frais, projection des dividendes | — |
 | **1.0** | Android stable | — |
 | V2 | Fichier JSON signé des paramètres réglementaires, assurance-vie, graphiques complets | — |
