@@ -607,6 +607,28 @@ L'interface est vérifiée par `npm run check` (svelte-check, échec au moindre 
 | Interface | Identique : thèmes (le thème « Système » suit le réglage clair ou sombre du bureau), menu, Ctrl + K, mode démo, outils de tracé |
 | Hors périmètre | Flatpak, Snap, Raspberry Pi OS 32 bits, signature des paquets, dépôt APT |
 
+### 7.9 Règles vérifiées et sources officielles
+
+Chaque règle fiscale ou réglementaire appliquée par €scarcell est reliée à sa source officielle et aux tests qui la vérifient (cœur `escarcell-core`, sauf mention). Une règle sans test n'est pas considérée comme vérifiée.
+
+| Règle | Source officielle | Tests |
+| :--- | :--- | :--- |
+| Livrets : dates de valeur par quinzaine (versement compté à partir du 1er ou du 16 qui suit, retrait compté depuis le 1er ou le 16 qui précède) | service-public.gouv.fr, fiche F2365 | `tests/reference.rs` : `f2365_*` ; `livret::tests` : `quinzaines`, `effets` ; `tests/proprietes.rs` (oracle indépendant, scénarios aléatoires) |
+| Livrets : intérêts ajoutés au capital au 31 décembre, rémunérés à partir de l'année suivante | F2365 | `f2365_interets_ajoutes_au_capital_au_31_decembre`, `interets_capitalises_comptes_a_partir_de_l_annee_suivante`, `capitalisation_sur_trois_ans` |
+| Livrets : taux du Livret A, du LDDS et du LEP depuis le 01/02/2020, et leurs changements | service-public.gouv.fr (F2365, A15818, A18000, A18045, A18261), Banque de France (rapports sur l'épargne réglementée 2022 à 2025), barèmes IPP | `params::tests` : `taux_connus_depuis_le_debut_pour_les_trois_livrets`, `resolution_par_date` ; `chaque_changement_officiel_de_taux` ; `livrets_simulables_pour_toute_date_depuis_le_debut_des_taux` |
+| Livrets : plafond jugé à la date du versement, intérêts capitalisés au-delà du plafond | F2365 | `livret::tests` : `plafond`, `plafond_juge_a_la_date_du_versement` ; `capitalisation_et_interets_au_dela_du_plafond` |
+| PEA et PEA-PME : plafonds de versements (PEA 150 000 € ; PEA + PEA-PME 225 000 €, loi PACTE), sur les versements bruts | service-public.gouv.fr F2385, Code monétaire et financier | `plafonds_pea::tests` : `plafonds_officiels`, `plafond_atteint_exactement_puis_depasse_d_un_centime`, `pea_pme_plein_ne_laisse_rien_au_pea`, `assiette_versements_bruts` |
+| PEA : dividendes étrangers, retenue à la source perdue, crédits d'impôt non restitués ; aucun impôt français sur les dividendes dans le plan | BOFiP BOI-RPPM-RCM-40-50-30 | `tests/fiscalite.rs` : `pea_aucun_impot_francais_et_retenue_non_restituable`, `dividende_francais_entierement_encaisse` ; `dividendes::tests` : `pea_retenue_perdue` |
+| Retrait du PEA : part de gain, clôture avant 5 ans (prélèvement forfaitaire unique de 12,8 % + prélèvements sociaux), exonération d'impôt après 5 ans ; prélèvements sociaux de 17,2 % jusqu'au 31/12/2025, 18,6 % depuis le 01/01/2026 | impots.gouv.fr, service-public.gouv.fr F2385 et F34913, BOFiP BOI-RPPM-RCM-40-50, loi de financement de la Sécurité sociale pour 2026 | `retrait_pea::tests` : `apres_cinq_ans_retrait_partiel`, `avant_cinq_ans_cloture`, `plan_en_perte_et_retrait_total`, `taux_selon_la_date`, `arrondis_au_centime`, `proprietes` |
+| Identifiants : clé de contrôle des ISIN | Norme ISO 6166 | `identifiants::tests` ; `tests/robustesse.rs` : `identifiants_mal_formes` |
+| Inflation : indice des prix à la consommation, ensemble des ménages, France (série 001759970) | Insee, service des séries chronologiques (SDMX) | `reperes::tests` : `lecture_de_la_reponse_de_l_insee`, `euros_constants_et_inflation` |
+
+**Limites connues, signalées dans l'application :** les plans de PEA ouverts avant 2018 (taux historiques des prélèvements sociaux par période) ne sont pas calculés exactement ; l'option pour le barème progressif de l'impôt est signalée, pas calculée.
+
+**Règles propres à €scarcell (« exact ou rien »), testées :** variation du jour sur une même réponse de la source (§3.3) ; compatibilité de chaque base et de chaque sauvegarde publiée (§7.7) ; parts de la répartition au centime, concentration tronquée au millionième (§5.9) ; commandes testées avec l'état complet, un double verrou de la base échouant en test (§7.7).
+
+**Vérifications faites à la main** (recette avant chaque publication, journal des anomalies) : [RECETTE.md](RECETTE.md).
+
 ---
 
 ## 8. Données et architecture
@@ -695,7 +717,7 @@ Commandes de l'interface (0.4.0) : `tableau_de_bord`, `livrets`, `ouvrir_livret`
   - chaque appel de l'interface affiche son erreur au lieu de l'ignorer ; les réponses d'une recherche, d'un conseil ou d'une courbe dépassées par une demande plus récente sont ignorées ;
   - les listes affichées ont des clés uniques (une clé en double fait planter un composant Svelte).
 - Règle : pas de code mort. Une fonction qui n'est pas dans le menu n'a pas de code dans le dépôt.
-- Vérifications à faire sur de vrais relevés : `docs/VERIFICATION.md`.
+- Règles vérifiées et sources officielles : §7.9. Recette avant publication et journal des anomalies : `docs/RECETTE.md`.
 
 ---
 

@@ -218,7 +218,7 @@ Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€sca
 - [Spécification](docs/SPEC.md)
 - [Compiler et lancer](docs/COMPILER.md)
 - [Publier une version](docs/PUBLIER.md)
-- [Campagne de vérification de la 0.3](docs/VERIFICATION.md)
+- [Recette et journal des vérifications](docs/RECETTE.md)
 
 ## Feuille de route
 

@@ -1,0 +1,14 @@
+# Fins de ligne : LF partout, y compris dans les copies de travail sous Windows (plus d'avertissements LF/CRLF).
+* text=auto eol=lf
+
+# Fichiers binaires : jamais convertis.
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.gif binary
+*.webp binary
+*.xlsx binary
+*.db binary
+*.escarcell binary
+*.escarcelle binary

@@ -64,7 +64,11 @@ Si la liste est vide, l'installateur n'a pas été construit : relisez la fin de
 
 **Tester l'installateur avant de publier** : l'installer, lancer €scarcell, vérifier que les données sont là (reprise d'Escarcelle au premier lancement), faire une sauvegarde chiffrée et la relire.
 
-## 5. Étiquette et brouillon de release (fichiers Windows)
+## 5. Recette
+
+Avant de poser l'étiquette, faites la **recette avant publication** de [RECETTE.md](RECETTE.md) sur l'installateur construit à l'étape 4 : CI verte, chaque page du menu en mode normal et en démo, un livret et le PEA comparés aux relevés, nouveautés essayées, sauvegarde et restauration. Une case non cochée bloque la publication. Après la publication, ajoutez la version au journal de RECETTE.md.
+
+## 6. Étiquette et brouillon de release (fichiers Windows)
 
 ```powershell
 git tag -a v0.7.0 -m "€scarcell 0.7.0"
@@ -77,7 +81,7 @@ gh release create v0.7.0 $fichiers `
 
 Créez le brouillon **dans les 30 minutes** qui suivent l'envoi de l'étiquette : c'est le temps que le flux Linux l'attend.
 
-## 6. Attendre les paquets Linux
+## 7. Attendre les paquets Linux
 
 L'envoi de l'étiquette a lancé `release-linux.yml` sur GitHub. Il construit les paquets pour PC et Raspberry Pi (une quinzaine de minutes), les ajoute au brouillon, puis calcule `SHA256SUMS.txt` sur **tous** les fichiers (Windows et Linux) : plus rien à calculer à la main.
 
@@ -109,7 +113,7 @@ sudo apt install ./Escarcell_0.7.0_arm64.deb
 
 Ouvrir €scarcell, mode démo, une courbe, fermer ; si la sauvegarde automatique est activée, vérifier qu'un fichier `escarcell-auto-…` est apparu.
 
-## 7. Publier
+## 8. Publier
 
 Relisez le brouillon sur GitHub, puis publiez-le :
 
@@ -117,7 +121,7 @@ Relisez le brouillon sur GitHub, puis publiez-le :
 gh release edit v0.7.0 --draft=false --latest
 ```
 
-## 8. Après la publication
+## 9. Après la publication
 
 - Dans €scarcell, **Aide et à propos → Vérifier maintenant** : la version publiée doit être reconnue.
 - Description et sujets du dépôt :
@@ -134,5 +138,5 @@ gh release edit v0.7.0 --draft=false --latest
   git tag -d v0.7.0
   git push origin :refs/tags/v0.7.0
   ```
-  puis reprendre à l'étape 5 (le flux Linux repart avec la nouvelle étiquette).
+  puis reprendre à l'étape 6 (le flux Linux repart avec la nouvelle étiquette).
 - **Une version publiée a un défaut** : ne pas la remplacer ; corriger et publier 0.7.1.

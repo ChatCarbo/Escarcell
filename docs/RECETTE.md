@@ -1,0 +1,155 @@
+# Recette
+
+Ce document rassemble les vérifications faites à la main, en plus des tests automatiques (CI) :
+1. la **recette avant publication**, à refaire avant chaque version ;
+2. le **journal**, version par version : ce qui a été vérifié, les anomalies trouvées, leur cause et leur correction.
+
+Les règles de calcul vérifiées contre les sources officielles, avec leurs tests, sont dans la [spécification](SPEC.md), § 7.9.
+
+---
+
+## 1. Recette avant publication
+
+À faire sur la version construite (`npm run tauri build`, ou `npm run tauri dev`), **avant de poser l'étiquette** (étape 5 de [Publier une version](PUBLIER.md)). Une case non cochée bloque la publication.
+
+**Automatique**
+- [ ] CI verte sur `main` : cœur, version minimale de Rust, application Windows et Linux, paquets Linux x86_64 et arm64.
+- [ ] Chez soi : `npm run check` (0 erreur, 0 avertissement) et `cargo test` dans `app/src-tauri`.
+
+**Ouverture et données**
+- [ ] L'application s'ouvre sur une base existante : migration faite sans message d'erreur, données présentes.
+- [ ] Mode démo : entrée, chaque page du menu s'ouvre, sortie, et la base réelle est retrouvée intacte.
+- [ ] Chaque page du menu s'ouvre aussi en mode normal, sans blocage (un blocage a déjà eu lieu en 0.7.5 : Répartition).
+
+**Calculs**
+- [ ] Un livret : solde et intérêts de l'année comparés au relevé de la banque.
+- [ ] Le PEA : valeur, plus-value et dividendes nets cohérents avec le relevé du courtier.
+- [ ] **Actualiser les cours** (page PEA) : cours, heure et variation du jour affichés.
+
+**Fonctions de la version**
+- [ ] Chaque nouveauté du CHANGELOG essayée au moins une fois, avec de vraies données.
+
+**Réseau** (seulement ce que l'utilisateur déclenche)
+- [ ] Vérification des versions (**Aide et à propos → Vérifier maintenant**).
+- [ ] Téléchargements de la version (cours, repères…), sans message en rouge.
+
+**Sauvegarde**
+- [ ] Sauvegarde chiffrée manuelle, puis restauration.
+- [ ] Sauvegarde automatique : fermeture, fichier `escarcell-auto-…` créé.
+
+**Linux et Raspberry Pi** (paquets récupérés dans l'onglet Actions ou sur le brouillon de release)
+- [ ] Installation du `.deb` arm64 sur le Raspberry Pi, ouverture, mode démo.
+
+**Après publication**
+- [ ] La release contient 7 fichiers (2 Windows, 4 Linux, `SHA256SUMS.txt`).
+- [ ] Une version précédente propose la nouvelle dans **Aide et à propos → Vérifier maintenant**.
+- [ ] Ligne ajoutée au journal ci-dessous.
+
+---
+
+## 2. Journal
+
+Le journal est tenu depuis la 0.6. Il est reconstitué à partir des échanges de développement et des documents de spécification.
+Avant la 0.6 :
+- la **0.3** a fait l'objet d'une campagne de vérification sur de vrais relevés (intérêts d'un livret sur une année, dividende étranger dans le PEA, mise à jour d'une base 0.2). Son plan a été remplacé par ce document et par le § 7.9 de la spécification ;
+- la **0.4** a repris un schéma de base neuf, compatible depuis ;
+- la **0.5** a ajouté le PEA-PME et l'évolution du patrimoine.
+
+Le détail de ces versions n'est pas repris ici.
+
+### 0.6.0 (publiée le 02/12/2026)
+
+**Vérifié**
+- Par l'utilisateur, avant la release :
+  - `npm run check` ;
+  - page Analyse des actions : téléchargement de la liste Euronext, import de la liste PEA-PME, fiche d'une valeur, tracés, critères ;
+  - courbes toujours affichées après le changement d'identification auprès de Yahoo et d'Euronext.
+- Relecture de la liste des SIIC (24 sociétés, marquée « à vérifier »).
+
+**Anomalies**
+
+| Anomalie | Cause | Correction |
+| :--- | :--- | :--- |
+| Le plan de versements « ne fonctionne pas du tout » | Interface incompréhensible : deux cibles sans lien, jargon, trois boutons « Enregistrer », pas de phrase qui dise quoi acheter (analyse du 05/12/2026) | Retiré de l'interface le 01/12/2026, calcul conservé ; refonte prévue en 0.8 |
+| Les liens (nouvelle version, notes, site d'une société) s'ouvraient dans la fenêtre d'€scarcell, puis le lien vers GitHub n'ouvrait plus rien | Liens ouverts par la fenêtre de l'application au lieu du navigateur | Module « opener » de Tauri : liens ouverts dans le navigateur par défaut |
+
+### 0.6.5 (publiée le 02/12/2026)
+
+**Vérifié**
+- Maquettes rendues dans Chrome à 360, 800 et 1 440 px : aucun débordement, tableaux dépliés, graphique agrandi.
+- Contraste calculé : texte d'au moins 4,5:1 dans les deux thèmes, couleurs de tracé d'au moins 3:1, bandeau de démo au-delà de 7:1.
+- Isolation du mode démo : empreinte du fichier de la base réelle identique avant, pendant et après la démo (test).
+- Recette de l'utilisateur, puis 14 nouvelles captures d'écran pour le README.
+
+**Anomalies**
+
+| Anomalie | Cause | Correction |
+| :--- | :--- | :--- |
+| La dernière colonne des tableaux (Modifier, Cours, ✕) était déformée | La classe `.actions` (mise en flex) s'appliquait aussi aux cellules `td.actions` | Style limité aux conteneurs de boutons |
+| Échap fermait aussi la fiche d'une valeur sous le graphique agrandi | Plusieurs écouteurs d'Échap indépendants | Pile des fenêtres ouvertes : Échap ne ferme que celle du dessus |
+| Titre écrasé par le bandeau de démo sur téléphone | Manque de place sous 640 px | Titre masqué en mode démo sur petit écran |
+| Une 0.6.0 ne proposait pas la 0.6.5 | La vérification des versions ne compte que les releases publiées (pas les brouillons) : comportement voulu | Aucune ; procédure de publication précisée |
+| Envoi refusé, puis conflit sur `docs/SPEC.md` pendant la publication | Spécifications fusionnées sur GitHub pendant le développement local | `git rebase --abort` puis `git merge origin/main` ; à l'avenir, `git pull` avant de commencer |
+
+### 0.7.0 (publiée le 04/12/2026)
+
+**Vérifié**
+- Sauvegarde automatique (Windows) par l'utilisateur :
+  - activation et première sauvegarde ;
+  - sauvegarde à la fermeture après une modification ;
+  - aucune sauvegarde sans modification ;
+  - points de restauration ;
+  - entrée dans le Gestionnaire d'identification.
+- Tests de compatibilité : une base et une sauvegarde de chaque version publiée (0.3 à 0.6.5) s'ouvrent dans la 0.7 avec les mêmes résultats.
+- CI : premiers paquets Linux (x86_64 et arm64) construits et verts.
+- **Raspberry Pi 3 B+** (Raspberry Pi OS 64 bits) : installation du `.deb`, fonctionnement correct, démarrage lent. La durée de la sauvegarde automatique à la fermeture n'a pas été mesurée (jugé sans gravité par l'utilisateur).
+
+**Anomalies**
+
+| Anomalie | Cause | Correction |
+| :--- | :--- | :--- |
+| Message « Failed to unregister class Chrome_WidgetWin_0 » à la fermeture (console de développement) | Message de WebView2 quand l'application se termine par programme | Aucune : sans effet, invisible dans la version installée |
+| Le flux « Release Linux » échouait à l'envoi des paquets | Les artefacts gardent leurs sous-dossiers `deb/` et `appimage/` ; le script envoyait les dossiers | Envoi des seuls fichiers `.deb` et `.AppImage`, au nombre de 4 contrôlé |
+| `gh release create` : notes de version introuvables | Archive pas extraite avant le commit : l'étiquette portait un commit sans les notes | Étiquette supprimée et reposée sur le bon commit |
+| Avertissements LF/CRLF et « Node.js 20 is deprecated » | Fins de ligne converties par Git sous Windows ; actions GitHub anciennes | `.gitattributes` (LF partout), actions passées sur Node 24 (06/12/2026) |
+
+### 0.7.5 (terminée le 05/12/2026)
+
+**Vérifié**
+- Par l'utilisateur : **tous les tests de calcul** de la version, sans écart (05/12/2026).
+- Maquettes du tableau de bord, de la page Positions et du graphique des repères, à 360 et 1 100 px, dans les deux thèmes.
+- Tests de compatibilité étendus aux schémas 20 et 21.
+
+**À vérifier sur la version installée**
+- Téléchargement réel des repères : indice des prix de l'Insee, nom affiché pour le CAC 40 (« CAC 40 GR » ou « CAC 40 »), quatre autres repères.
+- Variation du jour après **Actualiser les cours**.
+
+**Anomalies**
+
+| Anomalie | Cause | Correction |
+| :--- | :--- | :--- |
+| La page Répartition bloquait l'application, en mode démo comme en mode normal | La commande verrouillait la base deux fois (calcul des livrets pendant que la base était déjà verrouillée) : verrou non réentrant | Livrets calculés avant de verrouiller ; **nouveau test** des commandes elles-mêmes, en mode normal et en démo ; en test, un second verrou échoue au lieu de bloquer |
+| Les frais d'un courtier comme Fortuneo (premier ordre du mois gratuit sous 500 €) ne pouvaient pas être saisis | Modèle de frais limité à « le plus grand d'un minimum et d'un pourcentage » | En attendant : 0 et 0 ; formules des courtiers prévues en 0.8 |
+| Les ETF ne se ventilent qu'à la main | Aucune source ouverte de composition par identifiant ; les ETF synthétiques détiennent un panier de substitution | Saisie guidée de l'exposition des indices prévue en 0.8 |
+
+---
+
+## 3. Tenir le journal
+
+À chaque version :
+1. Copier le modèle ci-dessous sous le titre de la version.
+2. Noter ce qui a été vérifié, par qui (utilisateur sous Windows, Linux ou Raspberry Pi ; CI ; maquette) et avec quelles données.
+3. Pour chaque anomalie : la cause, la correction, et le test ajouté pour qu'elle ne revienne pas.
+
+```markdown
+### x.y.z (publiée le JJ/MM/AAAA)
+
+**Vérifié**
+- …
+
+**Anomalies**
+
+| Anomalie | Cause | Correction |
+| :--- | :--- | :--- |
+| … | … | … |
+```
