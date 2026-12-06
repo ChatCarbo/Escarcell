@@ -10,6 +10,7 @@
   import ImportOperations from '../lib/ImportOperations.svelte';
   import FicheValeur from '../lib/FicheValeur.svelte';
   import Icone from '../lib/Icone.svelte';
+  import PlanVersements from '../lib/PlanVersements.svelte';
   import { aller } from '../lib/navigation.svelte.js';
   import { tableauPrioritaire } from '../lib/tableauPrioritaire.js';
 
@@ -491,7 +492,9 @@
     {#key apercu.symbole}<Graphique symbole={apercu.symbole} nom={apercu.nom} />{/key}
   {/if}
 
-  <!-- Plan de versements en pause (01/12/2026) : composant conservé (lib/PlanVersements.svelte), retiré de l'interface. -->
+  <!-- 0.8 : « Mon versement », plan de versements refait en trois questions. -->
+  <PlanVersements {enveloppe} {pf} />
+
   {#if pf.lignes.length}
     <!-- 0.6.5 : répartition, calendrier des dividendes et simulateur de retrait ont leur propre page. -->
     <nav class="liens-analyses" aria-label="Analyses du {nomEnv}">

@@ -359,9 +359,9 @@ pub struct TraceEnregistre {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PlanVersement {
     pub montant_cents: i64,
-    /// « mensuel » ou « trimestriel ».
+    /// « mensuel », « trimestriel » ou « unique » (0.8).
     pub frequence: String,
-    /// Montant minimum par ordre (frais de courtage).
+    /// Montant minimal d'un ordre propre au plan (réglages avancés) ; celui du courtier s'applique s'il est plus grand.
     pub ordre_min_cents: i64,
     /// Tolérance autour de la cible pour la projection (millionièmes ; 1 point = 10 000).
     pub tolerance_micro: i64,

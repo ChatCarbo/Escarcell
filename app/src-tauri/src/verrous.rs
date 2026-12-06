@@ -19,6 +19,13 @@ fn ouvrir_les_pages(etat: &Etat) {
         crate::portefeuille::portefeuille(etat, crate::enveloppe::Enveloppe::lire(Some(plan)).unwrap()).unwrap();
         // Sans cible, la proposition est refusée ; elle ne doit surtout pas verrouiller la base deux fois.
         let _ = crate::repartition::reequilibrage(etat, 50_000, true, Some(plan.into()));
+        let reglage = crate::store::PlanVersement {
+            montant_cents: 30_000,
+            frequence: "mensuel".into(),
+            ordre_min_cents: 0,
+            tolerance_micro: 10_000,
+        };
+        crate::versements::apercu(etat, Some(plan.into()), reglage, Vec::new(), false).unwrap();
     }
     crate::reperes::calculer(&etat.db(), Some("3a"), crate::commands::aujourd_hui()).unwrap();
     crate::livrets::tous(etat).unwrap();

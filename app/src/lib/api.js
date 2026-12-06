@@ -104,8 +104,10 @@ export const api = {
   simulerAchat: (isin, enveloppe, montantCents, financement) =>
     invoke('simuler_achat', { isin, enveloppe, montantCents, financement }),
   planVersements: (enveloppe) => invoke('plan_versements', { enveloppe }),
-  enregistrerCiblesVersement: (enveloppe, cibles) => invoke('enregistrer_cibles_versement', { enveloppe, cibles }),
-  enregistrerPlanVersement: (enveloppe, plan) => invoke('enregistrer_plan_versement', { enveloppe, plan }),
+  apercuPlanVersements: (enveloppe, plan, cibles, planProgramme) =>
+    invoke('apercu_plan_versements', { enveloppe, plan, cibles, planProgramme }),
+  enregistrerMonPlan: (enveloppe, plan, cibles, planProgramme) =>
+    invoke('enregistrer_mon_plan', { enveloppe, plan, cibles, planProgramme }),
   // Tracés sur les graphiques (0.6)
   tracesGraphique: (cle, tsBougies) => invoke('traces_graphique', { cle, tsBougies }),
   ajouterTrace: (cle, outil, unite, points, tsBougies, couleur, epaisseur) =>

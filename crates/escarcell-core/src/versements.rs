@@ -6,6 +6,8 @@
 use crate::criteres::LignePortefeuille;
 use crate::date::Date;
 use crate::price::Price;
+use crate::repartition::Frais;
+use crate::Money;
 
 /// Coût de `n` actions au cours `c`, en centimes.
 fn cout(c: Price, n: i64) -> i64 {
@@ -23,6 +25,34 @@ pub fn actions_pour(montant_cents: i64, c: Price) -> i64 {
         n -= 1;
     }
     n
+}
+
+/// Proportions entières (millionièmes) qui font exactement 100 %, d'après des valeurs positives : plus fort reste,
+/// le premier en cas d'égalité. Vide si le total n'est pas positif. Sert de proposition par défaut au plan (0.8).
+pub fn proportions_exactes(valeurs: &[i64]) -> Vec<i64> {
+    let total: i128 = valeurs.iter().map(|v| (*v).max(0) as i128).sum();
+    if total <= 0 {
+        return Vec::new();
+    }
+    let mut p: Vec<(i64, i128, usize)> = valeurs
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            let exact = (*v).max(0) as i128 * 1_000_000;
+            ((exact / total) as i64, exact % total, i)
+        })
+        .collect();
+    let mut reste = 1_000_000 - p.iter().map(|x| x.0).sum::<i64>();
+    let mut ordre: Vec<usize> = (0..p.len()).collect();
+    ordre.sort_by(|&a, &b| p[b].1.cmp(&p[a].1).then(a.cmp(&b)));
+    for &i in &ordre {
+        if reste <= 0 {
+            break;
+        }
+        p[i].0 += 1;
+        reste -= 1;
+    }
+    p.into_iter().map(|x| x.0).collect()
 }
 
 /// Poids de chaque ligne (millionièmes), dans l'ordre.
@@ -87,6 +117,8 @@ pub struct OrdreVersement {
     pub poids_avant: i64,
     pub poids_apres: i64,
     pub cible_micro: i64,
+    /// Frais de courtage estimés de l'ordre (0.8).
+    pub frais_cents: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -98,6 +130,11 @@ pub struct RepartitionVersement {
     pub non_investi_cents: i64,
     /// Plus grand écart restant à la cible, en valeur absolue (millionièmes).
     pub ecart_max_micro: i64,
+    /// Total des frais estimés (0.8).
+    pub frais_cents: i64,
+    /// Ordre (indice dans `ordres`) dont les frais seraient offerts s'il est le premier du mois ; déjà compté dans les
+    /// frais.
+    pub ordre_gratuit: Option<usize>,
 }
 
 /// Contrôle des cibles : somme exactement égale à 100 %, poids positifs, cours connus.
@@ -143,9 +180,36 @@ fn allouer(lignes: &[LigneCible], actives: &[usize], m: i64) -> (Vec<i64>, Vec<i
     (a, manque)
 }
 
-/// Répartit un versement de `m` centimes vers la cible, sans vente (section 7.5 de la spécification).
+/// Répartit un versement de `m` centimes vers la cible, sans vente et sans frais.
 pub fn repartir_versement(lignes: &[LigneCible], m: i64, ordre_min_cents: i64) -> Result<RepartitionVersement, String> {
+    repartir_avec_frais(lignes, m, ordre_min_cents, &Frais::default())
+}
+
+/// Répartit un versement de `m` centimes vers la cible, sans vente, **frais compris** (0.8) : le montant d'un
+/// ordre plus ses frais ne dépasse jamais sa part du versement, et le total des ordres et des frais ne dépasse
+/// jamais le versement. `ordre_min_cents` : montant minimal d'un ordre (le plus grand de celui du plan et de celui
+/// du courtier).
+pub fn repartir_avec_frais(
+    lignes: &[LigneCible],
+    m: i64,
+    ordre_min_cents: i64,
+    frais: &Frais,
+) -> Result<RepartitionVersement, String> {
     verifier_cibles(lignes)?;
+    let f = |montant: i64| frais.de(Money::from_cents(montant)).cents();
+    // Coût d'un ordre de `n` titres, frais compris.
+    let tout = |l: &LigneCible, n: i64| {
+        let c = cout(l.cours, n);
+        c + f(c)
+    };
+    // Plus grand nombre de titres dont le coût, frais compris, tient dans `a`.
+    let titres_pour = |l: &LigneCible, a: i64| {
+        let mut n = actions_pour(a, l.cours);
+        while n > 0 && tout(l, n) > a {
+            n -= 1;
+        }
+        n
+    };
     if m <= 0 {
         return Err("Montant du versement nul.".into());
     }
@@ -155,7 +219,7 @@ pub fn repartir_versement(lignes: &[LigneCible], m: i64, ordre_min_cents: i64) -
     // stabilité (chaque tour retire une ligne : la boucle s'arrête forcément).
     let (n, manque) = loop {
         let (a, manque) = allouer(lignes, &actives, m);
-        let n: Vec<i64> = lignes.iter().zip(&a).map(|(l, &ai)| actions_pour(ai, l.cours)).collect();
+        let n: Vec<i64> = lignes.iter().zip(&a).map(|(l, &ai)| titres_pour(l, ai)).collect();
         let sous_minimum = actives
             .iter()
             .copied()
@@ -173,7 +237,7 @@ pub fn repartir_versement(lignes: &[LigneCible], m: i64, ordre_min_cents: i64) -
         }
     };
     let mut n = n;
-    let mut reliquat = m - lignes.iter().zip(&n).map(|(l, &k)| cout(l.cours, k)).sum::<i64>();
+    let mut reliquat = m - lignes.iter().zip(&n).map(|(l, &k)| tout(l, k)).sum::<i64>();
     // Étape 6 : une action de plus sur la ligne au plus grand manque restant, tant que son cours tient dans le
     // reliquat.
     if !actives.is_empty() {
@@ -184,7 +248,7 @@ pub fn repartir_versement(lignes: &[LigneCible], m: i64, ordre_min_cents: i64) -
             else {
                 break;
             };
-            let prix = cout(lignes[i].cours, n[i] + 1) - cout(lignes[i].cours, n[i]);
+            let prix = tout(&lignes[i], n[i] + 1) - tout(&lignes[i], n[i]);
             if prix > reliquat {
                 break;
             }
@@ -193,7 +257,7 @@ pub fn repartir_versement(lignes: &[LigneCible], m: i64, ordre_min_cents: i64) -
         }
     }
     let total_avant: i128 = lignes.iter().map(|l| l.valeur_cents as i128).sum();
-    let total_apres: i128 = total_avant + (m - reliquat) as i128;
+    let total_apres: i128 = total_avant + lignes.iter().zip(&n).map(|(l, &k)| cout(l.cours, k) as i128).sum::<i128>();
     let p = |v: i64, t: i128| if t > 0 { ((v as i128 * 1_000_000 + t / 2) / t) as i64 } else { 0 };
     let ordres: Vec<OrdreVersement> = lignes
         .iter()
@@ -208,17 +272,43 @@ pub fn repartir_versement(lignes: &[LigneCible], m: i64, ordre_min_cents: i64) -
                 poids_avant: p(l.valeur_cents, total_avant),
                 poids_apres: p(l.valeur_cents + montant, total_apres),
                 cible_micro: l.cible_micro,
+                frais_cents: f(montant),
             }
         })
         .collect();
     let ecart_max_micro = ordres.iter().map(|o| (o.poids_apres - o.cible_micro).abs()).max().unwrap_or(0);
-    Ok(RepartitionVersement { ordres, reportees, non_investi_cents: reliquat, ecart_max_micro })
+    let frais_cents = ordres.iter().map(|o| o.frais_cents).sum();
+    let montants: Vec<(Money, Money)> = ordres
+        .iter()
+        .map(|o| {
+            if o.actions > 0 {
+                (Money::from_cents(o.montant_cents), Money::from_cents(o.frais_cents))
+            } else {
+                (Money::ZERO, Money::ZERO)
+            }
+        })
+        .collect();
+    let ordre_gratuit = frais.bareme.ordre_gratuit(&montants);
+    Ok(RepartitionVersement {
+        ordres,
+        reportees,
+        non_investi_cents: reliquat,
+        ecart_max_micro,
+        frais_cents,
+        ordre_gratuit,
+    })
 }
 
 /// Nombre de versements, à cours constants, pour que chaque ligne soit à moins de `tolerance` de sa cible.
 /// `None` si la cible n'est pas atteinte en 600 versements (50 ans de versements mensuels) ou si aucun ordre
 /// n'est possible.
-pub fn versements_pour_cible(lignes: &[LigneCible], m: i64, ordre_min_cents: i64, tolerance_micro: i64) -> Option<u32> {
+pub fn versements_pour_cible(
+    lignes: &[LigneCible],
+    m: i64,
+    ordre_min_cents: i64,
+    tolerance_micro: i64,
+    frais: &Frais,
+) -> Option<u32> {
     let mut l = lignes.to_vec();
     for k in 0..=600u32 {
         let total: i128 = l.iter().map(|x| x.valeur_cents as i128).sum();
@@ -230,7 +320,7 @@ pub fn versements_pour_cible(lignes: &[LigneCible], m: i64, ordre_min_cents: i64
         if dans_la_cible {
             return Some(k);
         }
-        let r = repartir_versement(&l, m, ordre_min_cents).ok()?;
+        let r = repartir_avec_frais(&l, m, ordre_min_cents, frais).ok()?;
         if r.non_investi_cents == m {
             return None;
         }
@@ -377,9 +467,10 @@ mod tests {
     fn projection_et_plafond() {
         let c = vec![l("A", 90_000, 500_000, 1), l("B", 10_000, 500_000, 1)];
         // 100 € par versement vers B : 800 € de retard → 8 versements (tolérance 1 point).
-        assert_eq!(versements_pour_cible(&c, 10_000, 0, 10_000), Some(8));
-        assert_eq!(versements_pour_cible(&[l("A", 10_000, 1_000_000, 1)], 10_000, 0, 10_000), Some(0));
-        assert_eq!(versements_pour_cible(&c, 10_000, 1_000_000, 10_000), None);
+        let sans = Frais::default();
+        assert_eq!(versements_pour_cible(&c, 10_000, 0, 10_000, &sans), Some(8));
+        assert_eq!(versements_pour_cible(&[l("A", 10_000, 1_000_000, 1)], 10_000, 0, 10_000, &sans), Some(0));
+        assert_eq!(versements_pour_cible(&c, 10_000, 1_000_000, 10_000, &sans), None);
         // 1 000 € restants, 300 € par mois depuis le 15/01/2027 : 4 versements, le dernier plafonné à 100 €.
         let e = echeance_plafond(100_000, 30_000, 1, d("2027-01-15")).unwrap();
         assert_eq!((e.versements, e.date, e.dernier_plafonne_cents), (4, d("2027-04-15"), Some(10_000)));
@@ -388,6 +479,53 @@ mod tests {
         assert_eq!(echeance_plafond(0, 30_000, 1, d("2027-01-15")), None);
         assert_eq!(d("2027-01-31").plus_mois(1), d("2027-02-28"));
         assert_eq!(d("2027-11-30").plus_mois(3), d("2028-02-29"));
+    }
+
+    /// Frais de courtage compris (0.8) : jamais plus que le versement, frais compris ; ordre gratuit du mois signalé.
+    #[test]
+    fn versement_frais_compris() {
+        use crate::courtage::formule;
+        let pea = |code: &str| Frais { bareme: formule(code).unwrap().bareme, plafond_legal: true };
+        // 500 € dans une seule ligne à 10 € chez Fortuneo Starter (0,35 %) : 49 titres (490 € + 1,72 € de frais) ;
+        // 50 titres coûteraient 500 € + 1,75 €.
+        let c = vec![l("A", 0, 1_000_000, 10)];
+        let r = repartir_avec_frais(&c, 50_000, 0, &pea("fortuneo_starter")).unwrap();
+        assert_eq!((r.ordres[0].actions, r.ordres[0].frais_cents, r.frais_cents), (49, 172, 172));
+        assert_eq!(r.non_investi_cents, 50_000 - 49_000 - 172);
+        assert_eq!(r.ordre_gratuit, Some(0), "un ordre de 490 € serait gratuit en premier du mois");
+        // Bourse Direct : 0,99 € par ordre jusqu'à 500 €, ramené à 0,50 % (plafond légal).
+        let c = vec![l("A", 0, 500_000, 10), l("B", 0, 500_000, 10)];
+        let r = repartir_avec_frais(&c, 20_000, 0, &pea("bourse_direct")).unwrap();
+        // 100 € chacune : 9 titres (90 € + 0,45 €) ; le reliquat (19,10 €) paie un 10e titre de A (10 € + 0,05 € de
+        // frais en plus).
+        assert_eq!(actions(&r), vec![10, 9]);
+        assert_eq!(r.frais_cents, 95);
+        assert_eq!(r.ordre_gratuit, None);
+        // Propriété : ordres + frais + non investi = versement, quel que soit le courtier.
+        for code in [
+            "fortuneo_starter",
+            "fortuneo_progress",
+            "bourse_direct",
+            "boursobank_decouverte",
+            "saxo_classic",
+            "trade_republic",
+        ] {
+            for m in [5_000, 19_900, 50_000, 123_456, 1_000_000] {
+                let c = vec![l("A", 30_000, 600_000, 37), l("B", 0, 300_000, 112), l("C", 10_000, 100_000, 5)];
+                let r = repartir_avec_frais(&c, m, 0, &pea(code)).unwrap();
+                let ordres: i64 = r.ordres.iter().map(|o| o.montant_cents).sum();
+                assert_eq!(ordres + r.frais_cents + r.non_investi_cents, m, "{code} {m}");
+                assert!(r.non_investi_cents >= 0, "{code} {m}");
+            }
+        }
+    }
+
+    #[test]
+    fn proportions_par_defaut() {
+        assert_eq!(proportions_exactes(&[1, 1, 1]), vec![333_334, 333_333, 333_333]);
+        assert_eq!(proportions_exactes(&[60_000, 40_000]), vec![600_000, 400_000]);
+        assert_eq!(proportions_exactes(&[0, 0]), Vec::<i64>::new());
+        assert_eq!(proportions_exactes(&[5, 0, -3]).iter().sum::<i64>(), 1_000_000);
     }
 
     #[test]

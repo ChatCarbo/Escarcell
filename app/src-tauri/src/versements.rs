@@ -3,8 +3,10 @@
 
 use escarcell_core::criteres::{evaluer_portefeuille, LignePortefeuille, Operateur};
 use escarcell_core::plafonds_pea::{verifier_versement, Plan};
+use escarcell_core::repartition::Frais;
 use escarcell_core::versements::{
-    echeance_plafond, poids, repartir_versement, simuler_achat as simuler, versements_pour_cible, LigneCible,
+    echeance_plafond, poids, proportions_exactes, repartir_avec_frais, simuler_achat as simuler, versements_pour_cible,
+    LigneCible,
 };
 use escarcell_core::{Date, Money, Price};
 use serde::{Deserialize, Serialize};
@@ -210,6 +212,7 @@ pub struct OrdreDto {
     pub poids_avant_micro: i64,
     pub poids_apres_micro: i64,
     pub cible_micro: i64,
+    pub frais_cents: i64,
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -238,14 +241,70 @@ pub struct PlanDto {
     pub plafond: Option<EcheanceDto>,
     /// Raison pour laquelle le plan n'est pas calculé.
     pub erreur: Option<String>,
+    /// Formule de courtage du plan (0.8, section « Mon courtier » de la Répartition).
+    pub formule: String,
+    pub frais_cents: i64,
+    /// Montant minimal d'un ordre retenu : le plus grand de celui du plan et de celui du courtier.
+    pub ordre_minimum_cents: i64,
+    /// Ordre dont les frais seraient offerts s'il est le premier du mois (déjà comptés dans les frais).
+    pub ordre_gratuit: Option<OrdreGratuitDto>,
+    /// Le versement passe par le plan d'investissement programmé du courtier (frais offerts si la formule le prévoit).
+    pub plan_programme: bool,
+    /// La formule offre les frais en plan programmé.
+    pub plan_programme_possible: bool,
+    /// Proportions actuelles des lignes détenues (total exactement 100 %), proposées quand aucune n'est enregistrée.
+    pub proportions_actuelles: Vec<CibleDto>,
+}
+
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct OrdreGratuitDto {
+    pub nom: String,
+    pub economie_cents: i64,
+}
+
+const FREQUENCES: [&str; 3] = ["mensuel", "trimestriel", "unique"];
+
+fn cle_plan_programme(env: Enveloppe) -> String {
+    format!("versements.{}.plan_programme", env.prefixe())
 }
 
 fn calculer_plan(db: &Store, env: Enveloppe, jour: Date) -> Resultat<PlanDto> {
     let reglages = db.plan_versement(env.code()).map_err(err)?;
     let cibles_brutes = db.cibles_versement(env.code()).map_err(err)?;
+    let plan_programme = db.parametre(&cle_plan_programme(env)).map_err(err)?.as_deref() == Some("1");
+    calculer_plan_avec(db, env, jour, reglages, &cibles_brutes, plan_programme)
+}
+
+/// Plan calculé sur des réglages donnés (enregistrés, ou en cours de saisie) : rien n'est écrit.
+fn calculer_plan_avec(
+    db: &Store,
+    env: Enveloppe,
+    jour: Date,
+    reglages: Option<PlanVersement>,
+    cibles_brutes: &[(String, i64)],
+    plan_programme: bool,
+) -> Resultat<PlanDto> {
     let lignes = crate::portefeuille::calculer(db, env, jour)?.lignes;
+    let (frais_courtier, formule) = crate::courtage::frais(db, env)?;
+    let plan_programme_possible = frais_courtier.bareme.gratuit_plan_programme;
+    let ordre_min_courtier = frais_courtier.bareme.ordre_minimum.cents();
+    let frais = if plan_programme && plan_programme_possible { Frais::default() } else { frais_courtier.clone() };
+    let detenues: Vec<&crate::portefeuille::LigneDto> =
+        lignes.iter().filter(|l| l.quantite_micro > 0 && l.isin.is_some() && l.valeur_cents > 0).collect();
+    let actuelles = proportions_exactes(&detenues.iter().map(|l| l.valeur_cents).collect::<Vec<_>>());
+    let proportions_actuelles: Vec<CibleDto> = detenues
+        .iter()
+        .zip(&actuelles)
+        .map(|(l, p)| CibleDto {
+            isin: l.isin.clone().unwrap_or_default(),
+            nom: l.nom.clone(),
+            poids_micro: *p,
+            valeur_cents: l.valeur_cents,
+            cours_micro: l.cours_micro,
+        })
+        .collect();
     let mut cibles = Vec::new();
-    for (isin, poids) in &cibles_brutes {
+    for (isin, poids) in cibles_brutes {
         let detenue = lignes.iter().find(|l| l.isin.as_deref() == Some(isin.as_str()));
         let nom = match detenue {
             Some(l) => l.nom.clone(),
@@ -283,17 +342,29 @@ fn calculer_plan(db: &Store, env: Enveloppe, jour: Date) -> Resultat<PlanDto> {
         versements_pour_cible: None,
         plafond: None,
         erreur: None,
+        formule,
+        frais_cents: 0,
+        ordre_minimum_cents: 0,
+        ordre_gratuit: None,
+        plan_programme: plan_programme && plan_programme_possible,
+        plan_programme_possible,
+        proportions_actuelles,
     };
     let Some(r) = reglages else {
-        dto.erreur = Some("Indiquez le montant et la fréquence des versements.".into());
+        dto.erreur = Some("Indiquez le montant et le rythme des versements.".into());
         return Ok(dto);
     };
+    let regulier = r.frequence != "unique";
     let periode = if r.frequence == "trimestriel" { 3 } else { 1 };
-    dto.plafond = echeance_plafond(capacite_cents, r.montant_cents, periode, jour).map(|e| EcheanceDto {
-        versements: e.versements,
-        date: e.date.to_string(),
-        dernier_plafonne_cents: e.dernier_plafonne_cents,
-    });
+    if regulier {
+        dto.plafond = echeance_plafond(capacite_cents, r.montant_cents, periode, jour).map(|e| EcheanceDto {
+            versements: e.versements,
+            date: e.date.to_string(),
+            dernier_plafonne_cents: e.dernier_plafonne_cents,
+        });
+    }
+    let ordre_min = r.ordre_min_cents.max(ordre_min_courtier);
+    dto.ordre_minimum_cents = ordre_min;
     // Un versement au-delà du plafond est plafonné.
     let m = r.montant_cents.min(capacite_cents);
     dto.versement_plafonne = m < r.montant_cents;
@@ -313,7 +384,7 @@ fn calculer_plan(db: &Store, env: Enveloppe, jour: Date) -> Resultat<PlanDto> {
             cours: Price::from_micro(c.cours_micro.unwrap_or(0)),
         })
         .collect();
-    match repartir_versement(&lignes_cible, m, r.ordre_min_cents) {
+    match repartir_avec_frais(&lignes_cible, m, ordre_min, &frais) {
         Ok(rep) => {
             dto.reportees = rep
                 .reportees
@@ -322,6 +393,10 @@ fn calculer_plan(db: &Store, env: Enveloppe, jour: Date) -> Resultat<PlanDto> {
                 .collect();
             dto.non_investi_cents = rep.non_investi_cents;
             dto.ecart_max_micro = Some(rep.ecart_max_micro);
+            dto.frais_cents = rep.frais_cents;
+            dto.ordre_gratuit = rep
+                .ordre_gratuit
+                .map(|i| OrdreGratuitDto { nom: rep.ordres[i].nom.clone(), economie_cents: rep.ordres[i].frais_cents });
             dto.ordres = rep
                 .ordres
                 .into_iter()
@@ -333,9 +408,13 @@ fn calculer_plan(db: &Store, env: Enveloppe, jour: Date) -> Resultat<PlanDto> {
                     poids_avant_micro: o.poids_avant,
                     poids_apres_micro: o.poids_apres,
                     cible_micro: o.cible_micro,
+                    frais_cents: o.frais_cents,
                 })
                 .collect();
-            dto.versements_pour_cible = versements_pour_cible(&lignes_cible, m, r.ordre_min_cents, r.tolerance_micro);
+            if regulier {
+                dto.versements_pour_cible =
+                    versements_pour_cible(&lignes_cible, m, ordre_min, r.tolerance_micro, &frais);
+            }
         }
         Err(e) => dto.erreur = Some(e),
     }
@@ -371,26 +450,12 @@ fn enregistrer_cibles_dans(db: &mut Store, env: Enveloppe, cibles: &[CibleSaisie
     db.remplacer_cibles_versement(env.code(), &vues).map_err(err)
 }
 
-/// Enregistre la répartition cible (la somme à 100 % est contrôlée au calcul, pour permettre une saisie en
-/// plusieurs fois).
-#[tauri::command]
-pub fn enregistrer_cibles_versement(
-    etat: State<'_, Etat>,
-    enveloppe: String,
-    cibles: Vec<CibleSaisie>,
-) -> Resultat<PlanDto> {
-    let env = Enveloppe::lire(Some(&enveloppe))?;
-    let mut db = etat.db();
-    enregistrer_cibles_dans(&mut db, env, &cibles)?;
-    calculer_plan(&db, env, aujourd_hui())
-}
-
 fn valider_plan(p: &PlanVersement) -> Resultat<()> {
     if p.montant_cents <= 0 {
         return Err("Montant du versement : nombre positif attendu.".into());
     }
-    if !["mensuel", "trimestriel"].contains(&p.frequence.as_str()) {
-        return Err("Fréquence : mensuelle ou trimestrielle.".into());
+    if !FREQUENCES.contains(&p.frequence.as_str()) {
+        return Err("Rythme : chaque mois, chaque trimestre ou une seule fois.".into());
     }
     if p.ordre_min_cents < 0 {
         return Err("Minimum par ordre : nombre positif ou nul attendu.".into());
@@ -401,13 +466,77 @@ fn valider_plan(p: &PlanVersement) -> Resultat<()> {
     Ok(())
 }
 
-#[tauri::command]
-pub fn enregistrer_plan_versement(etat: State<'_, Etat>, enveloppe: String, plan: PlanVersement) -> Resultat<PlanDto> {
-    let env = Enveloppe::lire(Some(&enveloppe))?;
+/// Contrôle des proportions saisies d'un plan complet : total exactement 100 %.
+fn verifier_total(cibles: &[CibleSaisie]) -> Resultat<()> {
+    let somme: i64 = cibles.iter().map(|c| c.poids_micro).sum();
+    if cibles.is_empty() {
+        return Err("Indiquez au moins une valeur à acheter.".into());
+    }
+    if somme != 1_000_000 {
+        let pct = format!("{:.2}", somme as f64 / 10_000.0).replace('.', ",");
+        return Err(format!("Les proportions font {pct} % : elles doivent faire 100 %."));
+    }
+    Ok(())
+}
+
+fn cibles_brutes(cibles: &[CibleSaisie]) -> Vec<(String, i64)> {
+    cibles.iter().map(|c| (c.isin.clone(), c.poids_micro)).collect()
+}
+
+/// Plan calculé sur les réglages en cours de saisie (0.8) : la réponse se recalcule à chaque changement, sans rien
+/// enregistrer.
+pub fn apercu(
+    etat: &Etat,
+    enveloppe: Option<String>,
+    plan: PlanVersement,
+    cibles: Vec<CibleSaisie>,
+    plan_programme: bool,
+) -> Resultat<PlanDto> {
+    let env = Enveloppe::lire(enveloppe.as_deref())?;
     valider_plan(&plan)?;
     let db = etat.db();
+    calculer_plan_avec(&db, env, aujourd_hui(), Some(plan), &cibles_brutes(&cibles), plan_programme)
+}
+
+#[tauri::command]
+pub fn apercu_plan_versements(
+    etat: State<'_, Etat>,
+    enveloppe: Option<String>,
+    plan: PlanVersement,
+    cibles: Vec<CibleSaisie>,
+    plan_programme: bool,
+) -> Resultat<PlanDto> {
+    apercu(&etat, enveloppe, plan, cibles, plan_programme)
+}
+
+fn enregistrer_tout(
+    db: &mut Store,
+    env: Enveloppe,
+    plan: &PlanVersement,
+    cibles: &[CibleSaisie],
+    plan_programme: bool,
+    jour: Date,
+) -> Resultat<()> {
+    valider_plan(plan)?;
+    verifier_total(cibles)?;
+    enregistrer_cibles_dans(db, env, cibles)?;
+    db.enregistrer_plan_versement(env.code(), plan, &jour.to_string()).map_err(err)?;
+    db.definir_parametre(&cle_plan_programme(env), if plan_programme { "1" } else { "0" }).map_err(err)
+}
+
+/// « Enregistrer mon plan » (0.8) : montant, rythme, proportions et plan programmé en une fois.
+#[tauri::command]
+pub fn enregistrer_mon_plan(
+    etat: State<'_, Etat>,
+    enveloppe: Option<String>,
+    plan: PlanVersement,
+    cibles: Vec<CibleSaisie>,
+    plan_programme: bool,
+) -> Resultat<PlanDto> {
+    let env = Enveloppe::lire(enveloppe.as_deref())?;
     let jour = aujourd_hui();
-    db.enregistrer_plan_versement(env.code(), &plan, &jour.to_string()).map_err(err)?;
+    let mut db = etat.db();
+    enregistrer_tout(&mut db, env, &plan, &cibles, plan_programme, jour)?;
     calculer_plan(&db, env, jour)
 }
 
@@ -558,5 +687,68 @@ mod tests {
             tolerance_micro: 1
         })
         .is_err());
+    }
+
+    fn reglage(montant_cents: i64, frequence: &str) -> PlanVersement {
+        PlanVersement { montant_cents, frequence: frequence.into(), ordre_min_cents: 0, tolerance_micro: 10_000 }
+    }
+
+    /// 0.8 : proportions actuelles proposées, frais du courtier compris, versement unique, enregistrement en une fois.
+    #[test]
+    fn mon_versement_frais_compris() {
+        let mut db = base();
+        // Aucune proportion enregistrée : celles du portefeuille sont proposées (une seule ligne : 100 %).
+        let p = calculer_plan(&db, Enveloppe::Pea, jour()).unwrap();
+        assert_eq!(p.proportions_actuelles.len(), 1);
+        assert_eq!(p.proportions_actuelles[0].poids_micro, 1_000_000);
+        assert_eq!(p.formule, "Personnalisée");
+        // Fortuneo Starter, 300 € une seule fois, moitié NEURONES (40 €), moitié TotalEnergies (10 €).
+        crate::courtage::definir(&db, Enveloppe::Pea, "fortuneo_starter", &[], 0).unwrap();
+        let cibles = vec![
+            CibleSaisie { isin: "FR0000120271".into(), poids_micro: 500_000 },
+            CibleSaisie { isin: "FR0004050250".into(), poids_micro: 500_000 },
+        ];
+        let p = calculer_plan_avec(
+            &db,
+            Enveloppe::Pea,
+            jour(),
+            Some(reglage(30_000, "unique")),
+            &cibles_brutes(&cibles),
+            false,
+        )
+        .unwrap();
+        assert!(p.erreur.is_none(), "{:?}", p.erreur);
+        assert_eq!(p.formule, "Fortuneo — Starter");
+        let investi: i64 = p.ordres.iter().map(|o| o.montant_cents).sum();
+        assert_eq!(investi + p.frais_cents + p.non_investi_cents, 30_000);
+        assert!(p.frais_cents > 0);
+        assert!(p.ordre_gratuit.is_some(), "ordre de moins de 500 €");
+        assert!(p.plafond.is_none() && p.versements_pour_cible.is_none(), "versement unique : pas de projection");
+        assert!(!p.plan_programme_possible);
+        // Trade Republic en plan programmé : aucun frais.
+        crate::courtage::definir(&db, Enveloppe::Pea, "trade_republic", &[], 0).unwrap();
+        let p = calculer_plan_avec(
+            &db,
+            Enveloppe::Pea,
+            jour(),
+            Some(reglage(30_000, "mensuel")),
+            &cibles_brutes(&cibles),
+            true,
+        )
+        .unwrap();
+        assert!(p.plan_programme && p.plan_programme_possible);
+        assert_eq!(p.frais_cents, 0);
+        assert!(p.versements_pour_cible.is_some());
+        // Enregistrement en une fois ; proportions à 90 % refusées, rien n'est écrit.
+        let faux = vec![CibleSaisie { isin: "FR0000120271".into(), poids_micro: 900_000 }];
+        assert!(enregistrer_tout(&mut db, Enveloppe::Pea, &reglage(30_000, "mensuel"), &faux, true, jour())
+            .unwrap_err()
+            .contains("90,00 %"));
+        assert!(db.plan_versement("PEA").unwrap().is_none());
+        enregistrer_tout(&mut db, Enveloppe::Pea, &reglage(30_000, "trimestriel"), &cibles, true, jour()).unwrap();
+        let p = calculer_plan(&db, Enveloppe::Pea, jour()).unwrap();
+        assert_eq!(p.reglages.unwrap().frequence, "trimestriel");
+        assert_eq!(p.cibles.len(), 2);
+        assert!(p.plan_programme);
     }
 }

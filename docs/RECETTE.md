@@ -13,37 +13,37 @@ Les règles de calcul vérifiées contre les sources officielles, avec leurs tes
 À faire sur la version construite (`npm run tauri build`, ou `npm run tauri dev`), **avant de poser l'étiquette** (étape 5 de [Publier une version](PUBLIER.md)). Une case non cochée bloque la publication.
 
 **Automatique**
-- [ ] CI verte sur `main` : cœur, version minimale de Rust, application Windows et Linux, paquets Linux x86_64 et arm64.
-- [ ] Chez soi : `npm run check` (0 erreur, 0 avertissement) et `cargo test` dans `app/src-tauri`.
+- [x] CI verte sur `main` : cœur, version minimale de Rust, application Windows et Linux, paquets Linux x86_64 et arm64.
+- [x] Chez soi : `npm run check` (0 erreur, 0 avertissement) et `cargo test` dans `app/src-tauri`.
 
 **Ouverture et données**
-- [ ] L'application s'ouvre sur une base existante : migration faite sans message d'erreur, données présentes.
-- [ ] Mode démo : entrée, chaque page du menu s'ouvre, sortie, et la base réelle est retrouvée intacte.
-- [ ] Chaque page du menu s'ouvre aussi en mode normal, sans blocage (un blocage a déjà eu lieu en 0.7.5 : Répartition).
+- [x] L'application s'ouvre sur une base existante : migration faite sans message d'erreur, données présentes.
+- [x] Mode démo : entrée, chaque page du menu s'ouvre, sortie, et la base réelle est retrouvée intacte.
+- [x] Chaque page du menu s'ouvre aussi en mode normal, sans blocage (un blocage a déjà eu lieu en 0.7.5 : Répartition).
 
 **Calculs**
-- [ ] Un livret : solde et intérêts de l'année comparés au relevé de la banque.
-- [ ] Le PEA : valeur, plus-value et dividendes nets cohérents avec le relevé du courtier.
-- [ ] **Actualiser les cours** (page PEA) : cours, heure et variation du jour affichés.
+- [x] Un livret : solde et intérêts de l'année comparés au relevé de la banque. 302.87€ intérêt du relevé = intérêt par €scarcell 
+- [x] Le PEA : valeur, plus-value et dividendes nets cohérents avec le relevé du courtier.
+- [x] Actualisation ok = correspond aux données de moning (page PEA) : cours, heure et variation du jour affichés.
 
 **Fonctions de la version**
-- [ ] Chaque nouveauté du CHANGELOG essayée au moins une fois, avec de vraies données.
+- [x] Chaque nouveauté du CHANGELOG essayée au moins une fois, avec de vraies données.
 
 **Réseau** (seulement ce que l'utilisateur déclenche)
-- [ ] Vérification des versions (**Aide et à propos → Vérifier maintenant**).
-- [ ] Téléchargements de la version (cours, repères…), sans message en rouge.
+- [x] Vérification des versions (Aide et à propos OK et Vérifier maintenant fonctionnel ainsi que le lien de la version).
+- [x] Téléchargements de la version (cours, repères…), sans message en rouge.
 
 **Sauvegarde**
-- [ ] Sauvegarde chiffrée manuelle, puis restauration.
-- [ ] Sauvegarde automatique : fermeture, fichier `escarcell-auto-…` créé.
+- [x] Sauvegarde chiffrée manuelle, puis restauration.
+- [x] Sauvegarde automatique : fermeture, fichier `escarcell-auto-…` créé.
 
 **Linux et Raspberry Pi** (paquets récupérés dans l'onglet Actions ou sur le brouillon de release)
-- [ ] Installation du `.deb` arm64 sur le Raspberry Pi, ouverture, mode démo.
+- [x] Installation du `.deb` arm64 sur le Raspberry Pi, ouverture, mode démo.
 
 **Après publication**
-- [ ] La release contient 7 fichiers (2 Windows, 4 Linux, `SHA256SUMS.txt`).
-- [ ] Une version précédente propose la nouvelle dans **Aide et à propos → Vérifier maintenant**.
-- [ ] Ligne ajoutée au journal ci-dessous.
+- [x] La release contient 7 fichiers (2 Windows, 4 Linux, `SHA256SUMS.txt`).
+- [x] Une version précédente propose la nouvelle dans **Aide et à propos → Vérifier maintenant**. Tout est OK
+- [x] Ligne ajoutée au journal ci-dessous.
 
 ---
 
@@ -51,7 +51,7 @@ Les règles de calcul vérifiées contre les sources officielles, avec leurs tes
 
 Le journal est tenu depuis la 0.6. Il est reconstitué à partir des échanges de développement et des documents de spécification.
 Avant la 0.6 :
-- la **0.3** a fait l'objet d'une campagne de vérification sur de vrais relevés (intérêts d'un livret sur une année, dividende étranger dans le PEA, mise à jour d'une base 0.2). Son plan a été remplacé par ce document et par le § 7.9 de la spécification ;
+- la **0.3** a été essayée au fur et à mesure du développement sur de vrais relevés, mais la version était encore instable et les résultats n'ont pas été notés : il n'en reste aucune trace publiée. Ces essais ne comptent donc pas comme une vérification. Ce qui est vérifié est noté dans ce journal (depuis la 0.6, avec les chiffres mesurés) ou couvert par les tests automatiques (§ 7.9 de la spécification) ;
 - la **0.4** a repris un schéma de base neuf, compatible depuis ;
 - la **0.5** a ajouté le PEA-PME et l'évolution du patrimoine.
 
@@ -113,16 +113,13 @@ Le détail de ces versions n'est pas repris ici.
 | `gh release create` : notes de version introuvables | Archive pas extraite avant le commit : l'étiquette portait un commit sans les notes | Étiquette supprimée et reposée sur le bon commit |
 | Avertissements LF/CRLF et « Node.js 20 is deprecated » | Fins de ligne converties par Git sous Windows ; actions GitHub anciennes | `.gitattributes` (LF partout), actions passées sur Node 24 (06/12/2026) |
 
-### 0.7.5 (terminée le 05/12/2026)
+### 0.7.5 (publiée le 05/12/2026)
 
 **Vérifié**
 - Par l'utilisateur : **tous les tests de calcul** de la version, sans écart (05/12/2026).
 - Maquettes du tableau de bord, de la page Positions et du graphique des repères, à 360 et 1 100 px, dans les deux thèmes.
 - Tests de compatibilité étendus aux schémas 20 et 21.
-
-**À vérifier sur la version installée**
-- Téléchargement réel des repères : indice des prix de l'Insee, nom affiché pour le CAC 40 (« CAC 40 GR » ou « CAC 40 »), quatre autres repères.
-- Variation du jour après **Actualiser les cours**.
+- Recette de publication par l'utilisateur (liste complète cochée, notée le 06/12/2026) : téléchargements de la version (cours, repères) sans message d'erreur ; variation du jour après actualisation identique à celle de Moning ; release à 7 fichiers ; une version précédente propose la 0.7.5.
 
 **Anomalies**
 
@@ -136,18 +133,25 @@ Le détail de ces versions n'est pas repris ici.
 
 **Vérifié**
 - Lot 1, formules de frais des courtiers : grilles relevées le 06/12/2026 sur les sites de Fortuneo, Bourse Direct et Saxo, et sur Avenue des Investisseurs (BoursoBank, Trade Republic, repère banque) ; tests aux bornes des tranches et du plafond légal de 0,50 % ; reprise des anciens frais vérifiée sur chaque version publiée (tests de compatibilité).
-- Maquette de « Mon courtier » à 360 et 1 200 px, dans les deux thèmes.
+- Maquettes de « Mon courtier » et de « Mon versement » à 360 et 1 200 px, dans les deux thèmes.
+- Lot 2, plan de versements : propriété testée sur six courtiers et cinq montants (ordres + frais + reste = versement, jamais de reste négatif).
+- Par l'utilisateur, le 06/12/2026 : lots 1 et 2 essayés, **conformes**, aucune anomalie.
+  - Livret : intérêts de l'année du relevé de la banque **302,87 €**, calculés par €scarcell **302,87 €**, écart **0,00 €**.
+  - Cours et variation du jour après actualisation : identiques à ceux de Moning.
+  - Frais de « Mon versement » conformes à ceux affichés par le courtier (montants non notés).
 - Documents d'émetteurs pour la ventilation (fiches iShares WPEA et WPEH, fichiers Amundi « Actifs du fonds » CW8, EWLD, DCAM) : inutilisables pour l'exposition (panier de substitution) ; la source retenue est la fiche de l'indice chez son fournisseur.
 
 **À vérifier sur la version installée**
-- Répartition d'un plan : choisir une formule (ex. Fortuneo Starter), enregistrer, comparer les exemples de frais à la grille du courtier, puis **Proposer** : formule citée, ordre gratuit du mois signalé.
-- Une base réglée avant la 0.8 (frais minimum et pourcentage) : grille personnalisée reprise, mêmes frais (sauf au-delà de 0,50 %).
+- Répartition d'un plan : choisir une formule (ex. Fortuneo Starter), enregistrer, comparer les exemples de frais à la grille du courtier, puis **Proposer** : formule citée, ordre gratuit du mois signalé. OK
+- Une base réglée avant la 0.8 (frais minimum et pourcentage) : grille personnalisée reprise, mêmes frais (sauf au-delà de 0,50 %). OK
+- Mon versement : votre vrai versement mensuel, avec votre courtier ; comparer les titres et les frais proposés à ce que le courtier affiche avant de passer l'ordre. **Noter les chiffres** (frais affichés par €scarcell et par le courtier). OK
 
 **Anomalies**
 
 | Anomalie | Cause | Correction |
 | :--- | :--- | :--- |
 | Frais de Fortuneo Starter impossibles à saisir (journal 0.7.5) | Modèle « minimum ou pourcentage » | Barème par tranches, ordre gratuit du mois et plafond légal (lot 1) ; tests `courtage::tests` |
+| Plan de versements incompréhensible (mis en pause le 01/12/2026) | Deux cibles sans lien, jargon, trois boutons « Enregistrer », résultat en tableau | « Mon versement » en trois questions et réponse en phrases (lot 2) ; tests `versements::tests::versement_frais_compris`, `mon_versement_frais_compris` |
 
 ---
 
