@@ -132,6 +132,23 @@ Le détail de ces versions n'est pas repris ici.
 | Les frais d'un courtier comme Fortuneo (premier ordre du mois gratuit sous 500 €) ne pouvaient pas être saisis | Modèle de frais limité à « le plus grand d'un minimum et d'un pourcentage » | En attendant : 0 et 0 ; formules des courtiers prévues en 0.8 |
 | Les ETF ne se ventilent qu'à la main | Aucune source ouverte de composition par identifiant ; les ETF synthétiques détiennent un panier de substitution | Saisie guidée de l'exposition des indices prévue en 0.8 |
 
+### 0.8 (en cours)
+
+**Vérifié**
+- Lot 1, formules de frais des courtiers : grilles relevées le 06/12/2026 sur les sites de Fortuneo, Bourse Direct et Saxo, et sur Avenue des Investisseurs (BoursoBank, Trade Republic, repère banque) ; tests aux bornes des tranches et du plafond légal de 0,50 % ; reprise des anciens frais vérifiée sur chaque version publiée (tests de compatibilité).
+- Maquette de « Mon courtier » à 360 et 1 200 px, dans les deux thèmes.
+- Documents d'émetteurs pour la ventilation (fiches iShares WPEA et WPEH, fichiers Amundi « Actifs du fonds » CW8, EWLD, DCAM) : inutilisables pour l'exposition (panier de substitution) ; la source retenue est la fiche de l'indice chez son fournisseur.
+
+**À vérifier sur la version installée**
+- Répartition d'un plan : choisir une formule (ex. Fortuneo Starter), enregistrer, comparer les exemples de frais à la grille du courtier, puis **Proposer** : formule citée, ordre gratuit du mois signalé.
+- Une base réglée avant la 0.8 (frais minimum et pourcentage) : grille personnalisée reprise, mêmes frais (sauf au-delà de 0,50 %).
+
+**Anomalies**
+
+| Anomalie | Cause | Correction |
+| :--- | :--- | :--- |
+| Frais de Fortuneo Starter impossibles à saisir (journal 0.7.5) | Modèle « minimum ou pourcentage » | Barème par tranches, ordre gratuit du mois et plafond légal (lot 1) ; tests `courtage::tests` |
+
 ---
 
 ## 3. Tenir le journal

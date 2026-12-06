@@ -1,7 +1,7 @@
 //! Répartition du PEA par axe (enveloppe, classe d'actifs, secteur, pays, ligne) et rééquilibrage vers une
 //! allocation cible. Calcul d'aide à la décision : rien n'est transmis, rien n'est enregistré hors réglages.
 
-use escarcell_core::repartition::{self as rep, Frais, Titre};
+use escarcell_core::repartition::{self as rep, Titre};
 use escarcell_core::{Money, Rate};
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -32,8 +32,6 @@ const AXES_VENTILES: [&str; 2] = ["secteur", "pays"];
 
 const AXE: &str = "axe";
 const TOLERANCE: &str = "tolerance_micro";
-const FRAIS_FIXES: &str = "frais_fixes_cents";
-const FRAIS_TAUX: &str = "frais_micro";
 const MASQUES: &str = "masquer_non_classes";
 
 /// Clé d'un réglage de répartition : propre à chaque enveloppe (« repartition.* » pour le PEA, pour garder les
@@ -103,8 +101,6 @@ pub struct ReglagesRepartition {
     pub axe: String,
     pub cibles: Vec<CibleAxeDto>,
     pub tolerance_micro: i64,
-    pub frais_fixes_cents: i64,
-    pub frais_micro: i64,
     /// Axes dont l'affichage masque « Inconnu » et « Non ventilé » (parts calculées sur le reste).
     #[serde(default)]
     pub masquer_non_classes: Vec<String>,
@@ -143,8 +139,6 @@ pub(crate) fn lire_reglages(db: &Store, env: Enveloppe) -> Resultat<ReglagesRepa
         axe: axe.unwrap_or_else(|| "classe".into()),
         cibles,
         tolerance_micro: entier(db, &cle(env, TOLERANCE))?.unwrap_or(TOLERANCE_DEFAUT),
-        frais_fixes_cents: entier(db, &cle(env, FRAIS_FIXES))?.unwrap_or(0),
-        frais_micro: entier(db, &cle(env, FRAIS_TAUX))?.unwrap_or(0),
         masquer_non_classes: db
             .parametre(&cle(env, MASQUES))
             .map_err(err)?
@@ -199,12 +193,6 @@ fn ecrire_reglages(db: &Store, env: Enveloppe, r: &ReglagesRepartition) -> Resul
     if !(0..=500_000).contains(&r.tolerance_micro) {
         return Err("Tolérance : de 0 à 50 points.".into());
     }
-    if !(0..=100_000).contains(&r.frais_fixes_cents) {
-        return Err("Frais fixes : de 0 à 1 000 € par ordre.".into());
-    }
-    if !(0..=100_000).contains(&r.frais_micro) {
-        return Err("Frais proportionnels : de 0 à 10 %.".into());
-    }
     let mut cibles = Vec::new();
     for c in &r.cibles {
         if !AXES_REEQUILIBRAGE.contains(&c.axe.as_str()) {
@@ -214,8 +202,6 @@ fn ecrire_reglages(db: &Store, env: Enveloppe, r: &ReglagesRepartition) -> Resul
     }
     db.definir_parametre(&cle(env, AXE), &r.axe).map_err(err)?;
     db.definir_parametre(&cle(env, TOLERANCE), &r.tolerance_micro.to_string()).map_err(err)?;
-    db.definir_parametre(&cle(env, FRAIS_FIXES), &r.frais_fixes_cents.to_string()).map_err(err)?;
-    db.definir_parametre(&cle(env, FRAIS_TAUX), &r.frais_micro.to_string()).map_err(err)?;
     let masques: Vec<&str> =
         r.masquer_non_classes.iter().map(String::as_str).filter(|a| AXES_VENTILES.contains(a)).collect();
     db.definir_parametre(&cle(env, MASQUES), &masques.join(",")).map_err(err)?;
@@ -652,6 +638,20 @@ pub struct PropositionDto {
     pub ecarts_apres: Vec<EcartDto>,
     /// Versements connus + montant au-delà du plafond de 150 000 €.
     pub depasse_plafond: bool,
+    /// Formule de courtage utilisée (0.8).
+    pub formule: String,
+    /// Lignes écartées : leur ordre n'atteignait pas le montant minimal d'un ordre chez le courtier.
+    pub exclus_minimum: Vec<String>,
+    /// Ordre qui serait gratuit s'il est passé en premier dans le mois (formule avec ordre gratuit).
+    pub ordre_gratuit: Option<OrdreGratuitDto>,
+}
+
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct OrdreGratuitDto {
+    pub symbole: String,
+    pub nom: String,
+    /// Frais évités, déjà comptés dans les totaux.
+    pub economie_cents: i64,
 }
 
 /// Proposition pour l'axe choisi dans les réglages de l'enveloppe. `reste` : versements encore possibles sous
@@ -671,7 +671,7 @@ pub fn proposer(
     let cible = cible_de(&r, &r.axe).ok_or("Fixez d'abord une allocation cible sur cet axe.")?;
     let t = titres(db, lignes, &r.axe)?;
     let tol = Rate::from_micro(r.tolerance_micro);
-    let frais = Frais { fixe: Money::from_cents(r.frais_fixes_cents), taux: Rate::from_micro(r.frais_micro) };
+    let (frais, formule) = crate::courtage::frais(db, env)?;
     let p =
         rep::proposer(&t, &cible, tol, Money::from_cents(montant_cents), frais, avec_ventes, &NEUTRES).map_err(err)?;
     let avant = rep::ecarts(&rep::repartir(&t).map_err(err)?, &cible, tol, &NEUTRES).map_err(err)?;
@@ -698,6 +698,16 @@ pub fn proposer(
         ecarts_avant: ecarts_dto(lignes, &r.axe, avant),
         ecarts_apres: ecarts_dto(lignes, &r.axe, apres),
         depasse_plafond: reste.is_some_and(|r| montant_cents > r),
+        formule,
+        exclus_minimum: p.exclus_minimum.iter().map(|&k| lignes[k].nom.clone()).collect(),
+        ordre_gratuit: p.ordre_gratuit.map(|i| {
+            let o = &p.ordres[i];
+            OrdreGratuitDto {
+                symbole: lignes[o.titre].symbole.clone(),
+                nom: lignes[o.titre].nom.clone(),
+                economie_cents: o.frais.cents(),
+            }
+        }),
     })
 }
 
@@ -708,8 +718,17 @@ pub fn proposer_reequilibrage(
     avec_ventes: bool,
     enveloppe: Option<String>,
 ) -> Resultat<PropositionDto> {
+    reequilibrage(&etat, montant_cents, avec_ventes, enveloppe)
+}
+
+pub fn reequilibrage(
+    etat: &Etat,
+    montant_cents: i64,
+    avec_ventes: bool,
+    enveloppe: Option<String>,
+) -> Resultat<PropositionDto> {
     let env = Enveloppe::lire(enveloppe.as_deref())?;
-    let lignes = lignes_de(&etat, env)?;
+    let lignes = lignes_de(etat, env)?;
     let db = etat.db();
     // Plafond jugé seulement si les versements de l'enveloppe sont connus.
     let reste = match crate::enveloppe::versements(&db, env)? {
@@ -819,13 +838,9 @@ mod tests {
         r.cibles[0].parts = vec![part("ETF", 50), part("etf", 50)];
         assert!(ecrire_reglages(&db, Enveloppe::Pea, &r).unwrap_err().contains("deux fois"));
         r.cibles[0].parts = vec![part(" ETF ", 80), part("Actions", 20)];
-        r.frais_micro = 200_000;
-        assert!(ecrire_reglages(&db, Enveloppe::Pea, &r).is_err());
-        r.frais_micro = 5_000;
         ecrire_reglages(&db, Enveloppe::Pea, &r).unwrap();
         let lu = lire_reglages(&db, Enveloppe::Pea).unwrap();
         assert_eq!(lu.cibles[0].parts, vec![part("ETF", 80), part("Actions", 20)]);
-        assert_eq!(lu.frais_micro, 5_000);
     }
 
     #[test]
@@ -844,6 +859,16 @@ mod tests {
         let ecart = |v: &[EcartDto]| v.iter().map(|e| e.ecart_micro.abs()).sum::<i64>();
         assert!(ecart(&p.ecarts_apres) <= ecart(&p.ecarts_avant));
         assert!(proposer(&db, Enveloppe::Pea, &l, -1, false, None).is_err());
+        assert_eq!(p.formule, "Personnalisée");
+        // Formule Fortuneo Starter (0.8) : 0,35 % par ordre, et un ordre d'au plus 500 € gratuit s'il est le premier du
+        // mois ; les totaux ne comptent pas cette gratuité.
+        crate::courtage::definir(&db, Enveloppe::Pea, "fortuneo_starter", &[], 0).unwrap();
+        let p = proposer(&db, Enveloppe::Pea, &l, 30_000, false, None).unwrap();
+        assert_eq!(p.formule, "Fortuneo — Starter");
+        assert!(p.frais_cents > 0);
+        assert_eq!(p.achats_cents + p.frais_cents + p.reste_cents, 30_000);
+        let g = p.ordre_gratuit.expect("ordre gratuit possible");
+        assert_eq!(g.economie_cents, p.ordres.iter().find(|o| o.symbole == g.symbole).unwrap().frais_cents);
     }
 
     #[test]

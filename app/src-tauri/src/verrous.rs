@@ -17,6 +17,8 @@ fn ouvrir_les_pages(etat: &Etat) {
     for plan in ["PEA", "PEA_PME"] {
         crate::repartition::par_plan(etat, Some(plan.into())).unwrap();
         crate::portefeuille::portefeuille(etat, crate::enveloppe::Enveloppe::lire(Some(plan)).unwrap()).unwrap();
+        // Sans cible, la proposition est refusée ; elle ne doit surtout pas verrouiller la base deux fois.
+        let _ = crate::repartition::reequilibrage(etat, 50_000, true, Some(plan.into()));
     }
     crate::reperes::calculer(&etat.db(), Some("3a"), crate::commands::aujourd_hui()).unwrap();
     crate::livrets::tous(etat).unwrap();

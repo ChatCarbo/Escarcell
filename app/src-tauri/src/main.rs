@@ -8,6 +8,7 @@ mod commands;
 #[cfg(test)]
 mod compatibilite;
 mod cours;
+mod courtage;
 mod demo;
 mod enveloppe;
 mod fiche;
@@ -240,6 +241,8 @@ fn main() {
             repartition::definir_reglages_repartition,
             repartition::definir_ventilation,
             repartition::proposer_reequilibrage,
+            courtage::courtage,
+            courtage::definir_courtage,
             retrait_pea::donnees_retrait_pea,
             retrait_pea::simuler_retrait_pea,
             synthese::reglages_synthese,

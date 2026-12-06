@@ -10,6 +10,7 @@
 //! carrés des écarts, en euros, sur la valeur finale du plan), tant qu'il reste de quoi payer le titre et
 //! le supplément de frais et qu'un achat réduit encore l'écart. Les calculs sont faits en entiers exacts.
 
+use crate::courtage::Bareme;
 use crate::{Money, Rate};
 
 const UN: i64 = 1_000_000;
@@ -104,20 +105,22 @@ pub fn repartir(titres: &[Titre]) -> Result<Vec<(String, Money)>, ErreurRepartit
     Ok(res)
 }
 
-/// Frais de courtage estimés d'un ordre : le plus grand d'un montant fixe et d'un pourcentage de l'ordre.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Frais de courtage estimés d'un ordre : barème de la formule du courtier (0.8), avec le plafond légal sur le PEA
+/// et le PEA-PME. Sans tranche (valeur par défaut) : aucun frais.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Frais {
-    pub fixe: Money,
-    pub taux: Rate,
+    pub bareme: Bareme,
+    pub plafond_legal: bool,
 }
 
 impl Frais {
+    /// Réglage de la 0.4 à la 0.7.5 : le plus grand d'un minimum et d'un pourcentage de l'ordre.
+    pub fn simple(minimum: Money, taux: Rate) -> Self {
+        Frais { bareme: Bareme::ancien(minimum, taux), plafond_legal: false }
+    }
+
     pub fn de(&self, montant: Money) -> Money {
-        if montant.cents() == 0 {
-            return Money::ZERO;
-        }
-        let prop = crate::div_round(montant.cents().unsigned_abs() as i128 * self.taux.micro() as i128, UN as i128);
-        Money::from_cents(prop.max(self.fixe.cents()))
+        self.bareme.frais(montant, self.plafond_legal)
     }
 }
 
@@ -192,6 +195,11 @@ pub struct Proposition {
     pub sans_titre: Vec<String>,
     /// Répartition après les ordres.
     pub repartition_apres: Vec<(String, Money)>,
+    /// Titres écartés parce que leur ordre n'atteignait pas le montant minimal d'un ordre chez le courtier.
+    pub exclus_minimum: Vec<usize>,
+    /// Ordre (indice dans `ordres`) qui serait gratuit s'il est le premier du mois (formule avec ordre gratuit). Les
+    /// totaux sont calculés sans cette gratuité.
+    pub ordre_gratuit: Option<usize>,
 }
 
 /// Propose les ordres qui rapprochent le plan de la cible, pour un versement de `montant`.
@@ -199,6 +207,8 @@ pub struct Proposition {
 /// catégories n'entre pas dans l'écart (un ETF non ventilé n'est ni acheté ni vendu pour le rééquilibrage).
 /// `avec_ventes` : vend d'abord des titres des catégories en excès au-delà de la tolérance, jusqu'à les
 /// ramener dans la tolérance ; le produit des ventes s'ajoute au versement.
+/// `frais` : barème du courtier. Un ordre sous le montant minimal du courtier n'est pas proposé : sa ligne est écartée
+/// (la plus petite d'abord) et le calcul refait sans elle.
 pub fn proposer(
     titres: &[Titre],
     cible: &[(String, Rate)],
@@ -215,10 +225,36 @@ pub fn proposer(
     if montant.cents() < 0 {
         return Err(ErreurRepartition::MontantInvalide);
     }
-    if frais.fixe.cents() < 0 || frais.taux.micro() < 0 {
+    if !frais.bareme.tranches.is_empty() && frais.bareme.valider().is_err() {
         return Err(ErreurRepartition::FraisInvalides);
     }
+    let minimum = frais.bareme.ordre_minimum.cents();
+    let mut exclus = vec![false; titres.len()];
+    loop {
+        let mut p = calculer(titres, cible, tolerance, montant, &frais, avec_ventes, neutres, &exclus)?;
+        let sous = p.ordres.iter().filter(|o| o.montant.cents() < minimum).min_by_key(|o| (o.montant.cents(), o.titre));
+        if let Some(o) = sous {
+            exclus[o.titre] = true;
+            continue;
+        }
+        p.exclus_minimum = (0..titres.len()).filter(|k| exclus[*k]).collect();
+        let montants: Vec<(Money, Money)> = p.ordres.iter().map(|o| (o.montant, o.frais)).collect();
+        p.ordre_gratuit = frais.bareme.ordre_gratuit(&montants);
+        return Ok(p);
+    }
+}
 
+#[allow(clippy::too_many_arguments)]
+fn calculer(
+    titres: &[Titre],
+    cible: &[(String, Rate)],
+    tolerance: Rate,
+    montant: Money,
+    frais: &Frais,
+    avec_ventes: bool,
+    neutres: &[&str],
+    exclus: &[bool],
+) -> Result<Proposition, ErreurRepartition> {
     // Catégories : celles de la cible puis celles des titres. Valeurs en centimes × millionièmes.
     let mut cats: Vec<String> = cible.iter().map(|c| c.0.clone()).collect();
     for t in titres {
@@ -286,6 +322,7 @@ pub fn proposer(
             let mut meilleur: Option<(usize, i128)> = None;
             for k in 0..titres.len() {
                 if titres[k].prix.cents() <= 0
+                    || exclus[k]
                     || quantites[k] > 0
                     || titres[k].quantite + quantites[k] <= 0
                     || !unit[k].iter().any(|(i, v)| *v > 0 && exces[*i])
@@ -310,7 +347,7 @@ pub fn proposer(
     for _ in 0..PAS_MAX {
         let mut meilleur: Option<(usize, i128)> = None;
         for k in 0..titres.len() {
-            if titres[k].prix.cents() <= 0 || quantites[k] < 0 {
+            if titres[k].prix.cents() <= 0 || exclus[k] || quantites[k] < 0 {
                 continue;
             }
             let df = frais_de(quantites[k] + 1, k).cents() - frais_de(quantites[k], k).cents();
@@ -358,6 +395,8 @@ pub fn proposer(
         frais: total_frais,
         sans_titre,
         repartition_apres: repartir(&apres)?,
+        exclus_minimum: Vec::new(),
+        ordre_gratuit: None,
     })
 }
 
@@ -468,7 +507,7 @@ mod tests {
 
     #[test]
     fn frais() {
-        let f = Frais { fixe: Money::from_cents(199), taux: Rate::from_micro(5_000) };
+        let f = Frais::simple(Money::from_cents(199), Rate::from_micro(5_000));
         assert_eq!(f.de(Money::ZERO), Money::ZERO);
         assert_eq!(f.de(e(100)), Money::from_cents(199), "minimum");
         assert_eq!(f.de(e(1_000)), Money::from_cents(500), "0,5 %");
@@ -485,7 +524,7 @@ mod tests {
         assert_eq!(r.ordres, vec![Ordre { titre: 1, quantite: 40, montant: e(2_000), frais: Money::ZERO }]);
         assert_eq!(r.reste, Money::ZERO);
         // Avec 10 € de frais fixes : 39 actions (1 950 € + 10 € de frais), reste 40 €.
-        let f = Frais { fixe: e(10), taux: Rate::ZERO };
+        let f = Frais::simple(e(10), Rate::ZERO);
         let r = proposer(&t, &cible(&[("ETF", 50), ("Actions", 50)]), p(5), e(2_000), f, false, &[]).unwrap();
         assert_eq!((r.ordres[0].quantite, r.frais, r.reste), (39, e(10), e(40)));
     }
@@ -568,9 +607,9 @@ mod tests {
             let a = alea(101) as i64;
             let c = cible(&[("A", a), ("B", 100 - a)]);
             let montant = e(alea(5_000) as i64);
-            let f = Frais { fixe: Money::from_cents(alea(500) as i64), taux: Rate::from_micro(alea(10_000) as i64) };
+            let f = Frais::simple(Money::from_cents(alea(500) as i64), Rate::from_micro(alea(10_000) as i64));
             for avec in [false, true] {
-                let r = proposer(&t, &c, p(5), montant, f, avec, &[]).unwrap();
+                let r = proposer(&t, &c, p(5), montant, f.clone(), avec, &[]).unwrap();
                 assert!(r.reste.cents() >= 0);
                 assert_eq!(r.reste.cents(), montant.cents() + r.ventes.cents() - r.achats.cents() - r.frais.cents());
                 for o in &r.ordres {
@@ -599,6 +638,40 @@ mod tests {
         assert!(r.ordres.iter().all(|o| o.titre != 0), "{:?}", r.ordres);
         // Classé final 6 000 € : 3 000 / 3 000 → 40 titres États-Unis.
         assert_eq!(r.ordres, vec![Ordre { titre: 2, quantite: 40, montant: e(2_000), frais: Money::ZERO }]);
+    }
+
+    /// Formule de courtier (0.8) : ordre sous le minimum écarté, ordre gratuit du mois signalé, plafond légal.
+    #[test]
+    fn formule_de_courtier() {
+        use crate::courtage::{formule, Bareme, Tranche};
+        let t = vec![titre(5_000, 100, &[("A", 100)]), titre(3_900, 10, &[("B", 100)])];
+        let c = cible(&[("A", 60), ("B", 40)]);
+        // Minimum d'ordre 200 € : sur 1 000 €, B ne recevrait qu'une centaine d'euros → écarté, tout va à A.
+        let f = Frais {
+            bareme: Bareme { tranches: vec![Tranche::fixe(None, e(1))], ordre_minimum: e(200), ..Bareme::default() },
+            plafond_legal: true,
+        };
+        let sans = proposer(&t, &c, p(5), e(1_000), Frais::default(), false, &[]).unwrap();
+        assert!(sans.ordres.iter().any(|o| o.titre == 1 && o.montant < e(200)), "{:?}", sans.ordres);
+        let r = proposer(&t, &c, p(5), e(1_000), f, false, &[]).unwrap();
+        assert_eq!(r.exclus_minimum, vec![1]);
+        assert!(r.ordres.iter().all(|o| o.titre == 0 && o.montant >= e(200)), "{:?}", r.ordres);
+        // Fortuneo Starter : un ordre d'au plus 500 € serait gratuit en premier du mois ; les totaux n'en tiennent pas
+        // compte.
+        let starter = Frais { bareme: formule("fortuneo_starter").unwrap().bareme, plafond_legal: true };
+        let r = proposer(&t, &c, p(5), e(400), starter, false, &[]).unwrap();
+        let g = r.ordre_gratuit.expect("ordre gratuit possible");
+        assert!(r.ordres[g].montant <= e(500) && r.ordres[g].frais > Money::ZERO);
+        assert_eq!(r.frais, r.ordres.iter().map(|o| o.frais).sum::<Money>());
+        // Bourse Direct sur PEA : 0,99 € pour un ordre de 100 € ramenés à 0,50 €.
+        let bd = Frais { bareme: formule("bourse_direct").unwrap().bareme, plafond_legal: true };
+        assert_eq!(bd.de(e(100)), Money::from_cents(50));
+        // Barème invalide refusé.
+        let faux = Frais {
+            bareme: Bareme { tranches: vec![Tranche::fixe(Some(e(5)), e(1))], ..Bareme::default() },
+            plafond_legal: false,
+        };
+        assert_eq!(proposer(&t, &c, p(5), e(100), faux, false, &[]), Err(ErreurRepartition::FraisInvalides));
     }
 
     #[test]

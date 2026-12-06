@@ -2,6 +2,11 @@
 
 Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaque fonction est dans la [spécification](docs/SPEC.md).
 
+## 0.8 — en cours
+
+- **Mon courtier** (lot 1) : formule de frais de courtage par plan (PEA, PEA-PME), utilisée par le rééquilibrage. Formules prêtes avec leur source et leur date : Fortuneo Starter (premier ordre du mois gratuit jusqu'à 500 €), Progress et Trader Pro, Bourse Direct, BoursoBank Découverte, Saxo, Trade Republic, banque traditionnelle (repère) ; ou grille personnalisée par tranches (fixe, pourcentage, minimum, plafond) avec un montant minimal d'ordre. Plafond légal de 0,50 % sur le PEA et le PEA-PME appliqué partout. Frais estimés affichés pour des ordres de 100 € à 10 000 €. Les anciens réglages de frais sont repris en grille personnalisée.
+- Rééquilibrage : l'ordre dont les frais seraient offerts s'il est passé en premier dans le mois est indiqué (les totaux ne comptent pas cette gratuité) ; un ordre sous le montant minimal du courtier n'est plus proposé.
+
 ## 0.7.5 — 05/12/2026
 
 Notes complètes : [docs/notes-de-version/0.7.5.md](docs/notes-de-version/0.7.5.md).

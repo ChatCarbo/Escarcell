@@ -46,7 +46,8 @@ fn donnees(version: usize) -> String {
     if version >= 13 {
         sql.push_str(
             "INSERT INTO interets_releves (compte_id, annee, montant_cents) VALUES (1, 2022, 9876);
-             INSERT INTO parametres (cle, valeur) VALUES ('pea.versements_cents', '300000'), ('pea.ouverture', '2020-05-01');",
+             INSERT INTO parametres (cle, valeur) VALUES ('pea.versements_cents', '300000'), ('pea.ouverture', '2020-05-01'),
+               ('repartition.frais_fixes_cents', '199'), ('repartition.frais_micro', '5000');",
         );
     }
     // 0.5 (schéma 14) : valeurs de fin de mois du PEA.
@@ -111,6 +112,8 @@ struct Resultats {
     referentiel: usize,
     surveillance: usize,
     criteres: usize,
+    /// Frais d'un ordre de 1 000 € et de 100 € sur le PEA : anciens réglages repris par la formule de courtage (0.8).
+    frais: (i64, i64),
 }
 
 fn resultats(db: &Store) -> Resultats {
@@ -142,6 +145,13 @@ fn resultats(db: &Store) -> Resultats {
         referentiel: db.referentiel().unwrap().len(),
         surveillance: db.surveillance().unwrap().len(),
         criteres: db.criteres().unwrap().len(),
+        frais: {
+            let f = crate::courtage::frais(db, Enveloppe::Pea).unwrap().0;
+            (
+                f.de(escarcell_core::Money::from_euros(1_000)).cents(),
+                f.de(escarcell_core::Money::from_euros(100)).cents(),
+            )
+        },
     }
 }
 
@@ -165,6 +175,9 @@ fn chaque_version_publiee_s_ouvre_sans_perte() {
         assert_eq!(r.livrets.len(), 2);
         assert!(r.livrets.iter().all(|(_, solde, _)| *solde > 0));
         assert_eq!(r.parametres[0].as_deref(), Some("263750"));
+        // Frais du rééquilibrage (0.4 à 0.7.5 : 1,99 € minimum, 0,5 %) repris en grille personnalisée, avec le plafond
+        // légal du PEA (0,50 % : 0,50 € pour 100 €).
+        assert_eq!(r.frais, if schema >= 13 { (500, 50) } else { (0, 0) }, "{version_app}");
     }
     let _ = std::fs::remove_dir_all(&d);
 }

@@ -121,6 +121,9 @@ export const api = {
   actualiserReperes: (periode) => invoke('actualiser_reperes', { periode }),
   definirReglagesRepartition: (reglages, enveloppe = 'PEA') => invoke('definir_reglages_repartition', { reglages, enveloppe }),
   definirVentilation: (symbole, axe, parts) => invoke('definir_ventilation', { symbole, axe, parts }),
+  courtage: (enveloppe = 'PEA') => invoke('courtage', { enveloppe }),
+  definirCourtage: (enveloppe, formule, tranches = null, ordreMinimumCents = null) =>
+    invoke('definir_courtage', { enveloppe, formule, tranches, ordreMinimumCents }),
   proposerReequilibrage: (montantCents, avecVentes, enveloppe = 'PEA') =>
     invoke('proposer_reequilibrage', { montantCents, avecVentes, enveloppe }),
   donneesRetraitPea: (enveloppe = 'PEA') => invoke('donnees_retrait_pea', { enveloppe }),

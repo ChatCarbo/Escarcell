@@ -56,7 +56,7 @@
 - **Calendrier des dividendes** : détachements des 12 prochains mois (annoncés ou estimés), dividendes perçus, histogramme par mois.
 - **Positions** : toutes les lignes du PEA et du PEA-PME dans un seul tableau, triable et exportable, avec la variation du jour.
 - **Répartition de tous les plans** par classe, secteur, pays et **entreprise** (une société détenue dans les deux plans comptée une fois), livrets en option, et concentration en trois chiffres.
-- **Répartition et rééquilibrage** par plan : classe d'actifs, secteur, pays ou ligne ; allocation cible avec tolérance ; répartition de votre prochain versement en nombre entier de titres, frais compris (ventes en option).
+- **Répartition et rééquilibrage** par plan : classe d'actifs, secteur, pays ou ligne ; allocation cible avec tolérance ; répartition de votre prochain versement en nombre entier de titres, frais compris selon la formule de votre courtier (Fortuneo, Bourse Direct, BoursoBank, Saxo, Trade Republic ou grille personnalisée, plafond légal de 0,50 % sur le PEA) ; ventes en option.
 - **Simulation d'un retrait** : part de gain, impôt sur le revenu, prélèvements sociaux, net perçu, et conséquences (clôture avant 5 ans).
 - **Courbes et analyse technique** : ligne, chandeliers, barres, Heikin Ashi ; moyennes mobiles, Bollinger, RSI, MACD, volumes, supports et résistances ; signaux expliqués en clair.
 
@@ -230,7 +230,7 @@ Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€sca
 | **0.6.5** (publiée) | Interface : menu regroupé, thèmes clair et sombre, petits écrans, recherche Ctrl + K, mode démo |
 | **0.7** (publiée) | Version Linux (PC et Raspberry Pi), sauvegarde automatique chiffrée, tests de compatibilité |
 | **0.7.5** (publiée) | Tableau de bord unifié et variation du jour, page Positions, répartition de tous les plans par entreprise, euros constants et repères de marché |
-| 0.8 | Ventilation des ETF, plan de versements, frais des courtiers, PER (intérêt de défiscaliser selon la tranche d'imposition), page Fiscalité |
+| 0.8 (en cours) | Frais des courtiers (fait), ventilation des ETF, plan de versements, PER (intérêt de défiscaliser selon la tranche d'imposition), page Fiscalité |
 | 0.8.5 | Android (première version de test), autonome : vos données passent d'un appareil à l'autre par la sauvegarde chiffrée |
 | 0.9 | Historique des opérations, bilan annuel, projection des dividendes |
 | 1.0 | Android stable |
@@ -249,8 +249,8 @@ docs/                   Documentation
 
 ```sh
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo test                       # cœur de calcul : 242 tests, sans réseau
-cd app/src-tauri && cargo test   # application : 106 tests, dont la compatibilité des bases de chaque version publiée
+cargo test                       # cœur de calcul : 253 tests, sans réseau
+cd app/src-tauri && cargo test   # application : 108 tests, dont la compatibilité des bases de chaque version publiée
 cd .. && npm install && npm run tauri dev
 ```
 

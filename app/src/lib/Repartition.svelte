@@ -4,6 +4,7 @@
   import { untrack } from 'svelte';
   import { api } from './api.js';
   import Donut from './Donut.svelte';
+  import Courtier from './Courtier.svelte';
   import { euros, pct, versCents, pctVersMicro } from './format.js';
 
   // pf : portefeuille ; la répartition est recalculée à chaque mise à jour.
@@ -22,8 +23,6 @@
   let cible = $state([]);
   let nouvelle = $state('');
   let tolerance = $state('5');
-  let fraisFixes = $state('0');
-  let fraisPct = $state('0');
   let messageCible = $state(null);
 
   let montant = $state('');
@@ -35,7 +34,6 @@
 
   const nombre = (micro, d = 2) => (micro / 1e4).toLocaleString('fr-FR', { maximumFractionDigits: d });
   const points = (micro) => `${micro > 0 ? '+' : ''}${nombre(micro, 1)} pt${Math.abs(micro) >= 20000 ? 's' : ''}`;
-  const enEuros = (c) => (c / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2, useGrouping: false });
 
   async function charger() {
     const n = ++demande;
@@ -79,8 +77,6 @@
       ? existante.parts.map((p) => ({ cle: cleUnique(), categorie: p.categorie, texte: nombre(p.part_micro, 4) }))
       : categoriesDetenues().map((c) => ({ cle: cleUnique(), categorie: c, texte: '' }));
     tolerance = nombre(r.reglages.tolerance_micro, 2);
-    fraisFixes = enEuros(r.reglages.frais_fixes_cents);
-    fraisPct = nombre(r.reglages.frais_micro, 4);
   }
 
   let compteur = 0;
@@ -120,12 +116,10 @@
 
   function reglages(cibleAxe) {
     const t = pctVersMicro(tolerance);
-    const ff = versCents(fraisFixes);
-    const fp = pctVersMicro(fraisPct);
-    if (t === null || ff === null || fp === null) throw new Error('Tolérance et frais : indiquez des nombres.');
+    if (t === null) throw new Error('Tolérance : indiquez un nombre de points.');
     const cibles = r.reglages.cibles.filter((c) => c.axe !== axe);
     if (cibleAxe) cibles.push({ axe, parts: cibleAxe });
-    return { axe, cibles, tolerance_micro: t, frais_fixes_cents: ff, frais_micro: fp, masquer_non_classes: r.reglages.masquer_non_classes };
+    return { axe, cibles, tolerance_micro: t, masquer_non_classes: r.reglages.masquer_non_classes };
   }
 
   async function enregistrerCible(vider = false) {
@@ -154,7 +148,7 @@
     const m = versCents(montant || '0');
     if (m === null || m < 0) return (erreurProposition = 'Indiquez le montant à investir, en euros (0 pour un arbitrage seul).');
     try {
-      // Les frais et la tolérance saisis servent au calcul : on les enregistre d'abord.
+      // La tolérance saisie sert au calcul : on l'enregistre d'abord (la formule de frais a son propre bouton).
       const existante = r.reglages.cibles.find((c) => c.axe === axe);
       await api.definirReglagesRepartition(reglages(existante?.parts ?? null), enveloppe);
       proposition = await api.proposerReequilibrage(m, avecVentes, enveloppe);
@@ -332,15 +326,14 @@
       <p class="petit discret">« Inconnu » et « Non ventilé » ne font jamais partie de la cible : les parts et les écarts se calculent sur la partie classée, et un ETF non ventilé n'est ni acheté ni vendu pour le rééquilibrage.</p>
       <div class="grille-retrait">
         <label>Tolérance (points) <input bind:value={tolerance} inputmode="decimal" /></label>
-        <label>Frais par ordre : minimum (€) <input bind:value={fraisFixes} inputmode="decimal" /></label>
-        <label>Frais par ordre : proportionnels (%) <input bind:value={fraisPct} inputmode="decimal" /></label>
       </div>
-      <p class="petit discret">Frais estimés d'un ordre : le plus grand du minimum et du pourcentage du montant (voir la grille de votre courtier).</p>
       <div class="boutons">
         <button class="principal" onclick={() => enregistrerCible()}>Enregistrer la cible</button>
         {#if r.reglages.cibles.some((c) => c.axe === axe)}<button onclick={() => enregistrerCible(true)}>Supprimer la cible</button>{/if}
       </div>
       {#if messageCible}<p class="petit">{messageCible}</p>{/if}
+
+      <Courtier {enveloppe} onchange={() => (proposition = null)} />
 
       {#if r.reglages.cibles.some((c) => c.axe === axe)}
         <h3>Prochain versement</h3>
@@ -363,7 +356,7 @@
                     <td class="nombre">{Math.abs(o.quantite)}</td>
                     <td class="nombre">{euros(o.prix_cents)}</td>
                     <td class="nombre">{euros(o.montant_cents)}</td>
-                    <td class="nombre">{euros(o.frais_cents)}</td>
+                    <td class="nombre">{euros(o.frais_cents)}{#if proposition.ordre_gratuit?.symbole === o.symbole}<span class="petit discret"> (0 € en 1er ordre du mois)</span>{/if}</td>
                   </tr>
                 {/each}
               </tbody>
@@ -391,6 +384,13 @@
           </table>
 
           <ul class="petit notes-retrait">
+            <li>Frais estimés avec la formule « {proposition.formule} » (section « Mon courtier »), plafond légal du PEA compris.</li>
+            {#if proposition.ordre_gratuit}
+              <li>Si vous passez en premier ce mois-ci l'ordre sur {proposition.ordre_gratuit.nom}, ses frais ({euros(proposition.ordre_gratuit.economie_cents)}) sont offerts : les totaux ci-dessus ne le comptent pas.</li>
+            {/if}
+            {#if proposition.exclus_minimum.length}
+              <li class="attention">Pas d'ordre sur {proposition.exclus_minimum.join(', ')} : il n'atteindrait pas le montant minimal d'un ordre chez votre courtier.</li>
+            {/if}
             {#if proposition.sans_titre.length}
               <li class="attention">Aucune ligne détenue pour : {proposition.sans_titre.join(', ')}. Choisissez vous-même un titre et ajoutez-le au PEA.</li>
             {/if}
