@@ -24,7 +24,7 @@ export const MENU = [
       { id: 'evolution', libelle: 'Évolution du patrimoine', icone: 'evolution', synonymes: ['historique', 'courbe', 'valeurs passées', 'inflation', 'euros constants', 'repères', 'indices', 'cac 40', 'msci world', 's&p 500'] },
     ],
   },
-  { groupe: 'Outils', entrees: [{ id: 'retrait-pea', libelle: 'Retrait du PEA', icone: 'retrait', synonymes: ['impôt', 'fiscalité', 'prélèvements sociaux', 'clôture', 'simulateur'] }] },
+  { groupe: 'Outils', entrees: [{ id: 'fiscalite', libelle: 'Fiscalité', icone: 'retrait', synonymes: ['retrait du PEA', 'impôt', 'prélèvements sociaux', 'clôture', 'simulateur', 'PER', "plan d'épargne retraite", 'tranche', 'défiscaliser', 'déduction'] }] },
 ];
 
 /** Entrées du bas du menu. */
@@ -36,7 +36,10 @@ export const MENU_BAS = [
 
 export const PAGES = [...MENU.flatMap((g) => g.entrees), ...MENU_BAS];
 const ACCUEIL = 'tableau';
+/** Anciennes adresses (0.8 : « Retrait du PEA » devient un onglet de « Fiscalité »). */
+const ALIAS = { 'retrait-pea': 'fiscalite' };
 const existe = (id) => PAGES.some((p) => p.id === id);
+const vraie = (id) => ALIAS[id] ?? id;
 export const libellePage = (id) => PAGES.find((p) => p.id === id)?.libelle ?? '';
 
 /** Page affichée, menu ouvert (petits écrans), enveloppe choisie pour Répartition, Dividendes et Retrait.
@@ -48,6 +51,8 @@ export const navigation = $state({
   enveloppe: 'PEA',
   /** Répartition (0.7.5) : tous les plans (par défaut) ou l'enveloppe choisie. */
   repartitionTous: true,
+  /** Fiscalité (0.8) : onglet « retrait » ou « per ». */
+  fiscalite: 'retrait',
   recherche: false,
   fiche: /** @type {{ isin: string, analyse: boolean } | null} */ (null),
   livret: /** @type {string | null} */ (null),
@@ -56,17 +61,19 @@ export const navigation = $state({
 });
 
 const depuisAdresse = () => {
-  const id = location.hash.replace(/^#\/?/, '');
+  const id = vraie(location.hash.replace(/^#\/?/, ''));
   return existe(id) ? id : null;
 };
 
 /**
  * Ouvre une page. `enveloppe` : 'PEA' ou 'PEA_PME', pour les pages qui en dépendent.
  * @param {string} id
- * @param {{ enveloppe?: string }} [options]
+ * @param {{ enveloppe?: string, onglet?: string }} [options]
  */
-export function aller(id, { enveloppe } = {}) {
+export function aller(id, { enveloppe, onglet } = {}) {
+  id = vraie(id);
   if (!existe(id)) return;
+  if (id === 'fiscalite' && onglet) navigation.fiscalite = onglet;
   if (enveloppe === 'PEA' || enveloppe === 'PEA_PME') {
     navigation.enveloppe = enveloppe;
     navigation.repartitionTous = false; // arrivée depuis une page de plan : ce plan
@@ -85,7 +92,7 @@ export function aller(id, { enveloppe } = {}) {
 
 /** Au démarrage : adresse de la fenêtre, sinon dernière page ouverte, sinon le tableau de bord. */
 export function initialiserNavigation(dernierePage) {
-  const id = depuisAdresse() ?? (existe(dernierePage) ? dernierePage : ACCUEIL);
+  const id = depuisAdresse() ?? (existe(vraie(dernierePage)) ? vraie(dernierePage) : ACCUEIL);
   navigation.page = id;
   history.replaceState(null, '', `#/${id}`);
   // Boutons Précédent et Suivant (souris, clavier) : la page suit l'adresse.

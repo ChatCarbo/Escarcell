@@ -5,6 +5,7 @@
   import { api } from './api.js';
   import Donut from './Donut.svelte';
   import Courtier from './Courtier.svelte';
+  import ExpositionIndice from './ExpositionIndice.svelte';
   import { euros, pct, versCents, pctVersMicro } from './format.js';
 
   // pf : portefeuille ; la répartition est recalculée à chaque mise à jour.
@@ -31,6 +32,7 @@
   let erreurProposition = $state(null);
 
   let ventilee = $state(null); // { symbole, nom, lignes: [{ categorie, texte }] }
+  let guidee = $state(null); // ETF en saisie guidée (0.8) : { symbole, nom }
 
   const nombre = (micro, d = 2) => (micro / 1e4).toLocaleString('fr-FR', { maximumFractionDigits: d });
   const points = (micro) => `${micro > 0 ? '+' : ''}${nombre(micro, 1)} pt${Math.abs(micro) >= 20000 ? 's' : ''}`;
@@ -171,7 +173,13 @@
     }
   }
 
-  function ventiler(etf) {
+  function ventiler(etf, libre = false) {
+    if (etf.guidee && !libre) {
+      ventilee = null;
+      guidee = { symbole: etf.symbole, nom: etf.nom };
+      return;
+    }
+    guidee = null;
     const v = etf[axe] ?? [];
     ventilee = {
       symbole: etf.symbole,
@@ -247,10 +255,25 @@
           <li>
             <span>{etf.nom}</span>
             <span class="petit discret">{etf[axe].length ? etf[axe].map((p) => `${p.categorie} ${nombre(p.part_micro, 1)} %`).join(', ') : 'non ventilé'}</span>
-            <button class="lien petit" onclick={() => ventiler(etf)}>Ventiler…</button>
+            {#if etf.source}
+              <span class="petit discret">{etf.source}{#if etf.date}, données du {etf.date.split('-').reverse().join('/')}{/if}</span>
+            {/if}
+            {#if etf.ancienne}<span class="petit attention">exposition de plus de 6 mois : pensez à la mettre à jour</span>{/if}
+            <button class="lien petit" onclick={() => ventiler(etf)}>{etf.guidee ? 'Saisie guidée…' : 'Ventiler…'}</button>
           </li>
         {/each}
       </ul>
+      {#if guidee}
+        {#key guidee.symbole}
+          <ExpositionIndice
+            symbole={guidee.symbole}
+            nom={guidee.nom}
+            onfini={charger}
+            onlibre={() => { const e = r.etfs.find((x) => x.symbole === guidee.symbole); if (e) ventiler(e, true); }}
+          />
+        {/key}
+        <button class="discret petit" onclick={() => (guidee = null)}>Fermer</button>
+      {/if}
       {#if ventilee}
         <div class="ventilation">
           <p><strong>{ventilee.nom}</strong> : parts d'après la fiche de l'ETF. Le reste jusqu'à 100 % est compté « non ventilé ».</p>

@@ -79,6 +79,11 @@ pub fn nom_pays(code: &str) -> String {
         "CA" => "Canada",
         "GR" => "Grèce",
         "PL" => "Pologne",
+        "AU" => "Australie",
+        "HK" => "Hong Kong",
+        "IL" => "Israël",
+        "NZ" => "Nouvelle-Zélande",
+        "SG" => "Singapour",
         _ => return code.to_string(),
     };
     n.to_string()
@@ -224,7 +229,7 @@ pub fn definir_reglages_repartition(
     ecrire_reglages(&etat.db(), Enveloppe::lire(enveloppe.as_deref())?, &reglages)
 }
 
-fn ecrire_ventilation(db: &Store, symbole: &str, axe: &str, parts: &[PartDto]) -> Resultat<()> {
+pub(crate) fn ecrire_ventilation(db: &Store, symbole: &str, axe: &str, parts: &[PartDto]) -> Resultat<()> {
     if !AXES_VENTILES.contains(&axe) {
         return Err("Seuls le secteur et le pays se ventilent.".into());
     }
@@ -239,7 +244,11 @@ fn ecrire_ventilation(db: &Store, symbole: &str, axe: &str, parts: &[PartDto]) -
 
 #[tauri::command]
 pub fn definir_ventilation(etat: State<'_, Etat>, symbole: String, axe: String, parts: Vec<PartDto>) -> Resultat<()> {
-    ecrire_ventilation(&etat.db(), &symbole, &axe, &parts)
+    let db = etat.db();
+    ecrire_ventilation(&db, &symbole, &axe, &parts)?;
+    // Saisie libre (0.8) : la provenance d'une saisie guidée ne vaut plus.
+    db.definir_parametre(&crate::expositions::cle_source(&symbole), "saisie libre").map_err(err)?;
+    db.supprimer_parametre(&crate::expositions::cle_date(&symbole)).map_err(err)
 }
 
 /// Ligne du PEA réduite à ce dont la répartition a besoin.
@@ -351,6 +360,14 @@ pub struct EtfDto {
     pub nom: String,
     pub secteur: Vec<PartDto>,
     pub pays: Vec<PartDto>,
+    /// Provenance de la ventilation (0.8) : « MSCI World Index (MSCI), saisie », « saisie libre »…
+    pub source: Option<String>,
+    /// Date des données de l'indice (AAAA-MM-JJ).
+    pub date: Option<String>,
+    /// Plus de 6 mois : à mettre à jour (mention, sans notification).
+    pub ancienne: bool,
+    /// ETF conseillé dont l'indice a une saisie guidée.
+    pub guidee: bool,
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -465,11 +482,17 @@ pub fn calculer(db: &Store, env: Enveloppe, lignes: &[Ligne], enveloppes: &[(&st
                     .map(|t| lire_parts(&t))
                     .unwrap_or_default())
             };
+            let (source, date, ancienne) =
+                crate::expositions::provenance(db, &l.symbole, crate::commands::aujourd_hui())?;
             etfs.push(EtfDto {
                 symbole: l.symbole.clone(),
                 nom: l.nom.clone(),
                 secteur: v("secteur")?,
                 pays: v("pays")?,
+                source,
+                date,
+                ancienne,
+                guidee: l.isin.as_deref().and_then(escarcell_core::expositions::etf).is_some(),
             });
         }
     }

@@ -58,7 +58,7 @@
 - **Répartition de tous les plans** par classe, secteur, pays et **entreprise** (une société détenue dans les deux plans comptée une fois), livrets en option, et concentration en trois chiffres.
 - **Répartition et rééquilibrage** par plan : classe d'actifs, secteur, pays ou ligne ; allocation cible avec tolérance ; répartition de votre prochain versement en nombre entier de titres, frais compris selon la formule de votre courtier (Fortuneo, Bourse Direct, BoursoBank, Saxo, Trade Republic ou grille personnalisée, plafond légal de 0,50 % sur le PEA) ; ventes en option.
 - **Mon versement** : combien acheter de chaque valeur à votre prochain versement (une fois, chaque mois ou chaque trimestre), en trois questions, frais du courtier compris, réponse en phrases ; sans vente.
-- **Simulation d'un retrait** : part de gain, impôt sur le revenu, prélèvements sociaux, net perçu, et conséquences (clôture avant 5 ans).
+- **Fiscalité** : simulation d'un retrait du PEA (part de gain, impôt sur le revenu, prélèvements sociaux, net perçu, clôture avant 5 ans) et d'un versement sur un PER (impôt en moins calculé complètement : barème, quotient familial, décote).
 - **Courbes et analyse technique** : ligne, chandeliers, barres, Heikin Ashi ; moyennes mobiles, Bollinger, RSI, MACD, volumes, supports et résistances ; signaux expliqués en clair.
 
 ### Analyse des actions
@@ -231,7 +231,7 @@ Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€sca
 | **0.6.5** (publiée) | Interface : menu regroupé, thèmes clair et sombre, petits écrans, recherche Ctrl + K, mode démo |
 | **0.7** (publiée) | Version Linux (PC et Raspberry Pi), sauvegarde automatique chiffrée, tests de compatibilité |
 | **0.7.5** (publiée) | Tableau de bord unifié et variation du jour, page Positions, répartition de tous les plans par entreprise, euros constants et repères de marché |
-| 0.8 (en cours) | Frais des courtiers et plan de versements « Mon versement » (faits), ventilation des ETF, PER (intérêt de défiscaliser selon la tranche d'imposition), page Fiscalité |
+| 0.8 (en cours) | Faits : frais des courtiers, plan de versements « Mon versement », saisie guidée des ETF MSCI World, page Fiscalité avec simulation d'un versement sur un PER |
 | 0.8.5 | Android (première version de test), autonome : vos données passent d'un appareil à l'autre par la sauvegarde chiffrée |
 | 0.9 | Historique des opérations, bilan annuel, projection des dividendes |
 | 1.0 | Android stable |
@@ -250,8 +250,8 @@ docs/                   Documentation
 
 ```sh
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo test                       # cœur de calcul : 255 tests, sans réseau
-cd app/src-tauri && cargo test   # application : 109 tests, dont la compatibilité des bases de chaque version publiée
+cargo test                       # cœur de calcul : 265 tests, sans réseau
+cd app/src-tauri && cargo test   # application : 111 tests, dont la compatibilité des bases de chaque version publiée
 cd .. && npm install && npm run tauri dev
 ```
 

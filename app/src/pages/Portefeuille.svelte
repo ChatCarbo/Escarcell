@@ -500,7 +500,7 @@
     <nav class="liens-analyses" aria-label="Analyses du {nomEnv}">
       <button onclick={() => aller('repartition', { enveloppe })}><Icone nom="repartition" taille={18} /> Répartition et rééquilibrage</button>
       <button onclick={() => aller('dividendes', { enveloppe })}><Icone nom="dividendes" taille={18} /> Calendrier des dividendes</button>
-      <button onclick={() => aller('retrait-pea', { enveloppe })}><Icone nom="retrait" taille={18} /> Simuler un retrait</button>
+      <button onclick={() => aller('fiscalite', { enveloppe, onglet: 'retrait' })}><Icone nom="retrait" taille={18} /> Simuler un retrait</button>
     </nav>
   {/if}
 {/if}

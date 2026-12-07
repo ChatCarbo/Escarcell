@@ -19,7 +19,7 @@
   import Positions from './pages/Positions.svelte';
   import PageDividendes from './pages/PageDividendes.svelte';
   import PageEvolution from './pages/PageEvolution.svelte';
-  import PageRetrait from './pages/PageRetrait.svelte';
+  import PageFiscalite from './pages/PageFiscalite.svelte';
   import Sauvegarde from './pages/Sauvegarde.svelte';
   import Aide from './pages/Aide.svelte';
 
@@ -188,8 +188,8 @@
           <PageDividendes />
         {:else if navigation.page === 'evolution'}
           <PageEvolution />
-        {:else if navigation.page === 'retrait-pea'}
-          <PageRetrait />
+        {:else if navigation.page === 'fiscalite'}
+          <PageFiscalite />
         {:else if navigation.page === 'parametres'}
           <Parametres />
         {:else if navigation.page === 'sauvegarde'}

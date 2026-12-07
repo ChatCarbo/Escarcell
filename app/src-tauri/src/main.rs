@@ -11,7 +11,9 @@ mod cours;
 mod courtage;
 mod demo;
 mod enveloppe;
+mod expositions;
 mod fiche;
+mod fiscalite;
 mod import;
 mod import_pea;
 mod interface;
@@ -240,6 +242,9 @@ fn main() {
             reperes::actualiser_reperes,
             repartition::definir_reglages_repartition,
             repartition::definir_ventilation,
+            expositions::guide_exposition,
+            expositions::enregistrer_exposition,
+            fiscalite::simuler_per,
             repartition::proposer_reequilibrage,
             courtage::courtage,
             courtage::definir_courtage,

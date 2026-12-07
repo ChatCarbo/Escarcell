@@ -123,12 +123,16 @@ export const api = {
   actualiserReperes: (periode) => invoke('actualiser_reperes', { periode }),
   definirReglagesRepartition: (reglages, enveloppe = 'PEA') => invoke('definir_reglages_repartition', { reglages, enveloppe }),
   definirVentilation: (symbole, axe, parts) => invoke('definir_ventilation', { symbole, axe, parts }),
+  guideExposition: (symbole) => invoke('guide_exposition', { symbole }),
+  enregistrerExposition: (symbole, date, pays, secteurs, appliquerA) =>
+    invoke('enregistrer_exposition', { symbole, date, pays, secteurs, appliquerA }),
   courtage: (enveloppe = 'PEA') => invoke('courtage', { enveloppe }),
   definirCourtage: (enveloppe, formule, tranches = null, ordreMinimumCents = null) =>
     invoke('definir_courtage', { enveloppe, formule, tranches, ordreMinimumCents }),
   proposerReequilibrage: (montantCents, avecVentes, enveloppe = 'PEA') =>
     invoke('proposer_reequilibrage', { montantCents, avecVentes, enveloppe }),
   donneesRetraitPea: (enveloppe = 'PEA') => invoke('donnees_retrait_pea', { enveloppe }),
+  simulerPer: (demande) => invoke('simuler_per', { demande }),
   simulerRetraitPea: (demande) => invoke('simuler_retrait_pea', { demande }),
   reglagesSynthese: () => invoke('reglages_synthese'),
   definirReglagesSynthese: (reglages) => invoke('definir_reglages_synthese', { reglages }),
