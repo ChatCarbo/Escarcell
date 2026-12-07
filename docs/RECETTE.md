@@ -129,7 +129,7 @@ Le détail de ces versions n'est pas repris ici.
 | Les frais d'un courtier comme Fortuneo (premier ordre du mois gratuit sous 500 €) ne pouvaient pas être saisis | Modèle de frais limité à « le plus grand d'un minimum et d'un pourcentage » | En attendant : 0 et 0 ; formules des courtiers prévues en 0.8 |
 | Les ETF ne se ventilent qu'à la main | Aucune source ouverte de composition par identifiant ; les ETF synthétiques détiennent un panier de substitution | Saisie guidée de l'exposition des indices prévue en 0.8 |
 
-### 0.8 (en cours)
+### 0.8.0 (publiée le 07/12/2026)
 
 **Vérifié**
 - Lot 1, formules de frais des courtiers : grilles relevées le 06/12/2026 sur les sites de Fortuneo, Bourse Direct et Saxo, et sur Avenue des Investisseurs (BoursoBank, Trade Republic, repère banque) ; tests aux bornes des tranches et du plafond légal de 0,50 % ; reprise des anciens frais vérifiée sur chaque version publiée (tests de compatibilité).
@@ -142,13 +142,12 @@ Le détail de ces versions n'est pas repris ici.
   - Cours et variation du jour après actualisation : identiques à ceux de Moning.
   - Frais de « Mon versement » conformes à ceux affichés par le courtier (montants non notés).
 - Documents d'émetteurs pour la ventilation (fiches iShares WPEA et WPEH, fichiers Amundi « Actifs du fonds » CW8, EWLD, DCAM) : inutilisables pour l'exposition (panier de substitution) ; la source retenue est la fiche de l'indice chez son fournisseur.
-
-**À vérifier sur la version installée**
-- Répartition d'un plan : choisir une formule (ex. Fortuneo Starter), enregistrer, comparer les exemples de frais à la grille du courtier, puis Tout est ok. Même frais (grille que courtier) : formule citée, ordre gratuit du mois signalé. OK
-- Une base réglée avant la 0.8 (frais minimum et pourcentage) : grille personnalisée reprise, mêmes frais (sauf au-delà de 0,50 %). c'est également OK tout est conforme et j'ai vérifié également sur mon courtier
-- Mon versement : votre vrai versement mensuel, avec votre courtier ; comparer les titres et les frais proposés à ce que le courtier affiche avant de passer l'ordre. testé avec fortuneo Starter il y a bien 0€ pour 1er paiement du mois et 1.75% après (frais affichés par €scarcell et par le courtier). OK
-- Lot 3 : sur un ETF MSCI World détenu, Amundi DCAM, ouvrir la page MSCI, recopier pays, secteurs et date ; vérifier la répartition par pays et par secteur obtenue, et la provenance affichée. Tout est conforme les pays et les secteurs.
-- Lot 4 : onglet PER avec les chiffres de votre avis d'impôt (revenus 2025) ; C'est conforme.  l'impôt de l'avis et celui calculé par €scarcell sans versement (écart attendu : moins d'un euro, l'avis arrondit à l'euro ; réductions et crédits d'impôt non compris).
+- Recette de publication par l'utilisateur, le 07/12/2026 (liste complète cochée), sur la version installée :
+  - Mon courtier : Fortuneo Starter choisi ; exemples de frais identiques à la grille du courtier ; proposition de rééquilibrage avec la formule citée et l'ordre gratuit du mois signalé. **Conforme.**
+  - Base réglée avant la 0.8 : anciens frais repris en grille personnalisée, identiques, vérifiés aussi chez le courtier. **Conforme.**
+  - Mon versement avec Fortuneo Starter : 0 € de frais pour le premier ordre du mois, puis les mêmes frais que ceux affichés par le courtier. **Conforme.**
+  - Lot 3 : saisie guidée sur Amundi DCAM depuis la page de MSCI ; répartition par pays et par secteur et provenance affichée **conformes**.
+  - Lot 4 : onglet PER avec les chiffres de l'avis d'impôt (revenus 2025) : impôt **conforme** à celui de l'avis (montants non notés).
 
 **Anomalies**
 

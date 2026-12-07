@@ -231,7 +231,7 @@ Le logiciel s'appelait **Escarcelle** avant la 0.4. Il a été renommé **€sca
 | **0.6.5** (publiée) | Interface : menu regroupé, thèmes clair et sombre, petits écrans, recherche Ctrl + K, mode démo |
 | **0.7** (publiée) | Version Linux (PC et Raspberry Pi), sauvegarde automatique chiffrée, tests de compatibilité |
 | **0.7.5** (publiée) | Tableau de bord unifié et variation du jour, page Positions, répartition de tous les plans par entreprise, euros constants et repères de marché |
-| 0.8 (en cours) | Faits : frais des courtiers, plan de versements « Mon versement », saisie guidée des ETF MSCI World, page Fiscalité avec simulation d'un versement sur un PER |
+| **0.8** (publiée) | Frais des courtiers, plan de versements « Mon versement », saisie guidée des ETF MSCI World, page Fiscalité avec simulation d'un versement sur un PER |
 | 0.8.5 | Android (première version de test), autonome : vos données passent d'un appareil à l'autre par la sauvegarde chiffrée |
 | 0.9 | Historique des opérations, bilan annuel, projection des dividendes |
 | 1.0 | Android stable |

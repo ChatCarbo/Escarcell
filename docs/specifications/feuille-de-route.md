@@ -30,7 +30,7 @@
 **Décisions du 05/12/2026 :**
 * **Google Finance retiré** : pas d'accès officiel, le lire serait de la lecture de sites ;
 * **plan de versements (DCA) repris** en 0.8, avec les **formules de frais des courtiers** (cas Fortuneo Starter : premier ordre du mois gratuit sous 500 €) ;
-* **ventilation des ETF** en 0.8 : secteurs proposés par Yahoo (seulement si aucune protection n'est à contourner), et exposition des indices des ETF conseillés par Avenue des Investisseurs en **cases prêtes, pourcentages recopiés** par l'utilisateur (aucun pourcentage livré dans l'application).
+* **ventilation des ETF** en 0.8 : exposition des indices des ETF conseillés par Avenue des Investisseurs en **cases prêtes, pourcentages recopiés** par l'utilisateur depuis la page officielle de l'indice (aucun pourcentage livré dans l'application) ; secteurs proposés par Yahoo écartés le 06/12/2026 (adresse protégée par cookie et jeton).
 
 **Décision du 06/12/2026 : pas de synchronisation entre appareils.**
 * Chaque version (Windows, Linux, Raspberry Pi, Android) est **autonome**, avec sa propre base.
@@ -46,7 +46,7 @@
 | 0.6.5 | **Publiée le 02/12/2026** : menu latéral fixe et regroupé, thèmes jour et nuit, mise en page adaptée aux petits écrans, graphique agrandi pour tracer (PC), recherche globale Ctrl + K, mode démo |
 | 0.7 | **Publiée le 04/12/2026** : version Linux (AppImage et .deb, PC x86_64 et Raspberry Pi arm64, construits par la CI ; vérifiée sur un Pi 3 B+ : démarrage lent, puis fluide), sauvegarde chiffrée automatique à la fermeture avec 10 points de restauration, tests de compatibilité des bases et des sauvegardes, svelte-check et tests Linux dans la CI |
 | 0.7.5 | **Publiée le 05/12/2026** : tableau de bord unifié et variation du jour exacte ; page Positions ; répartition de tous les plans (entreprise, concentration) ; euros constants (Insee) et repères en base 100 sur un graphique séparé (CAC 40, Euro Stoxx 50, STOXX 600, ETF MSCI World et S&P 500) ; tests des commandes avec détection des doubles verrous de la base |
-| **0.8** | Spécification en cours de rédaction. Ventilation des ETF (secteurs Yahoo, exposition des indices en cases prêtes) ; plan de versements (DCA) refait et formules de frais des courtiers ; PER (TMI, intérêt de défiscaliser, montant à verser) et page Fiscalité (simulateurs PEA et PER) |
+| 0.8 | **Publiée le 07/12/2026** : formules de frais des courtiers (« Mon courtier ») ; plan de versements refait (« Mon versement », trois questions, frais compris) ; saisie guidée de l'exposition des ETF MSCI World (cases prêtes, lien vers la page de MSCI, pourcentages recopiés) ; page Fiscalité avec simulation d'un versement sur un PER. Secteurs proposés par Yahoo écartés (adresse protégée) |
 | **0.8.5** | Android en alpha : application **autonome** (consultation et saisie, sa propre base) ; sauvegarde chiffrée **à la demande** (stockage local ou Google Drive, par le sélecteur de fichiers d'Android), sans sauvegarde automatique ; données échangées avec les autres appareils par cette sauvegarde (restauration), sans synchronisation |
 | **0.9** | Historique : transactions, bilan annuel, frais, heatmap ; projection des dividendes ; batteries de tests |
 | **0.9.5** | Imports Finary, Portfolio Performance et tableurs (association des colonnes par l'utilisateur, aperçu obligatoire), guide intégré et visite guidée |

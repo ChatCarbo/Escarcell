@@ -14,8 +14,8 @@ use crate::store::Store;
 
 /// Versions publiées et version de schéma qu'elles laissent (nombre de migrations).
 /// La dernière ligne est la version en cours de développement.
-const VERSIONS: [(&str, usize); 7] =
-    [("0.3", 7), ("0.4", 13), ("0.5", 14), ("0.6", 19), ("0.6.5", 19), ("0.7", 19), ("0.7.5", 21)];
+const VERSIONS: [(&str, usize); 8] =
+    [("0.3", 7), ("0.4", 13), ("0.5", 14), ("0.6", 19), ("0.6.5", 19), ("0.7", 19), ("0.7.5", 21), ("0.8", 21)];
 
 fn jour() -> Date {
     Date::new(2026, 12, 1).unwrap()
