@@ -122,13 +122,19 @@
       message = { classe: 'alerte', texte: String(e) };
     }
   }
+  // 0.8.5 : pas de sauvegarde automatique sur Android (décision du 06/12/2026).
+  const ANDROID = /Android/i.test(navigator.userAgent);
 </script>
 
 <header class="entete"><h1>Sauvegarde</h1></header>
 {#if demo.actif}<p class="message attention">{INDISPONIBLE} : la sauvegarde et la restauration sont désactivées, pour qu'une sauvegarde de la démo ne remplace jamais une vraie sauvegarde.</p>{/if}
 {#if message}<p class="message {message.classe}">{message.texte}</p>{/if}
 
-<SauvegardeAuto />
+{#if ANDROID}
+  <p class="message">Sur Android, pas de sauvegarde automatique : faites une <strong>sauvegarde chiffrée</strong> ci-dessous quand vous le souhaitez, puis restaurez-la sur un autre appareil pour y retrouver vos données.</p>
+{:else}
+  <SauvegardeAuto />
+{/if}
 
 <section class="carte">
   <h3>Sauvegarde chiffrée</h3>

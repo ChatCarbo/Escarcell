@@ -134,3 +134,46 @@ jobs:
             app/target/release/bundle/appimage/*.AppImage
           retention-days: 7
           if-no-files-found: error
+
+  # 0.8.5 : application Android de test (APK signée avec la clé de débogage, à installer à la main). Le projet Android
+  # est régénéré à chaque fois par « tauri android init ».
+  android:
+    name: Android (APK de test)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: NDK
+        working-directory: .
+        run: |
+          sdkmanager --install "ndk;27.0.12077973"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+          key: android
+      - run: npm ci
+      - name: Projet Android
+        run: npm run tauri -- android init --ci
+      - name: Construction (APK arm64 de test)
+        run: npm run tauri -- android build --apk --debug --target aarch64
+      - uses: actions/upload-artifact@v5
+        with:
+          name: escarcell-android-arm64
+          path: app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          retention-days: 7
+          if-no-files-found: error

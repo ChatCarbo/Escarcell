@@ -8,6 +8,11 @@ license = "GPL-3.0-or-later"
 repository = "https://github.com/ChatCarbo/escarcell"
 rust-version = "1.77"
 
+# 0.8.5 : bibliothèque commune au bureau (main.rs) et à Android (bibliothèque partagée chargée par l'application).
+[lib]
+name = "escarcell_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

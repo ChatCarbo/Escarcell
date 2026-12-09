@@ -2,6 +2,10 @@
 
 Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaque fonction est dans la [spécification](docs/SPEC.md).
 
+## 0.8.5 — en cours
+
+- **Android, lot 1** : application construite pour Android par la CI (APK de test arm64, signée avec la clé de débogage, à installer à la main). Une seule base de code : le cœur de l'application devient une bibliothèque commune au bureau et à Android. Sur Android, pas de sauvegarde automatique (pas de coffre) : la page Sauvegarde invite à la sauvegarde chiffrée à la demande.
+
 ## 0.8.0 — 07/12/2026
 
 - **Mon courtier** (lot 1) : formule de frais de courtage par plan (PEA, PEA-PME), utilisée par le rééquilibrage. Formules prêtes avec leur source et leur date : Fortuneo Starter (premier ordre du mois gratuit jusqu'à 500 €), Progress et Trader Pro, Bourse Direct, BoursoBank Découverte, Saxo, Trade Republic, banque traditionnelle (repère) ; ou grille personnalisée par tranches (fixe, pourcentage, minimum, plafond) avec un montant minimal d'ordre. Plafond légal de 0,50 % sur le PEA et le PEA-PME appliqué partout. Frais estimés affichés pour des ordres de 100 € à 10 000 €. Les anciens réglages de frais sont repris en grille personnalisée.
