@@ -57,7 +57,7 @@ jobs:
           npm run tauri -- build --bundles deb,appimage
       - name: Fichiers produits
         run: ls -l app/target/release/bundle/deb/*.deb app/target/release/bundle/appimage/*.AppImage
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: linux-${{ matrix.arch }}
           path: |

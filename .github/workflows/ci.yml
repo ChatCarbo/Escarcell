@@ -126,7 +126,7 @@ jobs:
       - run: npm ci
       - name: Construction (.deb et AppImage)
         run: npm run tauri -- build --bundles deb,appimage
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: escarcell-linux-${{ matrix.arch }}
           path: |
@@ -150,12 +150,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      # SDK et NDK Android déjà installés sur les machines Ubuntu de GitHub : aucun téléchargement.
       - name: NDK
         working-directory: .
         run: |
-          sdkmanager --install "ndk;27.0.12077973"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          test -d "$ANDROID_NDK_LATEST_HOME"
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -171,7 +171,7 @@ jobs:
         run: npm run tauri -- android init --ci
       - name: Construction (APK arm64 de test)
         run: npm run tauri -- android build --apk --debug --target aarch64
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: escarcell-android-arm64
           path: app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
