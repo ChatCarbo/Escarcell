@@ -169,6 +169,8 @@ jobs:
       - run: npm ci
       - name: Projet Android
         run: npm run tauri -- android init --ci
+      - name: Icône de l'application
+        run: cp -r src-tauri/icons/android/. src-tauri/gen/android/app/src/main/res/
       - name: Construction (APK arm64 de test)
         run: npm run tauri -- android build --apk --debug --target aarch64
       - uses: actions/upload-artifact@v6

@@ -457,6 +457,8 @@ a { color: var(--accent); }
 .fond-fiche { position: fixed; inset: 0; background: var(--voile); z-index: 40; }
 .panneau-fiche { position: fixed; top: 0; right: 0; bottom: 0; width: min(1100px, 94vw); overflow-y: auto; z-index: 41;
   background: var(--fond); border-left: 1px solid var(--bord); padding: calc(20px + var(--marge-haut)) 24px calc(20px + var(--marge-bas)); display: flex; flex-direction: column; gap: 16px; }
+/* Les blocs de la fiche gardent leur hauteur : le panneau défile au lieu de les écraser (0.8.5, écran de téléphone). */
+.panneau-fiche > * { flex-shrink: 0; }
 .tete-fiche { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .tete-fiche h2 { margin: 0 0 4px; }
 .apercu-fiche .carte p { margin: 4px 0; }
@@ -531,7 +533,7 @@ input.poids-cible { width: 6em; text-align: right; }
   .carte { padding: 14px 12px; overflow-x: auto; }
   h1 { font-size: 18px; }
   /* Fenêtres de dialogue en plein écran. */
-  .panneau-fiche { width: 100vw; border-left: 0; padding: 12px; }
+  .panneau-fiche { width: 100vw; border-left: 0; padding: calc(12px + var(--marge-haut)) 12px calc(12px + var(--marge-bas)); }
   .donut svg { width: 140px; height: 140px; }
 }
 

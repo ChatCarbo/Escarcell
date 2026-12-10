@@ -4,7 +4,7 @@ Toutes les versions d'€scarcell (anciennement Escarcelle). Le détail de chaqu
 
 ## 0.8.5 — en cours
 
-- **Android, lot 1** : application construite pour Android par la CI (APK de test arm64, signée avec la clé de débogage, à installer à la main). Une seule base de code : le cœur de l'application devient une bibliothèque commune au bureau et à Android. Sur Android, pas de sauvegarde automatique (pas de coffre) : la page Sauvegarde invite à la sauvegarde chiffrée à la demande. L'interface tient compte de la barre d'état et de la barre de navigation d'Android (le bouton du menu n'était plus accessible sous la barre d'état).
+- **Android, lot 1** : application construite pour Android par la CI (APK de test arm64, signée avec la clé de débogage, à installer à la main). Une seule base de code : le cœur de l'application devient une bibliothèque commune au bureau et à Android. Sur Android, pas de sauvegarde automatique (pas de coffre) : la page Sauvegarde invite à la sauvegarde chiffrée à la demande. L'interface tient compte de la barre d'état et de la barre de navigation d'Android (le bouton du menu n'était plus accessible sous la barre d'état). Fiche d'une valeur sur téléphone : en-tête sous la barre d'état et blocs écrasés (graphique minuscule) corrigés. Icône de l'application sur Android.
 
 ## 0.8.0 — 07/12/2026
 
