@@ -23,3 +23,6 @@ Thumbs.db
 
 # Empreintes gÃ©nÃ©rÃ©es Ã  la publication
 SHA256SUMS.txt
+
+# APK de test téléchargées depuis la CI (gh run download)
+apk/

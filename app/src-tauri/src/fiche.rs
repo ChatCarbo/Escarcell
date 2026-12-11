@@ -409,7 +409,14 @@ pub struct AutomatiqueDto {
 /// cours enregistré est affiché. Les données fondamentales automatiques sont récupérées si elles ont plus de
 /// 30 jours, ou si `actualiser` est demandé.
 #[tauri::command]
-pub async fn fiche_valeur(etat: State<'_, Etat>, isin: String, actualiser: Option<bool>) -> Resultat<FicheDto> {
+///
+/// `hors_ligne` (0.8.5) : aucune demande réseau, pour afficher la fiche tout de suite avec les données enregistrées.
+pub async fn fiche_valeur(
+    etat: State<'_, Etat>,
+    isin: String,
+    actualiser: Option<bool>,
+    hors_ligne: Option<bool>,
+) -> Resultat<FicheDto> {
     let jour = aujourd_hui();
     let (symbole, recuperer) = {
         let db = etat.db();
@@ -423,7 +430,7 @@ pub async fn fiche_valeur(etat: State<'_, Etat>, isin: String, actualiser: Optio
         (detenue.or_else(|| symbole_reference(&cot)), a_recuperer(&db, &isin, jour, actualiser == Some(true))?)
     };
     // Mode démo : aucun appel réseau ; le cours enregistré et les données déjà présentes sont affichés.
-    let http = etat.reseau().ok();
+    let http = if hors_ligne == Some(true) { None } else { etat.reseau().ok() };
     let direct = match (&symbole, http) {
         (Some(s), Some(http)) => crate::cours::coter(http, s).await.ok().map(|c| CoursDto {
             cours_micro: c.cours_micro,

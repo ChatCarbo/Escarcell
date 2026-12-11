@@ -86,7 +86,7 @@ export const api = {
   // plan : 'pea' ou 'pme' ; valeur : 'oui', 'non' ou null (retour au calcul)
   forcerEligibilite: (isin, plan, valeur) => invoke('forcer_eligibilite', { isin, plan, valeur }),
   // Fiche d'une valeur (0.6)
-  ficheValeur: (isin, actualiser = false) => invoke('fiche_valeur', { isin, actualiser }),
+  ficheValeur: (isin, actualiser = false, horsLigne = false) => invoke('fiche_valeur', { isin, actualiser, horsLigne }),
   enregistrerExercice: (isin, saisie) => invoke('enregistrer_exercice', { isin, saisie }),
   supprimerExercice: (isin, annee) => invoke('supprimer_exercice', { isin, annee }),
   enregistrerNotes: (isin, these, avantages) => invoke('enregistrer_notes', { isin, these, avantages }),

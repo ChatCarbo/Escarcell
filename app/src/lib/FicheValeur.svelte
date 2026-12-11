@@ -77,16 +77,23 @@
   ];
 
   let actualisation = $state(false);
-  async function charger(actualiser = false) {
+  let notesLues = false;
+  async function charger(actualiser = false, horsLigne = false) {
     try {
-      f = await api.ficheValeur(isin, actualiser);
+      f = await api.ficheValeur(isin, actualiser, horsLigne);
       if (f.positions[0] && !simulation) achat.enveloppe = f.positions[0].enveloppe;
-      notes = { these: f.notes.these ?? '', avantages: [...f.notes.avantages] };
+      // Les notes ne sont lues qu'une fois : une saisie commencée n'est pas écrasée par la mise à jour du cours.
+      if (!notesLues) {
+        notes = { these: f.notes.these ?? '', avantages: [...f.notes.avantages] };
+        notesLues = true;
+      }
     } catch (e) {
       erreur = String(e);
     }
   }
-  onMount(() => charger());
+  // 0.8.5 : la fiche s'affiche tout de suite avec les données enregistrées, puis le cours est mis à jour par Yahoo
+  // (attendre le réseau rendait l'ouverture lente, surtout sur téléphone).
+  onMount(() => charger(false, true).then(() => charger()));
 
   async function actualiser() {
     actualisation = true;
