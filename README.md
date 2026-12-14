@@ -9,6 +9,9 @@
   Vos données restent sur votre ordinateur : pas de compte, pas de serveur, pas de connexion à votre banque.
 </p>
 
+> [!NOTE]
+> **Projet en pause** (décembre 2026). Le développement reprendra plus tard. La dernière version publiée (0.8) reste utilisable, mais aucune nouvelle fonction ni correction n'est prévue pour l'instant.
+
 <p align="center">
   <a href="https://github.com/ChatCarbo/escarcell/actions/workflows/ci.yml"><img src="https://github.com/ChatCarbo/escarcell/actions/workflows/ci.yml/badge.svg" alt="Intégration continue"></a>
   <a href="https://github.com/ChatCarbo/escarcell/releases/latest"><img src="https://img.shields.io/github/v/release/ChatCarbo/escarcell?label=version" alt="Dernière version"></a>
